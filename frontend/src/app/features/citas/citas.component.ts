@@ -51,7 +51,7 @@ import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calenda
     CitaDetallePopoverComponent,
   ],
   templateUrl: './citas.component.html',
-  styleUrl: './citas.component.css',
+  styleUrls: ['./citas.component.css', './cita-form-bento.css'],
 })
 export class CitasComponent implements OnInit {
   citas = signal<Cita[]>([]);
@@ -706,6 +706,64 @@ export class CitasComponent implements OnInit {
   // registro como seleccionada.
   onCambioEspecialidad(): void {
     this.form.patchValue({ doctor_id: '' });
+  }
+
+  // ---------- Formulario "bento" de Nueva/Editar cita ----------
+  // Tarjetas de doctor en vez de <select>: el clic hace lo mismo que elegir
+  // una opcion del select (patchValue dispara actualizarDisponibilidad()).
+  // Si el control esta deshabilitado (portal del doctor) no se toca.
+  elegirDoctor(d: Doctor): void {
+    const ctrl = this.form.get('doctor_id');
+    if (!ctrl || ctrl.disabled) return;
+    ctrl.setValue(d.id);
+  }
+
+  doctorSeleccionado(): Doctor | null {
+    const id = this.form.get('doctor_id')?.value;
+    return id ? this.doctores().find((d) => d.id === id) ?? null : null;
+  }
+
+  pacienteSeleccionado(): Paciente | null {
+    const id = this.form.get('paciente_id')?.value;
+    return id ? this.pacientes().find((p) => p.id === id) ?? null : null;
+  }
+
+  // Los 3 pacientes con mas citas en lo ya cargado (sin pedir nada extra al
+  // backend) -- atajo para recepcion, igual se puede buscar cualquier otro.
+  pacientesFrecuentes = computed<Paciente[]>(() => {
+    const conteo = new Map<string, number>();
+    for (const c of this.citas()) {
+      if (c.paciente_id) conteo.set(c.paciente_id, (conteo.get(c.paciente_id) ?? 0) + 1);
+    }
+    const porId = new Map(this.pacientes().map((p) => [p.id, p]));
+    return [...conteo.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => porId.get(id))
+      .filter((p): p is Paciente => !!p)
+      .slice(0, 3);
+  });
+
+  // fijarSeleccion() en vez de patchValue(): el buscador es un
+  // ControlValueAccessor y necesita tambien el texto a mostrar.
+  elegirPacienteFrecuente(p: Paciente): void {
+    this.buscadorPaciente?.fijarSeleccion(p.id, p.nombre);
+  }
+
+  fechaResumen(): string {
+    const v = this.form.get('fecha')?.value;
+    if (!v) return '—';
+    const [y, m, d] = v.substring(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-PA', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  horarioResumen(): string {
+    const inicio = this.form.get('hora_inicio')?.value;
+    const fin = this.form.get('hora_fin')?.value;
+    if (!inicio) return '—';
+    if (!fin) return formatoAmPm(inicio);
+    const aMin = (h: string) => { const [hh, mm] = h.split(':').map(Number); return hh * 60 + (mm || 0); };
+    const duracion = aMin(fin) - aMin(inicio);
+    return `${formatoAmPm(inicio)} (${duracion > 0 ? duracion + ' min' : formatoAmPm(fin)})`;
   }
 
   elegirFranja(f: FranjaHoraria): void {
