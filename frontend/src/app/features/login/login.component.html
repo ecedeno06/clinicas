@@ -1,18 +1,21 @@
 <div class="auth-screen">
   <div class="auth-card">
-    <div class="auth-logo">CM</div>
+    <div class="login-marca">
+      <div class="auth-logo" aria-hidden="true">CM</div>
+      <span>Gestión de clínica médica</span>
+    </div>
 
     @if (usuarioId2FA()) {
       @if (mostrarRecuperacion2FA()) {
         <h1>Perdiste acceso a tu autenticador</h1>
 
         @if (!mensajeRecuperacion2FA()) {
-          <p class="text-muted text-sm">Escribe la frase-reto que definiste al activar el 2FA. Es un solo intento: si no coincide, no se enviara el enlace.</p>
+          <p class="text-muted text-sm">Escribe la frase-reto que definiste al activar el 2FA. Es un solo intento: si no coincide, no se enviará el enlace.</p>
 
           <form [formGroup]="fraseRetoRecuperacionForm" (ngSubmit)="enviarRecuperacion2FA()" class="mt-16">
             <div class="form-group">
-              <label>Frase-reto</label>
-              <input class="input" type="text" formControlName="frase_reto" autocomplete="off" autofocus />
+              <label for="login-frase">Frase-reto</label>
+              <input id="login-frase" class="input" type="text" formControlName="frase_reto" autocomplete="off" autofocus />
             </div>
             <button type="submit" class="btn btn-primary w-full mt-16" [disabled]="cargandoRecuperacion2FA()">
               {{ cargandoRecuperacion2FA() ? 'Enviando...' : 'Enviar enlace' }}
@@ -21,7 +24,7 @@
 
           <button type="button" class="btn btn-outline w-full mt-16" (click)="cerrarRecuperacion2FA()">Volver</button>
         } @else {
-          <div class="auth-hint mt-16">{{ mensajeRecuperacion2FA() }}</div>
+          <div role="status" class="auth-hint mt-16">{{ mensajeRecuperacion2FA() }}</div>
 
           @if (fallaRecuperacion2FA()) {
             <button type="button" class="btn btn-outline w-full mt-16" [disabled]="cargandoNotificarAdmin()" (click)="notificarAdmin2FA()">
@@ -29,20 +32,20 @@
             </button>
           }
 
-          <button type="button" class="btn btn-outline w-full mt-16" (click)="cancelar2FA()">Volver a iniciar sesion</button>
+          <button type="button" class="btn btn-outline w-full mt-16" (click)="cancelar2FA()">Volver a iniciar sesión</button>
         }
       } @else {
-        <h1>Verificacion en dos pasos</h1>
-        <p class="text-muted text-sm">Ingresa el codigo de 6 digitos de tu app autenticadora.</p>
+        <h1>Verificación en dos pasos</h1>
+        <p class="text-muted text-sm">Ingresa el código de 6 dígitos de tu app autenticadora.</p>
 
         @if (error()) {
-          <div class="auth-error mt-16">{{ error() }}</div>
+          <div role="alert" class="auth-error mt-16">{{ error() }}</div>
         }
 
         <form [formGroup]="codeForm" (ngSubmit)="enviarCodigo2FA()" class="mt-16">
           <div class="form-group">
-            <label>Codigo</label>
-            <input class="input" type="text" inputmode="numeric" maxlength="6" formControlName="code" placeholder="000000" autofocus />
+            <label for="login-codigo">Código</label>
+            <input id="login-codigo" autocomplete="one-time-code" class="input" type="text" inputmode="numeric" maxlength="6" formControlName="code" placeholder="000000" autofocus />
           </div>
           <button class="btn btn-primary w-full mt-16" type="submit" [disabled]="codeForm.invalid || cargando()">
             {{ cargando() ? 'Verificando...' : 'Verificar' }}
@@ -53,13 +56,13 @@
         <button type="button" class="btn btn-outline w-full mt-16" (click)="cancelar2FA()">Volver</button>
       }
     } @else if (mostrarOlvidoPassword()) {
-      <h1>Recuperar contrasena</h1>
+      <h1>Recuperar contraseña</h1>
       <p class="text-muted text-sm">Te enviaremos un enlace a tu correo para restablecerla.</p>
 
       <form [formGroup]="emailOlvidoForm" (ngSubmit)="enviarOlvidoPassword()" class="mt-16">
         <div class="form-group">
-          <label>Correo electronico</label>
-          <input class="input" type="email" formControlName="email" placeholder="tucorreo@clinica.com" />
+          <label for="olvido-email">Correo electrónico</label>
+          <input id="olvido-email" autocomplete="username" class="input" type="email" formControlName="email" placeholder="tucorreo@clinica.com" />
         </div>
         <button class="btn btn-primary w-full mt-16" type="submit" [disabled]="emailOlvidoForm.invalid || cargandoOlvido()">
           {{ cargandoOlvido() ? 'Enviando...' : 'Enviar enlace' }}
@@ -67,29 +70,34 @@
       </form>
 
       @if (mensajeOlvido()) {
-        <div class="auth-hint mt-16">{{ mensajeOlvido() }}</div>
+        <div role="status" class="auth-hint mt-16">{{ mensajeOlvido() }}</div>
       }
 
       <button type="button" class="btn btn-outline w-full mt-16" (click)="cerrarOlvidoPassword()">Volver</button>
     } @else if (!empresasParaElegir()) {
-      <h1>Ingresar</h1>
-      <p class="text-muted text-sm">Gestion de clinica medica</p>
+      <h1>Inicia sesión</h1>
+      <p class="text-muted text-sm">Usa el correo registrado en tu clínica.</p>
 
       @if (error()) {
-        <div class="auth-error mt-16">{{ error() }}</div>
+        <div role="alert" class="auth-error mt-16">{{ error() }}</div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="enviar()" class="mt-16">
+      <form [formGroup]="form" (ngSubmit)="enviar(emailInput, passwordInput)" class="mt-16">
         <div class="form-group">
-          <label>Correo electronico</label>
-          <input class="input" type="email" formControlName="email" placeholder="tucorreo@clinica.com" />
+          <label for="login-email">Correo electrónico</label>
+          <input #emailInput id="login-email" class="input" type="email" formControlName="email" placeholder="tucorreo@clinica.com" autocomplete="username"
+            [class.invalid]="campoInvalido('email')" [attr.aria-invalid]="campoInvalido('email')" [attr.aria-describedby]="campoInvalido('email') ? 'login-email-error' : null" />
+          @if (campoInvalido('email')) {
+            <span id="login-email-error" class="error-text">Escribe un correo válido.</span>
+          }
         </div>
         <div class="form-group mt-16">
-          <label>Contrasena</label>
+          <label for="login-password">Contraseña</label>
           <div class="password-input-wrap">
-            <input class="input" [type]="verPassword() ? 'text' : 'password'" formControlName="password" placeholder="********" />
+            <input #passwordInput id="login-password" class="input" [type]="verPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password"
+              [class.invalid]="campoInvalido('password')" [attr.aria-invalid]="campoInvalido('password')" [attr.aria-describedby]="campoInvalido('password') ? 'login-password-error' : null" />
             <div class="password-input-icons">
-              <button type="button" class="password-toggle" (click)="verPassword.set(!verPassword())" [attr.aria-label]="verPassword() ? 'Ocultar contrasena' : 'Mostrar contrasena'" [attr.title]="verPassword() ? 'Ocultar contrasena' : 'Mostrar contrasena'">
+              <button type="button" class="password-toggle" (click)="verPassword.set(!verPassword())" [attr.aria-label]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.title]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
                 @if (verPassword()) {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.7 18.7 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                 } @else {
@@ -98,32 +106,35 @@
               </button>
             </div>
           </div>
+          @if (campoInvalido('password')) {
+            <span id="login-password-error" class="error-text">Escribe tu contraseña.</span>
+          }
         </div>
-        <button class="btn btn-primary w-full mt-16" type="submit" [disabled]="form.invalid || cargando()">
+        <button class="btn btn-primary w-full mt-16" type="submit" [disabled]="cargando()">
           {{ cargando() ? 'Ingresando...' : 'Ingresar' }}
         </button>
       </form>
 
-      <div class="flex items-center gap-12 mt-16">
-        <button type="button" class="btn-link text-sm" (click)="verPista()" [disabled]="cargandoPista()">
-          {{ cargandoPista() ? 'Buscando pista...' : '¿Olvidaste tu pista?' }}
+      <div class="login-ayuda">
+        <button type="button" class="btn-link text-sm" (click)="abrirOlvidoPassword(emailInput)">
+          ¿Olvidaste tu contraseña?
         </button>
-        <button type="button" class="btn-link text-sm" (click)="abrirOlvidoPassword()">
-          ¿Olvidaste tu contrasena?
+        <button type="button" class="btn-link text-sm" (click)="verPista(emailInput)" [disabled]="cargandoPista()">
+          {{ cargandoPista() ? 'Buscando pista...' : 'Ver mi pista' }}
         </button>
       </div>
       @if (pista()) {
-        <div class="auth-hint mt-8">Pista: {{ pista() }}</div>
+        <div role="status" class="auth-hint mt-8">Pista: {{ pista() }}</div>
       }
       @if (pistaError()) {
-        <div class="auth-error mt-8">{{ pistaError() }}</div>
+        <div role="alert" class="auth-error mt-8">{{ pistaError() }}</div>
       }
     } @else {
-      <h1>Selecciona una clinica</h1>
-      <p class="text-muted text-sm">Tu cuenta tiene acceso a mas de una clinica.</p>
+      <h1>Selecciona una clínica</h1>
+      <p class="text-muted text-sm">Tu cuenta tiene acceso a más de una clínica.</p>
 
       @if (error()) {
-        <div class="auth-error mt-16">{{ error() }}</div>
+        <div role="alert" class="auth-error mt-16">{{ error() }}</div>
       }
 
       <div class="mt-16" style="display:flex; flex-direction:column; gap:8px;">

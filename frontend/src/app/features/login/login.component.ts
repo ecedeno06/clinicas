@@ -56,8 +56,22 @@ export class LoginComponent {
 
   constructor(private fb: FormBuilder, private auth: AuthService, private router: Router) {}
 
-  enviar() {
-    if (this.form.invalid) return;
+  campoInvalido(campo: 'email' | 'password'): boolean {
+    const control = this.form.controls[campo];
+    return control.invalid && control.touched;
+  }
+
+  // Chrome no avisa a Angular de los datos autocompletados hasta que el
+  // usuario interactua con la pagina: por eso el boton no se deshabilita
+  // por form.invalid y aqui se leen los valores directo de los inputs.
+  enviar(emailInput: HTMLInputElement, passwordInput: HTMLInputElement) {
+    if (this.cargando()) return;
+    this.form.setValue({ email: emailInput.value, password: passwordInput.value });
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      (this.form.controls.email.invalid ? emailInput : passwordInput).focus();
+      return;
+    }
     this.cargando.set(true);
     this.error.set(null);
     const { email, password } = this.form.getRawValue();
@@ -76,7 +90,7 @@ export class LoginComponent {
       },
       error: (err) => {
         this.cargando.set(false);
-        this.error.set(err?.error?.mensaje || 'No se pudo iniciar sesion');
+        this.error.set(err?.error?.mensaje || 'No se pudo iniciar sesión');
       },
     });
   }
@@ -106,7 +120,7 @@ export class LoginComponent {
       },
       error: (err) => {
         this.cargando.set(false);
-        this.error.set(err?.error?.mensaje || 'Codigo invalido');
+        this.error.set(err?.error?.mensaje || 'Código inválido');
       },
     });
   }
@@ -171,8 +185,9 @@ export class LoginComponent {
     });
   }
 
-  verPista(): void {
-    const email = this.form.getRawValue().email;
+  verPista(emailInput: HTMLInputElement): void {
+    const email = emailInput.value;
+    this.pista.set(null);
     if (!email) {
       this.pistaError.set('Escribe tu correo primero.');
       return;
@@ -192,7 +207,8 @@ export class LoginComponent {
     });
   }
 
-  abrirOlvidoPassword(): void {
+  abrirOlvidoPassword(emailInput: HTMLInputElement): void {
+    this.form.controls.email.setValue(emailInput.value);
     this.mostrarOlvidoPassword.set(true);
     this.emailOlvidoForm.reset({ email: this.form.getRawValue().email || '' });
     this.mensajeOlvido.set(null);
@@ -226,7 +242,7 @@ export class LoginComponent {
       next: () => this.router.navigate(this.destinoTrasLogin()),
       error: (err) => {
         this.cargando.set(false);
-        this.error.set(err?.error?.mensaje || 'No se pudo seleccionar la clinica');
+        this.error.set(err?.error?.mensaje || 'No se pudo seleccionar la clínica');
       },
     });
   }
