@@ -213,57 +213,90 @@
         <button class="close" (click)="cerrarHorario()">&times;</button>
       </div>
 
-      <div class="horario-week-grid">
-        @for (dia of diasSemana; track dia; let i = $index) {
-          <div
-            class="horario-day-col"
-            [class.on]="tieneHorarioActivo(i)"
-            [class.seleccionado]="horarioForm.get('dia_semana')?.value === i"
-            (click)="horarioForm.patchValue({ dia_semana: i })"
-            title="Elegir {{ dia }} en el formulario de abajo"
-          >
-            <div class="horario-day-head">{{ dia.substring(0, 3) }}</div>
-            <div class="horario-day-body">
-              @for (h of horariosPorDia(i); track h.id) {
-                <div class="horario-slot-block"
-                  [class.horario-slot-inactivo]="!h.activo"
-                  [class.horario-slot-clinica-activa]="esDeClinicaActiva(h)"
-                  [class.horario-slot-otra-clinica]="!esDeClinicaActiva(h)">
-                  {{ formatoAmPm(h.hora_inicio) }}&ndash;{{ formatoAmPm(h.hora_fin) }}
-                  <!--
-                  <div class="text-muted text-sm">{{ h.sucursal_nombre }}</div>
-                  <div class="horario-slot-empresa">{{ h.empresa_nombre }}</div>
-                  -->
-                  @if (!h.activo) {
-                    <div class="text-muted text-sm">Deshabilitado</div>
-                  }
-                  @if (puedeGestionarHorario(h)) {
-                    <div class="horario-slot-acciones">
-                      @if (h.activo) {
-                        <button type="button" class="horario-slot-icon" title="Deshabilitar (no contar en disponibilidad)" aria-label="Deshabilitar" (click)="toggleActivoHorario(h)">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                        </button>
-                      } @else {
-                        <button type="button" class="horario-slot-icon" title="Habilitar" aria-label="Habilitar" (click)="toggleActivoHorario(h)">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        </button>
-                      }
-                      <button type="button" class="horario-slot-icon" title="Eliminar" aria-label="Eliminar" (click)="eliminarHorario(h)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                      </button>
-                    </div>
-                  }
-                </div>
-              } @empty {
-                <span class="text-muted text-sm">No atiende</span>
+      @if (puedeEditarTablero()) {
+        <p class="text-muted text-sm tablero-ayuda">Arrastra sobre un día para marcar las horas; haz clic en un bloque para editarlo y arrastra sus bordes para ajustarlo. Luego guarda con el botón de abajo.</p>
+      }
+      <div class="tablero">
+        <div class="tablero-head">
+          <div class="tablero-gutter"></div>
+          @for (dia of diasSemana; track dia; let i = $index) {
+            <div class="tablero-head-dia" [class.on]="tieneHorarioActivo(i)" [class.seleccionado]="horarioForm.get('dia_semana')?.value == i">{{ dia.substring(0, 3) }}</div>
+          }
+        </div>
+        <div class="tablero-scroll" #tableroScroll>
+          <div class="tablero-body" [style.height.px]="topPx(24 * 60)">
+            <div class="tablero-gutter">
+              @for (h of horasTablero; track h) {
+                <div class="tablero-hora" [style.top.px]="topPx(h * 60)">{{ etiquetaHoraTablero(h) }}</div>
               }
             </div>
+            @for (dia of diasSemana; track dia; let i = $index) {
+              <div class="tablero-col" [class.editable]="puedeEditarTablero()" (pointerdown)="iniciarArrastre($event, i)">
+                @for (h of horasTablero; track h) {
+                  <div class="tablero-linea" [style.top.px]="topPx(h * 60)"></div>
+                }
+                @for (h of horariosPorDia(i); track h.id) {
+                  @let ini = aMinutos(h.hora_inicio);
+                  @let fin = aMinutos(h.hora_fin);
+                  <div class="horario-slot-block tablero-bloque"
+                    [class.horario-slot-inactivo]="!h.activo"
+                    [class.horario-slot-clinica-activa]="esDeClinicaActiva(h)"
+                    [class.horario-slot-otra-clinica]="!esDeClinicaActiva(h)"
+                    [class.editando]="horarioEditando()?.id === h.id"
+                    [class.gestionable]="puedeEditarTablero() && puedeGestionarHorario(h)"
+                    [style.top.px]="topPx(ini)"
+                    [style.height.px]="altoPx(ini, fin)"
+                    [title]="(h.sucursal_nombre || '') + (h.empresa_nombre ? ' · ' + h.empresa_nombre : '')"
+                    (pointerdown)="$event.stopPropagation()"
+                    (click)="editarBloque(h)">
+                    @if (puedeEditarTablero() && puedeGestionarHorario(h)) {
+                      <span class="tablero-borde tablero-borde-inicio" (pointerdown)="iniciarAjuste($event, h, 'inicio')"></span>
+                    }
+                    <span class="tablero-bloque-texto">{{ formatoAmPm(h.hora_inicio) }}&ndash;{{ formatoAmPm(h.hora_fin) }}</span>
+                    @if (!h.activo) { <span class="tablero-bloque-sub">Deshabilitado</span> }
+                    @if (!esDeClinicaActiva(h) && h.empresa_nombre) { <span class="tablero-bloque-sub">{{ h.empresa_nombre }}</span> }
+                    @if (puedeGestionarHorario(h)) {
+                      <div class="horario-slot-acciones">
+                        @if (h.activo) {
+                          <button type="button" class="horario-slot-icon" title="Deshabilitar (no contar en disponibilidad)" aria-label="Deshabilitar" (click)="$event.stopPropagation(); toggleActivoHorario(h)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                          </button>
+                        } @else {
+                          <button type="button" class="horario-slot-icon" title="Habilitar" aria-label="Habilitar" (click)="$event.stopPropagation(); toggleActivoHorario(h)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                          </button>
+                        }
+                        <button type="button" class="horario-slot-icon" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); eliminarHorario(h)">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                        </button>
+                      </div>
+                    }
+                    @if (puedeEditarTablero() && puedeGestionarHorario(h)) {
+                      <span class="tablero-borde tablero-borde-fin" (pointerdown)="iniciarAjuste($event, h, 'fin')"></span>
+                    }
+                  </div>
+                }
+                @if (vistaPrevia(); as vp) {
+                  @if (vp.dia === i) {
+                    <div class="tablero-preview" [style.top.px]="topPx(vp.inicio)" [style.height.px]="altoPx(vp.inicio, vp.fin)">
+                      <span>{{ horarioEditando() ? 'Editando' : 'Nuevo' }} &middot; {{ textoRango(vp.inicio, vp.fin) }}</span>
+                    </div>
+                  }
+                }
+              </div>
+            }
           </div>
-        }
+        </div>
       </div>
 
       @if (esAdmin()) {
-        <form class="horario-add-form" [formGroup]="horarioForm" (ngSubmit)="agregarHorario()">
+        <form class="horario-add-form" [class.editando]="horarioEditando()" [formGroup]="horarioForm" (ngSubmit)="guardarHorario()">
+          <div class="horario-form-titulo">
+            <strong>{{ horarioEditando() ? 'Editar bloque' : 'Nuevo bloque' }}</strong>
+            @if (horarioEditando(); as he) {
+              <span class="text-muted text-sm">{{ diasSemana[he.dia_semana] }} &middot; {{ formatoAmPm(he.hora_inicio) }}&ndash;{{ formatoAmPm(he.hora_fin) }}</span>
+            }
+          </div>
           <div class="horario-row">
             <div class="form-group">
               <label>Sucursal</label>
@@ -316,7 +349,14 @@
               </div>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary" [disabled]="horarioForm.invalid">+ Agregar bloque</button>
+          <div class="flex gap-8">
+            <button type="submit" class="btn btn-primary" [disabled]="horarioForm.invalid">{{ horarioEditando() ? 'Guardar cambios' : '+ Agregar bloque' }}</button>
+            @if (horarioEditando()) {
+              <button type="button" class="btn btn-outline" (click)="cancelarEdicionBloque()">Cancelar edición</button>
+            } @else if (horarioForm.get('hora_inicio')?.value || horarioForm.get('hora_fin')?.value) {
+              <button type="button" class="btn btn-outline" (click)="horarioForm.patchValue({ hora_inicio: '', hora_fin: '' })">Limpiar</button>
+            }
+          </div>
         </form>
       }
     </div>

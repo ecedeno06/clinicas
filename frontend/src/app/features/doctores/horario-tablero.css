@@ -1,0 +1,102 @@
+/* Tablero de horario tipo Teams (ver "Tablero tipo Teams" en el .ts):
+   grilla de 24 h por dia, bloques posicionados por hora, arrastre para
+   marcar y bordes para ajustar. Reusa los colores de .horario-slot-block. */
+.tablero-ayuda { margin: 0 0 8px; }
+.tablero {
+  border: 1px solid var(--slate-100);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 20px;
+  background: var(--white);
+}
+.tablero-head, .tablero-body {
+  display: grid;
+  grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+}
+.tablero-head { border-bottom: 1px solid var(--slate-100); background: var(--slate-50); }
+.tablero-head-dia {
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--slate-500);
+  border-left: 1px solid var(--slate-100);
+}
+.tablero-head-dia.on { color: var(--text-on-tint-green); }
+.tablero-head-dia.seleccionado { color: var(--text-on-tint-teal); box-shadow: inset 0 -2px 0 var(--teal-500); }
+.tablero-scroll { max-height: 460px; overflow-y: auto; }
+.tablero-body { position: relative; }
+.tablero-gutter { position: relative; }
+.tablero-hora {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  color: var(--slate-500);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tablero-hora:first-child { transform: none; }
+.tablero-col {
+  position: relative;
+  border-left: 1px solid var(--slate-100);
+  user-select: none;
+  touch-action: none;
+}
+.tablero-col.editable { cursor: crosshair; }
+.tablero-linea {
+  position: absolute;
+  left: 0; right: 0;
+  border-top: 1px solid var(--slate-100);
+  pointer-events: none;
+}
+
+/* Bloque existente, posicionado por hora */
+.tablero-bloque.horario-slot-block {
+  position: absolute;
+  left: 3px; right: 3px;
+  width: auto;
+  margin: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  justify-content: flex-start;
+  gap: 2px;
+  z-index: 1;
+  cursor: default;
+}
+.tablero-bloque.gestionable { cursor: pointer; }
+.tablero-bloque.editando { opacity: 0.35; }
+.tablero-bloque .horario-slot-acciones { margin-top: auto; }
+.tablero-bloque-texto { font-weight: 700; }
+.tablero-bloque-sub { font-size: 9px; opacity: 0.85; }
+.tablero-borde {
+  position: absolute;
+  left: 0; right: 0;
+  height: 7px;
+  cursor: ns-resize;
+  z-index: 2;
+}
+.tablero-borde-inicio { top: 0; }
+.tablero-borde-fin { bottom: 0; }
+.tablero-bloque.gestionable:hover .tablero-borde { background: color-mix(in srgb, var(--teal-500) 35%, transparent); }
+
+/* Rango marcado (arrastre en curso o el del formulario) */
+.tablero-preview {
+  position: absolute;
+  left: 3px; right: 3px;
+  z-index: 3;
+  border: 2px dashed var(--teal-500);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--teal-500) 22%, transparent);
+  color: var(--text-on-tint-teal);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 4px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.horario-form-titulo { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.horario-add-form.editando { border-left: 3px solid var(--teal-500); padding-left: 12px; }

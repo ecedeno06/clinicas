@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DoctoresService } from '../../core/services/doctores.service';
@@ -15,7 +15,7 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule, TelefonoInputComponent, SelectorFotoComponent],
   templateUrl: './doctores.component.html',
-  styleUrl: './doctores.component.css',
+  styleUrls: ['./doctores.component.css', './horario-tablero.css'],
 })
 export class DoctoresComponent implements OnInit {
   doctores = signal<Doctor[]>([]);
@@ -458,16 +458,192 @@ export class DoctoresComponent implements OnInit {
     return this.esMiPropioDoctor() || (this.esAdmin() && this.esDeClinicaActiva(h));
   }
 
-  abrirHorario(d: Doctor): void {
-    this.horarioDoctor.set(d);
-    this.horarioForm.reset({ sucursal_id: this.sucursales()[0]?.id ?? '', dia_semana: 1, hora_inicio: '', hora_fin: '' });
-    this.cargarHorarios(d.id);
+  // ---------- Tablero tipo Teams: grilla semanal de 24 h ----------
+  // Cada 15 min mide PX_POR_15 px. Arrastrar sobre una columna marca un
+  // rango (se carga en el formulario de abajo); clic en un bloque propio lo
+  // pone en edicion, y sus bordes superior/inferior se arrastran para
+  // ajustar inicio/fin. Siempre se guarda con el boton del formulario.
+  readonly PX_POR_15 = 12;
+  readonly horasTablero = Array.from({ length: 24 }, (_, i) => i);
+  @ViewChild('tableroScroll') tableroScroll?: ElementRef<HTMLElement>;
+
+  // Bloque en edicion (null = el formulario crea uno nuevo).
+  horarioEditando = signal<DoctorHorario | null>(null);
+  // Arrastre en curso: dia de la columna, minuto fijo (ancla) y actual.
+  private arrastre: { dia: number; ancla: number; actual: number; col: HTMLElement } | null = null;
+  arrastreVista = signal<{ dia: number; inicio: number; fin: number } | null>(null);
+
+  puedeEditarTablero(): boolean { return this.esAdmin(); }
+
+  aMinutos(hora: string | null | undefined): number {
+    if (!hora) return 0;
+    const [h, m] = hora.substring(0, 5).split(':').map(Number);
+    return h * 60 + (m || 0);
   }
 
-  cerrarHorario(): void { this.horarioDoctor.set(null); }
+  private aHora(min: number): string {
+    return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  }
 
-  cargarHorarios(doctorId: string): void {
-    this.srv.listarHorarios(doctorId).subscribe((data) => this.horarios.set(data));
+  topPx(min: number): number { return (min / 15) * this.PX_POR_15; }
+  altoPx(inicio: number, fin: number): number { return Math.max(((fin - inicio) / 15) * this.PX_POR_15, this.PX_POR_15); }
+
+  etiquetaHoraTablero(h: number): string {
+    const periodo = h >= 12 ? 'p.m.' : 'a.m.';
+    return `${h % 12 === 0 ? 12 : h % 12} ${periodo}`;
+  }
+
+  textoRango(inicio: number, fin: number): string {
+    return `${formatoAmPm(this.aHora(inicio))}–${formatoAmPm(this.aHora(fin))}`;
+  }
+
+  // Rango marcado en el formulario (nuevo o en edicion), para dibujarlo
+  // como vista previa en su columna mientras no se guarda.
+  vistaPrevia(): { dia: number; inicio: number; fin: number } | null {
+    const arr = this.arrastreVista();
+    if (arr) return arr;
+    const v = this.horarioForm.getRawValue();
+    if (v.dia_semana === null || v.dia_semana === undefined || !v.hora_inicio || !v.hora_fin) return null;
+    const inicio = this.aMinutos(v.hora_inicio);
+    const fin = this.aMinutos(v.hora_fin);
+    if (fin <= inicio) return null;
+    return { dia: Number(v.dia_semana), inicio, fin };
+  }
+
+  private minutoEn(col: HTMLElement, clientY: number): number {
+    const y = clientY - col.getBoundingClientRect().top;
+    const min = Math.round(y / this.PX_POR_15) * 15;
+    return Math.min(Math.max(min, 0), 24 * 60);
+  }
+
+  // Arrastre sobre el fondo de una columna: marca un rango nuevo (o, si hay
+  // un bloque en edicion, el rango nuevo de ese bloque).
+  iniciarArrastre(ev: PointerEvent, dia: number): void {
+    if (!this.puedeEditarTablero() || ev.button !== 0) return;
+    const col = ev.currentTarget as HTMLElement;
+    const min = this.minutoEn(col, ev.clientY);
+    this.arrastre = { dia, ancla: min, actual: min + 30, col };
+    this.actualizarVistaArrastre();
+    ev.preventDefault();
+  }
+
+  // Arrastre de un borde del bloque: el borde opuesto queda fijo.
+  iniciarAjuste(ev: PointerEvent, h: DoctorHorario, borde: 'inicio' | 'fin'): void {
+    if (!this.puedeEditarTablero() || !this.puedeGestionarHorario(h)) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (this.horarioEditando()?.id !== h.id) this.editarBloque(h);
+    const col = (ev.currentTarget as HTMLElement).closest('.tablero-col') as HTMLElement;
+    const v = this.horarioForm.getRawValue();
+    const inicio = this.aMinutos(v.hora_inicio);
+    const fin = this.aMinutos(v.hora_fin);
+    this.arrastre = borde === 'inicio'
+      ? { dia: h.dia_semana, ancla: fin, actual: inicio, col }
+      : { dia: h.dia_semana, ancla: inicio, actual: fin, col };
+    this.actualizarVistaArrastre();
+  }
+
+  @HostListener('document:pointermove', ['$event'])
+  onPointerMove(ev: PointerEvent): void {
+    if (!this.arrastre) return;
+    this.arrastre.actual = this.minutoEn(this.arrastre.col, ev.clientY);
+    this.actualizarVistaArrastre();
+  }
+
+  @HostListener('document:pointerup')
+  onPointerUp(): void {
+    if (!this.arrastre) return;
+    const vista = this.arrastreVista();
+    this.arrastre = null;
+    this.arrastreVista.set(null);
+    if (!vista) return;
+    this.horarioForm.patchValue({ dia_semana: vista.dia, hora_inicio: this.aHora(vista.inicio), hora_fin: this.aHora(vista.fin) });
+  }
+
+  private actualizarVistaArrastre(): void {
+    const a = this.arrastre;
+    if (!a) return;
+    let inicio = Math.min(a.ancla, a.actual);
+    let fin = Math.max(a.ancla, a.actual);
+    if (fin - inicio < 15) fin = Math.min(inicio + 15, 24 * 60);
+    if (fin - inicio < 15) inicio = fin - 15;
+    this.arrastreVista.set({ dia: a.dia, inicio, fin });
+  }
+
+  editarBloque(h: DoctorHorario): void {
+    if (!this.puedeEditarTablero() || !this.puedeGestionarHorario(h)) return;
+    // Ya en edicion: no recargar sus valores (el click que sigue a soltar
+    // un borde arrastrado desharia el ajuste recien hecho).
+    if (this.horarioEditando()?.id === h.id) return;
+    this.horarioEditando.set(h);
+    this.horarioForm.reset({
+      sucursal_id: h.sucursal_id,
+      dia_semana: h.dia_semana,
+      hora_inicio: h.hora_inicio.substring(0, 5),
+      hora_fin: h.hora_fin.substring(0, 5),
+    });
+  }
+
+  cancelarEdicionBloque(): void {
+    this.horarioEditando.set(null);
+    this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
+  }
+
+  private desplazarTableroA(min: number): void {
+    setTimeout(() => {
+      const el = this.tableroScroll?.nativeElement;
+      if (el) el.scrollTop = Math.max(this.topPx(min) - 12, 0);
+    });
+  }
+
+  guardarHorario(): void {
+    if (this.horarioEditando()) this.guardarEdicionBloque();
+    else this.agregarHorario();
+  }
+
+  private guardarEdicionBloque(): void {
+    const h = this.horarioEditando();
+    const doctor = this.horarioDoctor();
+    if (!h || !doctor || this.horarioForm.invalid) return;
+    const v = this.horarioForm.getRawValue();
+    this.srv.actualizarHorario(h.id, {
+      dia_semana: Number(v.dia_semana),
+      hora_inicio: v.hora_inicio!,
+      hora_fin: v.hora_fin!,
+      sucursal_id: v.sucursal_id || undefined,
+    }).subscribe({
+      next: () => {
+        this.horarioEditando.set(null);
+        this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
+        this.cargarHorarios(doctor.id);
+      },
+      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar el bloque'),
+    });
+  }
+
+  abrirHorario(d: Doctor): void {
+    this.horarioDoctor.set(d);
+    this.horarioEditando.set(null);
+    this.arrastre = null;
+    this.arrastreVista.set(null);
+    this.horarioForm.reset({ sucursal_id: this.sucursales()[0]?.id ?? '', dia_semana: 1, hora_inicio: '', hora_fin: '' });
+    this.cargarHorarios(d.id, true);
+  }
+
+  cerrarHorario(): void {
+    this.horarioDoctor.set(null);
+    this.horarioEditando.set(null);
+  }
+
+  // Al abrir, el tablero se desplaza al primer bloque (o a las 7 a.m.).
+  cargarHorarios(doctorId: string, desplazar = false): void {
+    this.srv.listarHorarios(doctorId).subscribe((data) => {
+      this.horarios.set(data);
+      if (desplazar) {
+        const primero = data.length ? Math.min(...data.map((h) => this.aMinutos(h.hora_inicio))) : 7 * 60;
+        this.desplazarTableroA(Math.min(primero, 7 * 60));
+      }
+    });
   }
 
   agregarHorario(): void {
@@ -495,6 +671,7 @@ export class DoctoresComponent implements OnInit {
     if (!confirm('Eliminar este bloque de horario?')) return;
     this.srv.eliminarHorario(h.id).subscribe({
       next: (res) => {
+        if (this.horarioEditando()?.id === h.id) this.cancelarEdicionBloque();
         this.cargarHorarios(doctor.id);
         if (res.citas_afectadas > 0) {
           alert(

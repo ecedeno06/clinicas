@@ -27,7 +27,7 @@ export class DoctoresService {
   eliminarHorario(id: string): Observable<{ eliminado: boolean; citas_afectadas: number }> {
     return this.http.delete<{ eliminado: boolean; citas_afectadas: number }>(`${this.baseHorarios}/${id}`);
   }
-  actualizarHorario(id: string, data: { activo?: boolean }): Observable<DoctorHorario> {
+  actualizarHorario(id: string, data: { activo?: boolean; dia_semana?: number; hora_inicio?: string; hora_fin?: string; sucursal_id?: string }): Observable<DoctorHorario> {
     return this.http.put<DoctorHorario>(`${this.baseHorarios}/${id}`, data);
   }
 
