@@ -593,6 +593,37 @@ export class PacientesComponent implements OnInit {
     return !!p.fecha_nacimiento && p.fecha_nacimiento.substring(5, 10) === hoyISO().substring(5, 10);
   }
 
+  // ---------- Layout bento: indicadores de la lista y resumen del form ----------
+  kpisPacientes = computed(() => {
+    const lista = this.pacientes();
+    return {
+      total: lista.length,
+      activos: lista.filter((p) => p.activo).length,
+      conPortal: lista.filter((p) => p.tiene_acceso_esta_clinica).length,
+      cumpleHoy: lista.filter((p) => this.esCumpleanosHoy(p)).length,
+    };
+  });
+
+  verCumpleanosHoy(): void {
+    this.limpiarFiltros();
+    this.filtroCumpleanos.set(hoyISO().substring(5, 10));
+  }
+
+  // Edad cumplida segun la fecha de nacimiento escrita en el formulario.
+  edadFormulario(): string | null {
+    const v: string | null | undefined = this.form.get('fecha_nacimiento')?.value;
+    if (!v) return null;
+    const [a, m, d] = v.substring(0, 10).split('-').map(Number);
+    const [ha, hm, hd] = hoyISO().split('-').map(Number);
+    let edad = ha - a;
+    if (hm < m || (hm === m && hd < d)) edad--;
+    return edad >= 0 ? `${edad} ${edad === 1 ? 'año' : 'años'}` : null;
+  }
+
+  sexoLegible(sexo: string | null | undefined): string {
+    return sexo === 'M' ? 'Masculino' : sexo === 'F' ? 'Femenino' : sexo === 'Otro' ? 'Otro' : '—';
+  }
+
   edadQueCumple(p: Paciente): number {
     const anioNacimiento = Number(p.fecha_nacimiento?.substring(0, 4));
     return Number(hoyISO().substring(0, 4)) - anioNacimiento;
