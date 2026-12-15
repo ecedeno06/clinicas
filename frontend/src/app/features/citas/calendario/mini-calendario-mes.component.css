@@ -80,3 +80,9 @@
   background: var(--teal-500);
 }
 .mini-cal-celda.con-citas.seleccionado::after { background: var(--white); }
+
+/* Vista Semana: banda de fondo sobre los dias de la semana activa. */
+.mini-cal-celda.en-rango:not(.seleccionado) {
+  background: var(--slate-100);
+  border-radius: 0;
+}

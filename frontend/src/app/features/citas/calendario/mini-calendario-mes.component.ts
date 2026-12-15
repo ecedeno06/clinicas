@@ -16,6 +16,9 @@ const NOMBRES_DIA_CORTO = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 export class MiniCalendarioMesComponent implements OnChanges {
   @Input() fechaSeleccionada = hoyISO();
   @Input() diasConCitas: ReadonlySet<string> = new Set();
+  // Vista Semana: rango (YYYY-MM-DD, inclusive) a resaltar como banda.
+  @Input() rangoDesde: string | null = null;
+  @Input() rangoHasta: string | null = null;
   @Output() fechaElegida = new EventEmitter<string>();
 
   readonly nombresDia = NOMBRES_DIA_CORTO;
@@ -65,6 +68,10 @@ export class MiniCalendarioMesComponent implements OnChanges {
 
   esHoy(fecha: string): boolean {
     return fecha === hoyISO();
+  }
+
+  enRango(fecha: string): boolean {
+    return !!this.rangoDesde && !!this.rangoHasta && fecha >= this.rangoDesde && fecha <= this.rangoHasta;
   }
 
   tieneCitas(fecha: string): boolean {

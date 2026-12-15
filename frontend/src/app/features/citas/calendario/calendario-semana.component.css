@@ -1,0 +1,78 @@
+.sem-scroll { overflow-x: auto; }
+.sem-grid { display: grid; min-width: 760px; }
+
+.sem-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--slate-100);
+  border-right: 1px solid var(--slate-100);
+  background: var(--slate-50);
+}
+.sem-head-hora { justify-content: center; font-size: 11px; font-weight: 600; color: var(--slate-500); text-transform: uppercase; }
+.sem-head-nombre { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--slate-500); }
+.sem-head-numero { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--slate-950); font-variant-numeric: tabular-nums; }
+.sem-conteo {
+  padding: 1px 8px; border-radius: 999px;
+  background: var(--slate-100); color: var(--slate-900);
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.sem-head.sem-hoy .sem-head-nombre,
+.sem-head.sem-hoy .sem-head-numero { color: var(--text-on-tint-teal); }
+.sem-head.sem-hoy .sem-conteo { background: var(--tint-teal-bg); color: var(--text-on-tint-teal); }
+.sem-chip-hoy {
+  padding: 0 6px; border-radius: 999px;
+  border: 1px solid var(--teal-500);
+  font-size: 10px; text-transform: none; letter-spacing: 0;
+}
+
+.sem-hora {
+  padding: 8px;
+  text-align: right;
+  font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums;
+  color: var(--slate-500);
+  border-right: 1px solid var(--slate-100);
+  border-bottom: 1px solid var(--slate-100);
+}
+.sem-celda {
+  min-height: 84px;
+  padding: 4px;
+  display: flex; flex-direction: column; gap: 4px;
+  border-right: 1px solid var(--slate-100);
+  border-bottom: 1px solid var(--slate-100);
+  cursor: pointer;
+}
+.sem-celda:hover .sem-agendar { opacity: 1; }
+.sem-celda.sem-hoy { background: color-mix(in srgb, var(--teal-500) 5%, transparent); }
+.sem-celda.sem-pasado { cursor: default; }
+.sem-agendar {
+  margin: auto;
+  font-size: 11px; font-weight: 600;
+  color: var(--text-on-tint-teal);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.sem-cita {
+  font: inherit;
+  display: flex; flex-direction: column; align-items: flex-start;
+  width: 100%;
+  padding: 5px 7px;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.sem-cita:hover { filter: brightness(0.96); }
+.sem-cita-paciente { font-size: 12.5px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.sem-cita-detalle { font-size: 11px; opacity: 0.9; }
+.sem-urgencia {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--red-600); color: #fff; font-size: 10px; font-weight: 700;
+}
+.sem-cita--slate { background: var(--slate-100); color: var(--slate-900); }
+.sem-cita--amber { background: var(--tint-amber-bg); color: var(--text-on-tint-amber); }
+.sem-cita--green { background: var(--tint-green-bg); color: var(--text-on-tint-green); }
+.sem-cita--red { background: var(--tint-red-bg); color: var(--text-on-tint-red); }
+.sem-cita--violet { background: var(--tint-violet-bg); color: var(--text-on-tint-violet); }
+.sem-cita--orange { background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }

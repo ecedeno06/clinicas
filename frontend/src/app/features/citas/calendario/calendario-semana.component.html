@@ -1,0 +1,38 @@
+<div class="sem-scroll">
+  <div class="sem-grid" [style.grid-template-columns]="'88px repeat(' + dias().length + ', minmax(120px, 1fr))'">
+    <div class="sem-head sem-head-hora">Hora</div>
+    @for (d of dias(); track d.fecha) {
+      <div class="sem-head" [class.sem-hoy]="d.fecha === hoy">
+        <div>
+          <div class="sem-head-nombre">
+            {{ d.nombre }}
+            @if (d.fecha === hoy) { <span class="sem-chip-hoy">Hoy</span> }
+          </div>
+          <div class="sem-head-numero">{{ d.numero }}</div>
+        </div>
+        <span class="sem-conteo">{{ conteo(d.fecha) }}</span>
+      </div>
+    }
+
+    @for (h of horas(); track h) {
+      <div class="sem-hora">{{ etiquetaHora(h) }}</div>
+      @for (d of dias(); track d.fecha) {
+        <div class="sem-celda" [class.sem-hoy]="d.fecha === hoy" [class.sem-pasado]="esPasado(d.fecha)" (click)="clicCelda(d.fecha, h)">
+          @for (c of citasEn(d.fecha, h); track c.id) {
+            <button type="button" class="sem-cita" [class]="'sem-cita--' + colorEstadoCita(estadoEfectivo(c))" (click)="clicCita(c, $event)" [title]="c.paciente_nombre + ' · ' + estadoEfectivo(c)">
+              <span class="sem-cita-paciente">
+                @if (c.es_urgencia) { <span class="sem-urgencia">!</span> }
+                {{ c.paciente_nombre }}
+              </span>
+              <span class="sem-cita-detalle">Dr. {{ apellidoDoctor(c.doctor_nombre) }} &middot; {{ formatoAmPm(c.hora_inicio) }}</span>
+            </button>
+          } @empty {
+            @if (puedeCrear && !esPasado(d.fecha)) {
+              <span class="sem-agendar">+ Agendar</span>
+            }
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

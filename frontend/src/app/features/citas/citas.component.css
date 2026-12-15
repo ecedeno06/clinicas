@@ -265,10 +265,6 @@
   gap: 16px;
   align-items: flex-start;
 }
-.cal-sidebar {
-  width: 230px;
-  flex-shrink: 0;
-}
 .cal-main {
   flex: 1;
   min-width: 0;
@@ -310,7 +306,6 @@
    scroll horizontal es la mas simple y predecible. */
 @media (max-width: 720px) {
   .cal-layout { flex-direction: column; }
-  .cal-sidebar { width: 100%; }
 }
 
 @media print {

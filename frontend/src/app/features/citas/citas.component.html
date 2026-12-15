@@ -26,102 +26,149 @@
 </div>
 
 @if (vista() === 'calendario') {
-  <div class="cal-toolbar no-print">
-    <div class="cal-toolbar-nav">
-      <button type="button" class="btn btn-outline btn-sm" (click)="irAHoy()">Hoy</button>
-      <button type="button" class="btn-icon" title="Dia anterior" aria-label="Dia anterior" (click)="irADia(-1)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <button type="button" class="btn-icon" title="Dia siguiente" aria-label="Dia siguiente" (click)="irADia(1)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-      </button>
-      <div class="cal-toolbar-fecha">{{ fechaCalendarioLegible() }}</div>
-    </div>
-    <div class="cal-toolbar-acciones">
-      <div class="vista-toggle">
-        <button type="button" class="vista-toggle-btn active">Dia</button>
-        <button type="button" class="vista-toggle-btn" disabled title="Semana -- proximamente">Semana</button>
-      </div>
-      <button type="button" class="btn-icon" title="Refrescar" aria-label="Refrescar" (click)="cargarCalendario()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-      </button>
-      <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirCalendario()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-      </button>
-      @if (puedeCrearCita()) {
-        <button type="button" class="btn btn-accent btn-sm" (click)="abrirNuevo()">+ Nuevo</button>
-      }
-    </div>
-  </div>
-
   <div class="cal-layout">
-    <aside class="cal-sidebar card no-print">
-      <div class="form-group">
-        <label>Sucursal</label>
-        <select class="input" [ngModel]="filtroCalSucursal()" (ngModelChange)="onFiltroCalSucursalChange($event)">
-          <option value="">Todas</option>
-          @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
-        </select>
-      </div>
+    <aside class="cal-rail no-print">
+      <section class="cal-rail-card">
+        <app-mini-calendario-mes
+          [fechaSeleccionada]="fechaCalendario()"
+          [diasConCitas]="diasConCitasCalendario()"
+          [rangoDesde]="modoCalendario() === 'semana' ? lunesSemana() : null"
+          [rangoHasta]="modoCalendario() === 'semana' ? domingoSemana() : null"
+          (fechaElegida)="seleccionarFechaCalendario($event)"
+        ></app-mini-calendario-mes>
+      </section>
 
-      @if (!filtroDoctorBloqueado()) {
-        <div class="form-group mt-16">
-          <label>Especialidad</label>
-          <select class="input" [ngModel]="filtroCalEspecialidad()" (ngModelChange)="filtroCalEspecialidad.set($event)">
+      <section class="cal-rail-card">
+        <div class="cal-rail-header">
+          <h3>Filtros</h3>
+          <button type="button" class="cal-link" (click)="restablecerFiltrosCalendario()">Restablecer</button>
+        </div>
+        <div class="form-group">
+          <label>Sucursal</label>
+          <select class="input" [ngModel]="filtroCalSucursal()" (ngModelChange)="onFiltroCalSucursalChange($event)">
             <option value="">Todas</option>
-            @for (e of especialidades(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+            @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
           </select>
         </div>
 
-        <div class="form-group mt-16">
-          <label>Doctor</label>
-          <div class="cal-sidebar-lista">
-            @for (d of doctoresActivos(); track d.id) {
-              <label class="cal-sidebar-item">
-                <input type="checkbox" [checked]="filtroCalDoctorIds().size === 0 || filtroCalDoctorIds().has(d.id)" (change)="toggleFiltroCalDoctor(d.id)" />
-                @if (d.foto) {
-                  <img class="cal-avatar-iniciales cal-avatar-sm" [src]="d.foto" alt="" />
-                } @else {
-                  <span class="cal-avatar-iniciales cal-avatar-sm">{{ iniciales(d.nombre) }}</span>
-                }
-                {{ d.nombre }}
-              </label>
-            }
+        @if (!filtroDoctorBloqueado()) {
+          <div class="form-group mt-16">
+            <label>Especialidad</label>
+            <select class="input" [ngModel]="filtroCalEspecialidad()" (ngModelChange)="filtroCalEspecialidad.set($event)">
+              <option value="">Todas</option>
+              @for (e of especialidades(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+            </select>
           </div>
-        </div>
-      }
 
-      <div class="form-group mt-16">
-        <label>Estado</label>
+          <div class="form-group mt-16 cal-rail-separador">
+            <label>Doctor</label>
+            <div class="cal-sidebar-lista">
+              @for (d of doctoresActivos(); track d.id) {
+                <label class="cal-rail-doctor">
+                  <input type="checkbox" [checked]="filtroCalDoctorIds().size === 0 || filtroCalDoctorIds().has(d.id)" (change)="toggleFiltroCalDoctor(d.id)" />
+                  @if (d.foto) {
+                    <img class="cal-avatar-iniciales cal-avatar-sm" [src]="d.foto" alt="" />
+                  } @else {
+                    <span class="cal-avatar-iniciales cal-avatar-sm">{{ iniciales(d.nombre) }}</span>
+                  }
+                  <span class="cal-rail-doctor-texto">
+                    <span>{{ d.nombre }}</span>
+                    @if (d.especialidad_nombre) { <span class="text-muted text-sm">{{ d.especialidad_nombre }}</span> }
+                  </span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="cal-rail-card">
+        <h3>Estado</h3>
         <div class="cal-sidebar-lista">
           @for (e of estadosCita; track e) {
-            <label class="cal-sidebar-item">
-              <input type="checkbox" [checked]="filtroCalEstados().has(e)" (change)="toggleFiltroCalEstado(e)" />
-              <span class="badge" [class]="'badge-' + colorEstadoCita(e)">{{ e }}</span>
+            <label class="cal-rail-estado">
+              <span class="flex items-center gap-8">
+                <input type="checkbox" [checked]="filtroCalEstados().has(e)" (change)="toggleFiltroCalEstado(e)" />
+                <span class="badge" [class]="'badge-' + colorEstadoCita(e)">{{ e }}</span>
+              </span>
+              <span class="cal-rail-conteo">{{ conteoEstadosCalendario().get(e) ?? 0 }}</span>
             </label>
           }
         </div>
-      </div>
-
-      <div class="mt-16">
-        <app-mini-calendario-mes [fechaSeleccionada]="fechaCalendario()" [diasConCitas]="diasConCitasCalendario()" (fechaElegida)="seleccionarFechaCalendario($event)"></app-mini-calendario-mes>
-      </div>
+      </section>
     </aside>
 
     <div class="cal-main">
-      @if (cargandoCalendario()) {
-        <div class="empty-state">Cargando...</div>
-      } @else {
-        <app-calendario-dia
-          [citas]="citasCalendarioFiltradas()"
-          [doctores]="doctoresVisiblesCalendario()"
-          [disponibilidadPorDoctor]="disponibilidadCalendarioPorDoctor()"
-          [sucursalFiltro]="filtroCalSucursal()"
-          (citaClick)="abrirPopover($event.cita, $event.origen)"
-          (celdaClick)="abrirNuevoDesdeCelda($event)"
-          (citaMovida)="moverCita($event)"
-        ></app-calendario-dia>
-      }
+      <div class="cal-kpis no-print">
+        <section class="cal-kpi">
+          <span class="cal-kpi-label">{{ modoCalendario() === 'semana' ? 'Citas semana' : 'Citas del día' }}</span>
+          <span class="cal-kpi-valor">{{ kpisCalendario().total }}</span>
+        </section>
+        <section class="cal-kpi">
+          <span class="cal-kpi-label">Confirmadas</span>
+          <span class="cal-kpi-valor cal-kpi-amber">{{ kpisCalendario().confirmadas }}</span>
+        </section>
+        <section class="cal-kpi">
+          <span class="cal-kpi-label">Pendientes</span>
+          <span class="cal-kpi-valor">{{ kpisCalendario().pendientes }}</span>
+        </section>
+        <section class="cal-kpi">
+          <span class="cal-kpi-label">Atendidas</span>
+          <span class="cal-kpi-valor cal-kpi-green">{{ kpisCalendario().atendidas }}</span>
+        </section>
+      </div>
+
+      <section class="cal-card">
+        <div class="cal-toolbar no-print">
+          <div class="cal-toolbar-nav">
+            <button type="button" class="btn btn-outline btn-sm" (click)="irAHoy()">Hoy</button>
+            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" (click)="irADia(-1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" (click)="irADia(1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+            <div class="cal-toolbar-fecha">{{ fechaCalendarioLegible() }}</div>
+          </div>
+          <div class="cal-toolbar-acciones">
+            <div class="vista-toggle">
+              <button type="button" class="vista-toggle-btn" [class.active]="modoCalendario() === 'dia'" (click)="cambiarModoCalendario('dia')">Día</button>
+              <button type="button" class="vista-toggle-btn" [class.active]="modoCalendario() === 'semana'" (click)="cambiarModoCalendario('semana')">Semana</button>
+            </div>
+            <button type="button" class="btn-icon" title="Refrescar" aria-label="Refrescar" (click)="cargarCalendario()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
+            <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirCalendario()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            </button>
+            @if (puedeCrearCita()) {
+              <button type="button" class="btn btn-accent btn-sm" (click)="abrirNuevo()">+ Nuevo</button>
+            }
+          </div>
+        </div>
+
+        @if (cargandoCalendario()) {
+          <div class="empty-state">Cargando...</div>
+        } @else if (modoCalendario() === 'semana') {
+          <app-calendario-semana
+            [citas]="citasSemanaFiltradas()"
+            [lunes]="lunesSemana()"
+            [puedeCrear]="puedeCrearCita()"
+            (citaClick)="abrirPopover($event.cita, $event.origen)"
+            (celdaClick)="abrirNuevoDesdeSemana($event)"
+          ></app-calendario-semana>
+        } @else {
+          <app-calendario-dia
+            [citas]="citasCalendarioFiltradas()"
+            [doctores]="doctoresVisiblesCalendario()"
+            [disponibilidadPorDoctor]="disponibilidadCalendarioPorDoctor()"
+            [sucursalFiltro]="filtroCalSucursal()"
+            (citaClick)="abrirPopover($event.cita, $event.origen)"
+            (celdaClick)="abrirNuevoDesdeCelda($event)"
+            (citaMovida)="moverCita($event)"
+          ></app-calendario-dia>
+        }
+      </section>
     </div>
   </div>
 

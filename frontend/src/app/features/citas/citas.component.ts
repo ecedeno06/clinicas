@@ -32,6 +32,7 @@ import { generarPdf, encabezadoClinica, formatoFechaCorta } from '../../core/uti
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { MiniCalendarioMesComponent } from './calendario/mini-calendario-mes.component';
 import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario-dia.component';
+import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
 
@@ -48,10 +49,11 @@ import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calenda
     PacienteRapidoFormComponent,
     MiniCalendarioMesComponent,
     CalendarioDiaComponent,
+    CalendarioSemanaComponent,
     CitaDetallePopoverComponent,
   ],
   templateUrl: './citas.component.html',
-  styleUrls: ['./citas.component.css', './cita-form-bento.css'],
+  styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css'],
 })
 export class CitasComponent implements OnInit {
   citas = signal<Cita[]>([]);
@@ -295,7 +297,31 @@ export class CitasComponent implements OnInit {
   // fuera de su horario.
   disponibilidadCalendarioPorDoctor = signal<Map<string, Disponibilidad>>(new Map());
 
+  // Vista Calendario por Dia (columnas por doctor) o por Semana (Lun-Dom,
+  // columnas por dia). La semana siempre es la que contiene fechaCalendario.
+  modoCalendario = signal<'dia' | 'semana'>('dia');
+
+  lunesSemana = computed(() => {
+    const [anio, mes, dia] = this.fechaCalendario().split('-').map(Number);
+    const f = new Date(anio, mes - 1, dia);
+    const desdeLunes = (f.getDay() + 6) % 7;
+    return fechaISO(new Date(anio, mes - 1, dia - desdeLunes));
+  });
+
+  domingoSemana = computed(() => {
+    const [anio, mes, dia] = this.lunesSemana().split('-').map(Number);
+    return fechaISO(new Date(anio, mes - 1, dia + 6));
+  });
+
   fechaCalendarioLegible = computed(() => {
+    if (this.modoCalendario() === 'semana') {
+      const [a1, m1, d1] = this.lunesSemana().split('-').map(Number);
+      const [a2, m2, d2] = this.domingoSemana().split('-').map(Number);
+      const mes = (a: number, m: number) => new Date(a, m - 1, 1).toLocaleDateString('es', { month: 'long' });
+      if (a1 === a2 && m1 === m2) return `${d1} – ${d2} de ${mes(a2, m2)} de ${a2}`;
+      if (a1 === a2) return `${d1} de ${mes(a1, m1)} – ${d2} de ${mes(a2, m2)} de ${a2}`;
+      return `${d1} de ${mes(a1, m1)} de ${a1} – ${d2} de ${mes(a2, m2)} de ${a2}`;
+    }
     const [anio, mes, dia] = this.fechaCalendario().split('-').map(Number);
     const texto = new Date(anio, mes - 1, dia).toLocaleDateString('es', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
     return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -329,6 +355,33 @@ export class CitasComponent implements OnInit {
     });
   });
 
+  // Vista Semana: ademas de doctor/estado, respeta el filtro de
+  // especialidad (en la vista Dia lo aplican las columnas de doctor).
+  citasSemanaFiltradas = computed(() => {
+    const visibles = new Set(this.doctoresVisiblesCalendario().map((d) => d.id));
+    return this.citasCalendarioFiltradas().filter((c) => visibles.has(c.doctor_id));
+  });
+
+  // Conteo por estado de lo cargado en el rango (dia o semana), con el
+  // filtro de doctor/especialidad aplicado pero NO el de estado -- asi se ve
+  // cuantas hay de cada uno aunque este desmarcado.
+  conteoEstadosCalendario = computed(() => {
+    const visibles = new Set(this.doctoresVisiblesCalendario().map((d) => d.id));
+    const conteo = new Map<EstadoCitaMostrado, number>();
+    for (const c of this.citasCalendario()) {
+      if (!visibles.has(c.doctor_id)) continue;
+      const e = estadoEfectivo(c);
+      conteo.set(e, (conteo.get(e) ?? 0) + 1);
+    }
+    return conteo;
+  });
+
+  kpisCalendario = computed(() => {
+    const lista = this.modoCalendario() === 'semana' ? this.citasSemanaFiltradas() : this.citasCalendarioFiltradas();
+    const cuenta = (e: EstadoCitaMostrado) => lista.filter((c) => estadoEfectivo(c) === e).length;
+    return { total: lista.length, confirmadas: cuenta('confirmada'), pendientes: cuenta('pendiente'), atendidas: cuenta('atendida') };
+  });
+
   // Dias con al menos una cita para marcar en el mini-calendario del
   // sidebar -- a diferencia de citasCalendarioFiltradas (que solo trae el
   // dia activo, cargado por cargarCalendario()), esto se calcula sobre
@@ -356,14 +409,32 @@ export class CitasComponent implements OnInit {
 
   cargarCalendario(): void {
     this.cargandoCalendario.set(true);
-    const filtros: Record<string, string> = { desde: this.fechaCalendario(), hasta: this.fechaCalendario() };
+    const semana = this.modoCalendario() === 'semana';
+    const filtros: Record<string, string> = semana
+      ? { desde: this.lunesSemana(), hasta: this.domingoSemana() }
+      : { desde: this.fechaCalendario(), hasta: this.fechaCalendario() };
     if (this.filtroCalSucursal()) filtros['sucursal_id'] = this.filtroCalSucursal();
     if (this.miDoctorId()) filtros['doctor_id'] = this.miDoctorId()!;
     this.srv.listar(filtros).subscribe({
       next: (data) => { this.citasCalendario.set(data); this.cargandoCalendario.set(false); },
       error: () => this.cargandoCalendario.set(false),
     });
-    this.cargarDisponibilidadCalendario();
+    // La disponibilidad por doctor solo la usa la vista Dia (sombrear horas
+    // y bloquear celdas); en Semana serian 7 llamadas por doctor.
+    if (!semana) this.cargarDisponibilidadCalendario();
+  }
+
+  cambiarModoCalendario(modo: 'dia' | 'semana'): void {
+    if (this.modoCalendario() === modo) return;
+    this.modoCalendario.set(modo);
+    this.cargarCalendario();
+  }
+
+  restablecerFiltrosCalendario(): void {
+    this.filtroCalEspecialidad.set('');
+    this.filtroCalDoctorIds.set(new Set());
+    this.filtroCalEstados.set(new Set(this.estadosCita));
+    if (this.filtroCalSucursal()) this.onFiltroCalSucursalChange('');
   }
 
   // Un llamado por doctor activo (no hay endpoint batch), en paralelo con
@@ -394,7 +465,8 @@ export class CitasComponent implements OnInit {
 
   irADia(delta: number): void {
     const [anio, mes, dia] = this.fechaCalendario().split('-').map(Number);
-    this.fechaCalendario.set(fechaISO(new Date(anio, mes - 1, dia + delta)));
+    const paso = this.modoCalendario() === 'semana' ? 7 : 1;
+    this.fechaCalendario.set(fechaISO(new Date(anio, mes - 1, dia + delta * paso)));
     this.cargarCalendario();
   }
 
@@ -462,6 +534,14 @@ export class CitasComponent implements OnInit {
     // doctor_id y fecha disparen actualizarDisponibilidad() por separado,
     // uno con el otro campo todavia sin el valor nuevo.
     this.form.patchValue({ especialidad_id: especialidadId, doctor_id: c.doctorId, fecha: this.fechaCalendario(), hora_inicio: c.hora_inicio, hora_fin: c.hora_fin }, { emitEvent: false });
+    this.actualizarDisponibilidad();
+  }
+
+  // Clic en una celda vacia de la vista Semana: fecha y hora precargadas,
+  // sin doctor (la celda no es de un doctor puntual, a diferencia de Dia).
+  abrirNuevoDesdeSemana(c: CeldaSemanaClick): void {
+    this.abrirNuevo();
+    this.form.patchValue({ fecha: c.fecha, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin }, { emitEvent: false });
     this.actualizarDisponibilidad();
   }
 

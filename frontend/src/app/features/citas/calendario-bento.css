@@ -1,0 +1,84 @@
+/* =========================================================
+   Vista Calendario -- layout "bento": columna izquierda con tarjetas
+   (mini-calendario, filtros, estados con conteo) y a la derecha
+   indicadores + tarjeta del calendario (Dia o Semana).
+   ========================================================= */
+.cal-rail {
+  width: 270px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cal-rail-card,
+.cal-kpi,
+.cal-card {
+  background: var(--white);
+  border: 1px solid var(--slate-100);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.cal-rail-card { padding: 16px; }
+.cal-rail-card h3 { margin: 0 0 10px; font-size: 14px; }
+.cal-rail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-rail-header h3 { margin: 0; }
+.cal-link {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-on-tint-teal);
+  cursor: pointer;
+}
+.cal-link:hover { text-decoration: underline; }
+.cal-rail-separador { padding-top: 12px; border-top: 1px solid var(--slate-100); }
+.cal-rail-card .cal-sidebar-lista { max-height: 260px; }
+
+.cal-rail-doctor {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cal-rail-doctor:hover { background: var(--slate-50); }
+.cal-rail-doctor .cal-avatar-iniciales { width: 28px; height: 28px; }
+.cal-rail-doctor-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+
+.cal-rail-estado {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  cursor: pointer;
+}
+.cal-rail-conteo { font-size: 12px; font-weight: 600; color: var(--slate-500); font-variant-numeric: tabular-nums; }
+
+.cal-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.cal-kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.cal-kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--slate-500); }
+.cal-kpi-valor { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--slate-950); font-variant-numeric: tabular-nums; }
+.cal-kpi-amber { color: var(--text-on-tint-amber); }
+.cal-kpi-green { color: var(--text-on-tint-green); }
+
+.cal-card { overflow: hidden; padding: 0 12px 12px; }
+.cal-card .cal-toolbar {
+  margin: 0 -12px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--slate-100);
+}
+.cal-card .cal-toolbar-fecha { text-transform: none; }
+
+@media (max-width: 1100px) {
+  .cal-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .cal-rail { width: 100%; }
+}
+@media print {
+  .cal-card { border: none; box-shadow: none; padding: 0; }
+}

@@ -20,6 +20,7 @@
         [class.hoy]="esHoy(dia.fecha)"
         [class.seleccionado]="dia.fecha === fechaSeleccionada"
         [class.con-citas]="tieneCitas(dia.fecha)"
+        [class.en-rango]="enRango(dia.fecha)"
         (click)="elegir(dia.fecha)"
       >
         {{ diaDeMes(dia.fecha) }}
