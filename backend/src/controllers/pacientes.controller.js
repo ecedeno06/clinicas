@@ -355,14 +355,18 @@ async function actualizar(req, res, next) {
          foto = coalesce($9, foto),
          estado_civil = coalesce($10, estado_civil),
          estado_laboral = coalesce($11, estado_laboral),
-         tipo_trabajo = $12,
-         lugar_trabajo = $13
+         tipo_trabajo = case when $15 then $12 else tipo_trabajo end,
+         lugar_trabajo = case when $15 then $13 else lugar_trabajo end
        where id = $14 returning *`,
       [
         nombre, identificacion, fecha_nacimiento || null, sexo || null, telefono, acepta_whatsapp, email,
         alergias, foto,
         estado_civil || null, estado_laboral || null, tipoTrabajo, lugarTrabajo,
         req.params.id,
+        // Actualizacion parcial (ej. solo familiares desde el historial
+        // clinico): si no viene estado_laboral, tipo/lugar de trabajo se
+        // dejan como estan en vez de quedar en null.
+        estado_laboral !== undefined,
       ]
     );
 

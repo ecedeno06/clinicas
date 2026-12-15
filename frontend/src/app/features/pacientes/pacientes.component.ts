@@ -92,10 +92,10 @@ export class PacientesComponent implements OnInit {
   historialSeleccionado = signal<HistoriaClinica | null>(null);
   // Dos grupos de tabs independientes: arriba (lista/antecedentes del
   // paciente) y abajo (detalle de la consulta seleccionada).
-  tabSuperior = signal<'consultas' | 'antecedentes'>('consultas');
+  tabSuperior = signal<'consultas' | 'antecedentes' | 'familiares'>('consultas');
   tabInferior = signal<'signos' | 'receta' | 'laboratorio' | 'diagnostico'>('signos');
   // Tabs del formulario de nuevo/editar paciente.
-  tabFormulario = signal<'generales' | 'familiares' | 'antecedentes'>('generales');
+  tabFormulario = signal<'generales' | 'antecedentes'>('generales');
 
   signosVitalesSeleccionado = signal<SignosVitales | null>(null);
   cargandoSignosSeleccionado = signal(false);
@@ -350,16 +350,49 @@ export class PacientesComponent implements OnInit {
     this.mostrarFormFamiliar.set(true);
   }
 
+  // Los familiares se administran desde la pestana Familiares del
+  // historial clinico (ya no desde el formulario de edicion), asi que cada
+  // cambio se guarda al momento: PUT /pacientes/:id solo con `familiares`
+  // (el backend reemplaza la lista completa y deja el resto como esta).
+  guardandoFamiliares = signal(false);
+  errorFamiliares = signal<string | null>(null);
+
+  // Misma regla que el backend (PUT /pacientes/:id): admin/recepcionista
+  // (o super admin), y si el paciente ya tiene acceso al portal, solo un
+  // super admin.
+  puedeEditarFamiliares(p: Paciente): boolean {
+    return this.auth.puedeEditar() && (!p.usuario_id || this.auth.esSuperAdmin());
+  }
+
+  private persistirFamiliares(nuevos: FamiliarPaciente[], alTerminar?: () => void): void {
+    const p = this.pacienteHistorial();
+    if (!p) return;
+    this.guardandoFamiliares.set(true);
+    this.errorFamiliares.set(null);
+    this.srv.actualizar(p.id, { familiares: nuevos } as Partial<Paciente>).subscribe({
+      next: () => {
+        this.guardandoFamiliares.set(false);
+        this.familiares.set(nuevos);
+        const actualizado = { ...p, familiares: nuevos };
+        this.pacienteHistorial.set(actualizado);
+        this.pacientes.update((lista) => lista.map((x) => (x.id === p.id ? { ...x, familiares: nuevos } : x)));
+        alTerminar?.();
+      },
+      error: (err) => {
+        this.guardandoFamiliares.set(false);
+        this.errorFamiliares.set(err?.error?.mensaje || 'No se pudieron guardar los familiares');
+      },
+    });
+  }
+
   guardarFamiliar(): void {
     if (this.familiarForm.invalid) return;
     const valor = this.familiarForm.getRawValue() as FamiliarPaciente;
     const indice = this.familiarEditandoIndex();
-    if (indice === null) {
-      this.familiares.update((arr) => [...arr, valor]);
-    } else {
-      this.familiares.update((arr) => arr.map((f, idx) => (idx === indice ? valor : f)));
-    }
-    this.cerrarFormFamiliar();
+    const nuevos = indice === null
+      ? [...this.familiares(), valor]
+      : this.familiares().map((f, idx) => (idx === indice ? valor : f));
+    this.persistirFamiliares(nuevos, () => this.cerrarFormFamiliar());
   }
 
   cerrarFormFamiliar(): void {
@@ -369,7 +402,9 @@ export class PacientesComponent implements OnInit {
   }
 
   eliminarFamiliar(i: number): void {
-    this.familiares.update((arr) => arr.filter((_, idx) => idx !== i));
+    const f = this.familiares()[i];
+    if (!f || !confirm(`Eliminar al familiar "${f.nombre}"?`)) return;
+    this.persistirFamiliares(this.familiares().filter((_, idx) => idx !== i));
   }
 
   // ---------- Antecedentes patologicos: catalogo agrupado + CRUD ----------
@@ -780,7 +815,9 @@ export class PacientesComponent implements OnInit {
   guardar(): void {
     if (this.form.invalid) return;
     const data: any = this.form.getRawValue();
-    data.familiares = this.familiares();
+    // familiares NO se envia: se administran (y guardan al momento) desde
+    // la pestana Familiares del historial -- mandarlos aqui podria pisar
+    // cambios hechos ahi con una lista vieja.
     data.antecedentes = this.antecedentes();
     const actual = this.editando();
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
@@ -1013,6 +1050,9 @@ export class PacientesComponent implements OnInit {
 
   verHistorial(p: Paciente): void {
     this.pacienteHistorial.set(p);
+    this.familiares.set(p.familiares ?? []);
+    this.cerrarFormFamiliar();
+    this.errorFamiliares.set(null);
     this.antecedenteHistorialSeleccionado.set(null);
     this.historial.set([]);
     this.historialSeleccionado.set(null);
