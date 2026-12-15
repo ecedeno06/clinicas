@@ -197,3 +197,10 @@
   .bento-card { border-radius: 0; padding: 16px; }
   .bento-campos-2 { grid-template-columns: 1fr; }
 }
+
+/* Doctor sin horario disponible ese dia en la sucursal: tarjeta en gris
+   (sigue clickeable; Guardar ya se bloquea por sinDisponibilidad()). */
+.bento-doctor.sin-horario { background: var(--slate-100); border-color: var(--slate-100); filter: grayscale(1); opacity: 0.6; }
+.bento-doctor.sin-horario:hover:not(:disabled) { background: var(--slate-100); opacity: 0.8; }
+.bento-doctor.sin-horario.active { border-color: var(--slate-500); opacity: 0.85; }
+.bento-doctor-aviso { font-size: 11px; font-weight: 600; color: var(--slate-500); }

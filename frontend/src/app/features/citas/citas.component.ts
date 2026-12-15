@@ -703,9 +703,58 @@ export class CitasComponent implements OnInit {
     if (params.get('estado')) this.filtroEstado.set(params.get('estado')!);
   }
 
+  // Disponibilidad de TODOS los doctores activos para la fecha del
+  // formulario -- solo para poner en gris las tarjetas de doctor que ese dia
+  // no tienen horario libre en la sucursal elegida. Se pide una vez por
+  // fecha (en paralelo, igual que la vista Dia del calendario); cerrar el
+  // panel invalida la cache para no mostrar franjas ya tomadas.
+  disponibilidadDoctoresForm = signal<Map<string, Disponibilidad>>(new Map());
+  private fechaDisponibilidadDoctoresForm: string | null = null;
+
+  private cargarDisponibilidadDoctoresForm(fecha: string): void {
+    if (fecha === this.fechaDisponibilidadDoctoresForm) return;
+    this.fechaDisponibilidadDoctoresForm = fecha;
+    this.disponibilidadDoctoresForm.set(new Map());
+    const doctores = this.doctoresActivos();
+    if (doctores.length === 0) return;
+    forkJoin(
+      doctores.map((d) =>
+        this.doctoresSrv.disponibilidad(d.id, fecha).pipe(
+          map((disp) => [d.id, disp] as const),
+          catchError(() => of([d.id, null] as const))
+        )
+      )
+    ).subscribe((resultados) => {
+      if (this.fechaDisponibilidadDoctoresForm !== fecha) return; // respuesta vieja
+      const mapa = new Map<string, Disponibilidad>();
+      for (const [doctorId, disp] of resultados) if (disp) mapa.set(doctorId, disp);
+      this.disponibilidadDoctoresForm.set(mapa);
+    });
+  }
+
+  // Motivo por el que el doctor no tiene horario disponible ese dia en la
+  // sucursal elegida, o null si si tiene (o si todavia no se sabe). Misma
+  // regla que sinDisponibilidad(): campana y urgencia ignoran el horario,
+  // y un doctor que nunca configuro horario en ningun lado sigue libre.
+  motivoDoctorSinHorario(d: Doctor): string | null {
+    if (this.form.get('campana_id')?.value || this.form.get('es_urgencia')?.value) return null;
+    // Editando sin mover el horario: la propia cita ocupa su franja, pero
+    // se puede guardar igual (ver horarioSinCambios()).
+    if (this.editando()?.doctor_id === d.id && this.horarioSinCambios()) return null;
+    const disp = this.disponibilidadDoctoresForm().get(d.id);
+    if (!disp) return null;
+    if (!disp.tiene_horario_configurado) return disp.tiene_horario_en_otra_clinica ? 'Horario solo en otra clínica' : null;
+    const sucursalId = this.form.get('sucursal_id')?.value;
+    const sd = disp.sucursales.find((x) => x.sucursal_id === sucursalId);
+    if (!sd || !sd.atiende) return 'No atiende este día aquí';
+    if (sd.libres.length === 0) return 'Sin horarios libres';
+    return null;
+  }
+
   actualizarDisponibilidad(): void {
     const doctorId = this.form.get('doctor_id')?.value;
     const fecha = this.form.get('fecha')?.value;
+    if (fecha) this.cargarDisponibilidadDoctoresForm(fecha);
     if (!doctorId || !fecha) { this.disponibilidad.set(null); return; }
     this.cargandoDisponibilidad.set(true);
     this.doctoresSrv.disponibilidad(doctorId, fecha).subscribe({
@@ -1143,7 +1192,10 @@ export class CitasComponent implements OnInit {
     this.actualizarBloqueoFecha(c.campana_id ?? null);
   }
 
-  cerrarPanel(): void { this.panelAbierto.set(false); }
+  cerrarPanel(): void {
+    this.panelAbierto.set(false);
+    this.fechaDisponibilidadDoctoresForm = null;
+  }
 
   // El buscador no encontro a nadie con ese nombre (ni en esta clinica ni
   // en el resto de la red) -- se abre el mini-formulario de creacion

@@ -431,7 +431,8 @@
               } @else {
                 <div class="bento-doctores">
                   @for (d of doctoresParaCita(); track d.id) {
-                    <button type="button" class="bento-doctor" [class.active]="form.get('doctor_id')?.value === d.id" [disabled]="form.get('doctor_id')?.disabled" (click)="elegirDoctor(d)">
+                    @let sinHorario = motivoDoctorSinHorario(d);
+                    <button type="button" class="bento-doctor" [class.active]="form.get('doctor_id')?.value === d.id" [class.sin-horario]="!!sinHorario" [disabled]="form.get('doctor_id')?.disabled" [title]="sinHorario || ''" (click)="elegirDoctor(d)">
                       @if (d.foto) {
                         <img class="bento-avatar" [src]="d.foto" alt="" />
                       } @else {
@@ -440,6 +441,7 @@
                       <span class="bento-doctor-texto">
                         <strong>{{ d.nombre }}</strong>
                         <span class="text-muted text-sm">{{ d.especialidad_nombre || 'Sin especialidad' }}</span>
+                        @if (sinHorario) { <span class="bento-doctor-aviso">{{ sinHorario }}</span> }
                       </span>
                     </button>
                   }
