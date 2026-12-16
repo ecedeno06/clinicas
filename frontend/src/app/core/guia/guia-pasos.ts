@@ -57,7 +57,7 @@ const GUIA: SeccionGuia[] = [
         ],
         consejos: [
           'Si olvidaste la contraseña, usa «¿Olvidaste tu contraseña?» en la misma pantalla.',
-          'Si fallas varias veces seguidas tendrás que esperar unos minutos. Para entrar antes, restablece la contraseña o pide a un administrador que te desbloquee.',
+          'Si fallas varias veces seguidas, tu acceso se bloquea por un tiempo. Para entrar antes, restablece la contraseña o pide a un administrador que te desbloquee.',
           'La sesión se cierra sola tras un rato sin actividad. Antes sale un aviso para seguir conectado.',
         ],
         imagenes: [img('login', 'Pantalla de ingreso.'), img('aceptar', 'Aceptación de los términos y la política de privacidad.')],
@@ -422,7 +422,7 @@ const GUIA: SeccionGuia[] = [
         resumen: 'Cuántas veces se puede fallar la contraseña y cuánto hay que esperar después. Vale para todas las clínicas.',
         pasos: [
           'Entra a «Intentos de ingreso».',
-          'Fija los intentos permitidos y el tiempo de bloqueo, y pulsa «Guardar».',
+          'Fija los intentos permitidos y el tiempo de bloqueo, y pulsa «Guardar». Con 0 minutos, el bloqueo dura hasta que alguien lo quite.',
           'Abajo ves quién está bloqueado ahora y hasta cuándo. Pulsa «Desbloquear» para que entre ya.',
         ],
         consejos: ['Una clínica suele compartir la conexión a internet: no pongas muy bajo el tope por conexión.'],

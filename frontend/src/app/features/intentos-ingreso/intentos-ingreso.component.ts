@@ -25,13 +25,15 @@ export class IntentosIngresoComponent implements OnInit {
   readonly tipos = { clave: 'Contraseña', '2fa': 'Código de 2 pasos', conexion: 'Conexión' };
 
   cargando = signal(true);
+  // Hasta tener los valores guardados no se muestra el formulario: los pisaria al llegar.
+  listo = signal(false);
   error = signal<string | null>(null);
   guardando = signal(false);
   bloqueados = signal<BloqueoIntentos[]>([]);
 
   form = inject(FormBuilder).nonNullable.group({
     intentos_cuenta: [5, entero(3, 20)],
-    espera_minutos: [15, entero(1, 1440)],
+    espera_minutos: [15, entero(0, 1440)],
     intentos_cuenta_total: [20, entero(5, 200)],
     intentos_conexion: [30, entero(10, 500)],
   }, { validators: (g) => (g.value.intentos_cuenta_total < g.value.intentos_cuenta ? { orden: true } : null) });
@@ -44,7 +46,7 @@ export class IntentosIngresoComponent implements OnInit {
     this.error.set(null);
     this.srv.intentos().subscribe({
       next: (r) => {
-        if (conParametros) this.form.reset(r.parametros);
+        if (conParametros) { this.form.reset(r.parametros); this.listo.set(true); }
         this.bloqueados.set(r.bloqueados);
         this.cargando.set(false);
       },

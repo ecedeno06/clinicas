@@ -1051,7 +1051,8 @@ create table if not exists parametros_login (
     intentos_cuenta_total  integer not null default 20 check (intentos_cuenta_total between 5 and 200),
     -- Fallos desde una conexion con cualquier cuenta (una clinica comparte la suya).
     intentos_conexion      integer not null default 30 check (intentos_conexion between 10 and 500),
-    espera_minutos         integer not null default 15 check (espera_minutos between 1 and 1440),
+    -- 0 = hasta que alguien la desbloquee o restablezca su contrasena.
+    espera_minutos         integer not null default 15 check (espera_minutos between 0 and 1440),
     updated_at             timestamptz not null default now(),
     check (intentos_cuenta_total >= intentos_cuenta)
 );

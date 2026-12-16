@@ -3,3 +3,4 @@
 .hint { display: block; margin-top: 6px; font-size: 12px; color: var(--slate-500); }
 .titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
 .titulo h2 { margin: 0; }
+.aviso { margin: 16px 0 0; padding: 10px 14px; font-size: 13px; border-radius: 8px; background: var(--tint-amber-bg); color: var(--slate-900); }

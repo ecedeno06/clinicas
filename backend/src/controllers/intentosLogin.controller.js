@@ -3,22 +3,22 @@ const { VIGENTES } = require('../utils/intentosLogin');
 
 // Intentos de ingreso (solo super-admin): topes, espera y quien esta esperando.
 
-const CAMPOS = { intentos_cuenta: [3, 20], intentos_cuenta_total: [5, 200], intentos_conexion: [10, 500], espera_minutos: [1, 1440] };
+const CAMPOS = { intentos_cuenta: [3, 20], intentos_cuenta_total: [5, 200], intentos_conexion: [10, 500], espera_minutos: [0, 1440] };
 const COLUMNAS = Object.keys(CAMPOS).join(', ');
 
 // GET /api/seguridad/intentos -- { parametros, bloqueados }
-// Una fila por cuenta (o conexion), aunque falle desde varios lugares.
+// hasta nulo = indefinido. Una fila por cuenta (o conexion), aunque falle desde varios lugares.
 async function obtener(req, res, next) {
   try {
     const [{ rows: parametros }, { rows: bloqueados }] = await Promise.all([
       pool.query(`select ${COLUMNAS} from parametros_login where id = 1`),
       pool.query(
-        `select b.tipo, coalesce(b.cuenta, b.ip) as cuenta, max(b.fallos) as fallos, max(b.vence) as hasta,
+        `select b.tipo, coalesce(b.cuenta, b.ip) as cuenta, max(b.fallos) as fallos, nullif(max(b.vence), 'infinity') as hasta,
                 u.nombre, u.email, array_remove(array_agg(distinct b.ip), null) as conexiones
          from ${VIGENTES} b
          left join usuarios u on (b.tipo = 'clave' and lower(u.email) = b.cuenta) or (b.tipo = '2fa' and u.id::text = b.cuenta)
          group by b.tipo, coalesce(b.cuenta, b.ip), u.nombre, u.email
-         order by hasta desc limit 500`
+         order by max(b.vence) desc limit 500`
       ),
     ]);
     res.json({ parametros: parametros[0], bloqueados });
@@ -43,7 +43,7 @@ async function actualizar(req, res, next) {
       Object.keys(CAMPOS).map((c) => b[c])
     );
     // Si la espera se acorta, tambien para quien ya esta esperando.
-    await pool.query('update intentos_login set vence = now() + make_interval(mins => $1::int) where vence > now() + make_interval(mins => $1::int)', [b.espera_minutos]);
+    if (b.espera_minutos) await pool.query('update intentos_login set vence = now() + make_interval(mins => $1::int) where vence > now() + make_interval(mins => $1::int)', [b.espera_minutos]);
     res.json(rows[0]);
   } catch (err) { next(err); }
 }

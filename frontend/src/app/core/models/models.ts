@@ -17,7 +17,8 @@ export interface BloqueoIntentos {
   // Correo escrito, id del usuario (2fa) o IP (conexion).
   cuenta: string;
   fallos: number;
-  hasta: string;
+  // Nulo = hasta que alguien lo desbloquee.
+  hasta: string | null;
   nombre: string | null;
   email: string | null;
   conexiones: string[];
@@ -29,7 +30,8 @@ export interface Usuario {
   id: string;
   nombre: string;
   rol_nombre?: string | null;
-  // Espera por intentos fallidos al entrar.
+  // Bloqueado por fallar al entrar; intentos_hasta nulo = indefinido.
+  intentos_fallidos?: boolean;
   intentos_hasta?: string | null;
   email: string;
   // Rol y activo son atributos de la relacion con la clinica activa

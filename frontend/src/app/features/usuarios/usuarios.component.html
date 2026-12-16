@@ -46,9 +46,9 @@
               <span class="badge badge-red">Bloqueado</span>
               <div class="text-muted text-sm">{{ u.bloqueado_hasta ? 'Hasta ' + (u.bloqueado_hasta | date: 'dd/MM/yyyy HH:mm') : 'Sin fecha de fin' }}</div>
             }
-            @if (u.intentos_hasta) {
+            @if (u.intentos_fallidos) {
               <span class="badge badge-amber" title="Falló varias veces la contraseña o el código">Intentos fallidos</span>
-              <div class="text-muted text-sm">Puede entrar a las {{ u.intentos_hasta | date: 'HH:mm (dd/MM)' }}</div>
+              <div class="text-muted text-sm">{{ u.intentos_hasta ? 'Puede entrar a las ' + (u.intentos_hasta | date: 'HH:mm (dd/MM)') : 'Hasta que lo desbloqueen' }}</div>
             }
             @if (u.two_factor_enabled) { <span class="badge badge-green" title="Usa la verificación en dos pasos">2 pasos</span> }
             @else if (u.exige_2fa) { <span class="badge badge-amber" title="Tendrá que activar la verificación en dos pasos al entrar">2 pasos pendiente</span> }
@@ -67,7 +67,7 @@
             </button>
             }
             @if (auth.puede('usuarios.bloquear') && puedeTocar(u) && u.id !== auth.usuario()?.id) {
-              @if (u.bloqueado || u.intentos_hasta) {
+              @if (u.bloqueado || u.intentos_fallidos) {
                 <button type="button" class="btn-icon" title="Desbloquear" aria-label="Desbloquear" (click)="desbloquear(u)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
                 </button>
