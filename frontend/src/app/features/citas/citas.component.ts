@@ -546,8 +546,19 @@ export class CitasComponent implements OnInit {
     // emitEvent:false por el mismo motivo que en abrirNuevo(): evitar que
     // doctor_id y fecha disparen actualizarDisponibilidad() por separado,
     // uno con el otro campo todavia sin el valor nuevo.
-    this.form.patchValue({ especialidad_id: especialidadId, doctor_id: c.doctorId, fecha: this.fechaCalendario(), hora_inicio: c.hora_inicio, hora_fin: c.hora_fin }, { emitEvent: false });
+    const sucursalId = this.sucursalDeCelda(c) || this.form.get('sucursal_id')!.value;
+    this.form.patchValue({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: c.doctorId, fecha: this.fechaCalendario(), hora_inicio: c.hora_inicio, hora_fin: c.hora_fin }, { emitEvent: false });
     this.actualizarDisponibilidad();
+  }
+
+  // Con el filtro en "Todas", la columna del doctor junta las horas libres
+  // de todas sus sucursales: la cita tiene que abrirse en la que atiende a
+  // esa hora. Con la primera de la lista, el formulario lo daba por no
+  // disponible y lo quitaba. '' = sin horario que mirar (queda la de siempre).
+  private sucursalDeCelda(c: CeldaVaciaClick): string {
+    if (this.filtroCalSucursal()) return this.filtroCalSucursal();
+    const sucursales = this.disponibilidadCalendarioPorDoctor().get(c.doctorId)?.sucursales ?? [];
+    return sucursales.find((s) => s.libres.some((f) => f.hora_inicio <= c.hora_inicio && c.hora_inicio < f.hora_fin))?.sucursal_id ?? '';
   }
 
   // Clic en una celda vacia de la vista Semana: fecha y hora precargadas,
@@ -854,7 +865,10 @@ export class CitasComponent implements OnInit {
     if (!disp.tiene_horario_configurado) return disp.tiene_horario_en_otra_clinica ? 'Horario solo en otra clínica' : null;
     const sucursalId = this.form.get('sucursal_id')?.value;
     const sd = disp.sucursales.find((x) => x.sucursal_id === sucursalId);
-    if (!sd || !sd.atiende) return 'No atiende este día aquí';
+    if (!sd || !sd.atiende) {
+      const otras = disp.sucursales.filter((x) => x.libres.length > 0).map((x) => x.sucursal_nombre);
+      return otras.length ? `Este día atiende en ${otras.join(', ')}` : 'No atiende este día aquí';
+    }
     if (sd.libres.length === 0) return 'Sin horarios libres';
     return null;
   }
@@ -1267,7 +1281,9 @@ export class CitasComponent implements OnInit {
     // reset (doctor_id y fecha cambiarian en dos eventos separados, el
     // primero con el otro campo todavia con el valor viejo) -- se llama una
     // sola vez, ya con el formulario completo, justo debajo.
-    this.form.reset({ sucursal_id: this.sucursales()[0]?.id ?? '', especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente' }, { emitEvent: false });
+    // En el calendario manda la sucursal que se esta mirando.
+    const sucursalId = (this.vista() === 'calendario' && this.filtroCalSucursal()) || this.sucursales()[0]?.id || '';
+    this.form.reset({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente' }, { emitEvent: false });
     this.aplicarBloqueoCamposDoctor();
     this.errorGuardar.set(null);
     this.panelAbierto.set(true);
