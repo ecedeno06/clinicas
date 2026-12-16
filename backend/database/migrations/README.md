@@ -76,9 +76,12 @@ docker run --rm -i -e PGPASSWORD='<password>' postgres:16 \
 | `056_acepta_correo_super_admin.sql` | Columna `acepta_correo_super_admin` en `usuarios`: cada super-admin decide si recibe los correos de notificacion de consentimiento (default true) | ✅ Aplicada 2026-09-20 | ✅ Aplicada 2026-09-20 |
 | `057_consentimiento_datos_accion.sql` | Columna `accion` en `consentimiento_datos_tokens` (default `'solicitud'`): distingue una solicitud de compartir nueva de una revocacion (dejar de compartir algo activo, iniciada desde el portal del paciente) -- revocar siempre exige OTP, a diferencia de rechazar una solicitud nueva | ✅ Aplicada 2026-09-20 | ✅ Aplicada 2026-09-20 |
 | `058_sucursales_coordenadas.sql` | Columnas `latitud`/`longitud` en `sucursales`, con backfill automatico desde `google_maps_url` (patrones `?q=lat,lng` y `@lat,lng,zoom`) -- usadas por el mapa de calor de diagnosticos por sucursal | ✅ Aplicada 2026-09-21 | ✅ Aplicada 2026-09-21 |
-| `059_contactos_sucursal.sql` | Tabla nueva `contactos_sucursal`: contactos de una sucursal (encargado, administrativo, recepcion alterna), sin acceso al sistema | — | ✅ Aplicada 2026-12-15 |
-| `060_aseguradoras.sql` | Tabla nueva `aseguradoras`: catalogo global de companias de seguro medico (administrado por super admin) | — | ✅ Aplicada (verificada 2026-12-15) |
-| `061_agencias_promotores_seguros.sql` | Tablas nuevas `ramos_seguro`, `agencias_seguros`, `promotores_vendedores`, `comisiones_agencia`, `comisiones_promotor_directo`, `comisiones_promotor_agencia`: venta de polizas por agencia o promotor directo y sus comisiones | — | ✅ Aplicada (verificada 2026-12-15) |
+| `059_contactos_sucursal.sql` | Tabla nueva `contactos_sucursal`: contactos de una sucursal (encargado, administrativo, recepcion alterna), sin acceso al sistema | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-15 | ⏳ Pendiente (verificado 2026-12-15) |
+| `060_aseguradoras.sql` | Tabla nueva `aseguradoras`: catalogo global de companias de seguro medico (administrado por super admin) | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-15 | ⏳ Pendiente (verificado 2026-12-15) |
+| `062_notificaciones_logs.sql` | Tablas nuevas `notificaciones` (campanita y avisos fijos), `logs_sistema` y `parametros_logs` (pantalla Logs del sistema, retencion 90 dias) | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-15 | ✅ Aplicada 2026-12-15 |
+
+La `061` (agencias, promotores y comisiones de seguros) se retiro: era del
+proyecto ise, no de clinica. Nunca se aplico en produccion.
 
 **Verificado 2026-09-02**: comparacion completa de esquema (tablas, columnas,
 indices, constraints, funciones, triggers) entre `.19` y Neon — identicos

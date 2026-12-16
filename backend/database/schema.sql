@@ -181,84 +181,6 @@ create table if not exists aseguradoras (
 create unique index if not exists uq_aseguradoras_nombre on aseguradoras (nombre);
 
 -- ---------------------------------------------------------
--- Ventas de polizas de seguro: agencias, promotores-vendedores y las
--- reglas de comision (migracion 061). Una poliza la vende una agencia o
--- un promotor directo, nunca ambos.
--- ---------------------------------------------------------
-create table if not exists ramos_seguro (
-    id          uuid primary key default gen_random_uuid(),
-    nombre      text not null,
-    activo      boolean not null default true,
-    created_at  timestamptz not null default now(),
-    updated_at  timestamptz not null default now()
-);
-create unique index if not exists uq_ramos_seguro_nombre on ramos_seguro (nombre);
-
-create table if not exists agencias_seguros (
-    id          uuid primary key default gen_random_uuid(),
-    nombre      text not null,
-    telefono    text,
-    correo      text,
-    activo      boolean not null default true,
-    created_at  timestamptz not null default now(),
-    updated_at  timestamptz not null default now()
-);
-
--- agencia_id null = promotor directo (negocia su propia comision con la empresa)
-create table if not exists promotores_vendedores (
-    id          uuid primary key default gen_random_uuid(),
-    agencia_id  uuid references agencias_seguros(id) on delete set null,
-    nombre      text not null,
-    cedula      text,
-    telefono    text,
-    correo      text,
-    activo      boolean not null default true,
-    created_at  timestamptz not null default now(),
-    updated_at  timestamptz not null default now()
-);
-create index if not exists idx_promotores_vendedores_agencia on promotores_vendedores(agencia_id);
-
--- % pactado entre la empresa (corredor) y la agencia, por ramo + aseguradora
-create table if not exists comisiones_agencia (
-    id             uuid primary key default gen_random_uuid(),
-    agencia_id     uuid not null references agencias_seguros(id) on delete cascade,
-    aseguradora_id uuid not null references aseguradoras(id) on delete cascade,
-    ramo_id        uuid not null references ramos_seguro(id) on delete cascade,
-    porcentaje     numeric(5,2) not null check (porcentaje >= 0 and porcentaje <= 100),
-    activo         boolean not null default true,
-    created_at     timestamptz not null default now(),
-    updated_at     timestamptz not null default now()
-);
-create unique index if not exists uq_comisiones_agencia on comisiones_agencia(agencia_id, aseguradora_id, ramo_id);
-
--- % pactado entre la empresa (corredor) y un promotor directo (sin agencia), por ramo + aseguradora
-create table if not exists comisiones_promotor_directo (
-    id             uuid primary key default gen_random_uuid(),
-    promotor_id    uuid not null references promotores_vendedores(id) on delete cascade,
-    aseguradora_id uuid not null references aseguradoras(id) on delete cascade,
-    ramo_id        uuid not null references ramos_seguro(id) on delete cascade,
-    porcentaje     numeric(5,2) not null check (porcentaje >= 0 and porcentaje <= 100),
-    activo         boolean not null default true,
-    created_at     timestamptz not null default now(),
-    updated_at     timestamptz not null default now()
-);
-create unique index if not exists uq_comisiones_promotor_directo on comisiones_promotor_directo(promotor_id, aseguradora_id, ramo_id);
-
--- reparto que la agencia define para cada promotor propio; ramo_id null = reparto por defecto
-create table if not exists comisiones_promotor_agencia (
-    id           uuid primary key default gen_random_uuid(),
-    promotor_id  uuid not null references promotores_vendedores(id) on delete cascade,
-    ramo_id      uuid references ramos_seguro(id) on delete cascade,
-    porcentaje   numeric(5,2) not null check (porcentaje >= 0 and porcentaje <= 100),
-    activo       boolean not null default true,
-    created_at   timestamptz not null default now(),
-    updated_at   timestamptz not null default now()
-);
-create index if not exists idx_comisiones_promotor_agencia_promotor on comisiones_promotor_agencia(promotor_id);
-create unique index if not exists uq_comisiones_promotor_agencia_ramo on comisiones_promotor_agencia(promotor_id, ramo_id) where ramo_id is not null;
-create unique index if not exists uq_comisiones_promotor_agencia_default on comisiones_promotor_agencia(promotor_id) where ramo_id is null;
-
--- ---------------------------------------------------------
 -- Catalogo de examenes de laboratorio (categorias + detalle). Hibrido:
 -- empresa_id nulo = catalogo GLOBAL compartido por todas las clinicas
 -- (solo lo administra un super admin); empresa_id no nulo = agregado por
@@ -1015,7 +937,7 @@ do $$
 declare
     t text;
 begin
-    foreach t in array array['empresas','usuarios','usuarios_empresas_rol','especialidades','pacientes','pacientes_empresas','direcciones_paciente','sucursales','contactos_sucursal','aseguradoras','ramos_seguro','agencias_seguros','promotores_vendedores','comisiones_agencia','comisiones_promotor_directo','comisiones_promotor_agencia','doctores','doctor_especialidades','doctor_horarios','campanas','campana_doctores','citas','historias_clinicas','signos_vitales','recetas','ordenes_laboratorio','sesiones','parametros_logs']
+    foreach t in array array['empresas','usuarios','usuarios_empresas_rol','especialidades','pacientes','pacientes_empresas','direcciones_paciente','sucursales','contactos_sucursal','aseguradoras','doctores','doctor_especialidades','doctor_horarios','campanas','campana_doctores','citas','historias_clinicas','signos_vitales','recetas','ordenes_laboratorio','sesiones','parametros_logs']
     loop
         execute format('drop trigger if exists trg_set_updated_at on %I', t);
         execute format('create trigger trg_set_updated_at before update on %I for each row execute function set_updated_at()', t);
