@@ -1,11 +1,12 @@
-<div class="page-header">
+<div class="lista-encabezado" [class.con-kpis]="vista() === 'lista'">
+<div class="page-header" [class.lista-card]="vista() === 'lista'">
   <div>
     <h1>Citas</h1>
     <div class="desc">Agenda de citas paciente / doctor</div>
   </div>
-  <div class="flex items-center gap-12">
+  <div class="flex items-center gap-12 lista-controles">
     @if (vista() === 'lista') {
-      <select class="input" style="width:auto;" [ngModel]="filtroFechaModo()" (ngModelChange)="filtroFechaModo.set($event)">
+      <select class="input" style="width:auto;" aria-label="Rango de fechas" [ngModel]="filtroFechaModo()" (ngModelChange)="filtroFechaModo.set($event)">
         <option value="todas">Todas las fechas</option>
         <option value="seleccionada">Rango de fechas</option>
       </select>
@@ -23,6 +24,28 @@
       <button class="btn btn-accent" (click)="abrirNuevo()">+ Nueva cita</button>
     }
   </div>
+</div>
+
+@if (vista() === 'lista') {
+  <div class="lista-kpis">
+    <section class="cal-kpi">
+      <span class="lista-kpi-cab "><span class="cal-kpi-label">Total</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
+      <span class="cal-kpi-valor">{{ kpisLista().total }}</span>
+    </section>
+    <section class="cal-kpi">
+      <span class="lista-kpi-cab verde"><span class="cal-kpi-label">Atendidas</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
+      <span class="cal-kpi-valor">{{ kpisLista().atendidas }}</span>
+    </section>
+    <section class="cal-kpi">
+      <span class="lista-kpi-cab naranja"><span class="cal-kpi-label">Vencidas</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <span class="cal-kpi-valor">{{ kpisLista().vencidas }}</span>
+    </section>
+    <section class="cal-kpi">
+      <span class="lista-kpi-cab violeta"><span class="cal-kpi-label">Reagendar</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15h6m-2-2 2 2-2 2"/></svg></span>
+      <span class="cal-kpi-valor">{{ kpisLista().reagendar }}</span>
+    </section>
+  </div>
+}
 </div>
 
 @if (vista() === 'calendario') {
@@ -194,44 +217,86 @@
 }
 
 @if (vista() === 'lista') {
-<div class="table-wrap table-wrap-scroll-viewport" style="--table-scroll-offset: 160px;">
-  <table class="data-table tabla-citas-lista">
-    <thead>
-      <tr>
-        <th>Fecha</th>
-        <th>Horario</th>
-        <th style="min-width:160px;">Paciente</th>
-        <th>Edad</th>
-        <th>Doctor</th>
-        <th>Sucursal</th>
-        <th>Campaña</th>
-        <th>Estado</th>
-        <th></th>
-      </tr>
-      <tr class="filter-row">
-        <th><input class="input" type="text" placeholder="dd/mm/aaaa" [ngModel]="filtroFecha()" (ngModelChange)="filtroFecha.set($event)" /></th>
-        <th></th>
-        <th><input class="input" type="text" placeholder="Filtrar..." [ngModel]="filtroPaciente()" (ngModelChange)="filtroPaciente.set($event)" /></th>
-        <th></th>
-        <th><input class="input" type="text" placeholder="Filtrar..." [ngModel]="filtroDoctor()" (ngModelChange)="filtroDoctor.set($event)" [disabled]="filtroDoctorBloqueado()" [title]="filtroDoctorBloqueado() ? 'Como doctor solo ves tus propias citas' : ''" /></th>
-        <th><input class="input" type="text" placeholder="Filtrar..." [ngModel]="filtroSucursal()" (ngModelChange)="filtroSucursal.set($event)" /></th>
-        <th><input class="input" type="text" placeholder="Filtrar..." [ngModel]="filtroCampana()" (ngModelChange)="filtroCampana.set($event)" /></th>
-        <th><input class="input" type="text" placeholder="Filtrar..." [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)" /></th>
-        <th>
-          @if (hayFiltros()) { <button class="btn btn-outline btn-sm" (click)="limpiarFiltros()">Limpiar</button> }
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (c of citasFiltradas(); track c.id) {
-        <tr>
-          <td>{{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</td>
-          <td>{{ formatoAmPm(c.hora_inicio) }} - {{ formatoAmPm(c.hora_fin) }}</td>
-          <td>
-            <button type="button" class="btn-icon" title="Ver foto del paciente" aria-label="Ver foto del paciente" (click)="toggleFotoPaciente(c, $event)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
-            </button>
-            <span [class.nombre-urgencia]="c.es_urgencia && c.estado !== 'atendida' && c.estado !== 'cancelada'">{{ c.paciente_nombre }}</span>
+  <section class="lista-card lista-filtros" aria-label="Filtros de la lista">
+      <label class="lista-filtro">
+        <span>Fecha</span>
+        <input class="input" type="date" [ngModel]="filtroFecha()" (ngModelChange)="filtroFecha.set($event || '')" />
+      </label>
+      <label class="lista-filtro">
+        <span>Paciente</span>
+        <input class="input" type="search" placeholder="Buscar..." [ngModel]="filtroPaciente()" (ngModelChange)="filtroPaciente.set($event)" />
+      </label>
+      <label class="lista-filtro">
+        <span>Doctor</span>
+        <select class="input" [ngModel]="filtroDoctor()" (ngModelChange)="filtroDoctor.set($event)" [disabled]="filtroDoctorBloqueado()" [title]="filtroDoctorBloqueado() ? 'Como doctor solo ves tus propias citas' : ''">
+          <option value="">Todos</option>
+          @for (o of opcionesLista().doctores; track o) { <option [value]="o">{{ o }}</option> }
+        </select>
+      </label>
+      <label class="lista-filtro">
+        <span>Sucursal</span>
+        <select class="input" [ngModel]="filtroSucursal()" (ngModelChange)="filtroSucursal.set($event)">
+          <option value="">Todas</option>
+          @for (o of opcionesLista().sucursales; track o) { <option [value]="o">{{ o }}</option> }
+        </select>
+      </label>
+      @if (opcionesLista().campanas.length > 0) {
+      <label class="lista-filtro">
+        <span>Campaña</span>
+        <select class="input" [ngModel]="filtroCampana()" (ngModelChange)="filtroCampana.set($event)">
+          <option value="">Todas</option>
+          <option value="Normal">Sin campaña</option>
+          @for (o of opcionesLista().campanas; track o) { <option [value]="o">{{ o }}</option> }
+        </select>
+      </label>
+      }
+      <label class="lista-filtro">
+        <span>Estado</span>
+        <select class="input" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+          <option value="">Todos</option>
+          @for (o of estadosCita; track o) { <option [value]="o">{{ etiquetaEstado(o) }}</option> }
+        </select>
+      </label>
+      <button type="button" class="btn btn-outline lista-limpiar" [disabled]="!hayFiltros()" (click)="limpiarFiltros()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/><path d="m16 16 5 5M21 16l-5 5"/></svg>
+        Limpiar
+      </button>
+  </section>
+
+  <div class="table-wrap lista-card lista-tabla">
+    <table class="data-table">
+      <thead>
+        <tr><th>Fecha y horario</th><th>Paciente</th><th>Doctor</th><th>Sucursal</th><th>Estado</th><th style="text-align:right;">Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (c of citasFiltradas(); track c.id) {
+          <tr>
+            <td class="lista-fecha">
+              <strong>{{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</strong>
+              <div class="lista-sub">{{ formatoAmPm(c.hora_inicio) }} – {{ formatoAmPm(c.hora_fin) }}</div>
+            </td>
+            <td>
+              <div class="lista-paciente">
+                <button type="button" class="lista-avatar" title="Ver foto del paciente" [attr.aria-label]="'Ver foto de ' + c.paciente_nombre" (click)="toggleFotoPaciente(c, $event)">
+                  @if (c.paciente_foto) { <img [src]="c.paciente_foto" alt="" /> } @else { {{ iniciales(c.paciente_nombre) }} }
+                </button>
+                <div>
+                  <strong [class.nombre-urgencia]="c.es_urgencia && c.estado !== 'atendida' && c.estado !== 'cancelada'">{{ c.paciente_nombre }}</strong>
+            @if (c.es_urgencia) {
+              <span class="icono-urgencia" title="Cita de urgencia" aria-label="Cita de urgencia">
+                <svg width="16" height="16" viewBox="0 0 24 24">
+                  <rect x="6" y="19" width="12" height="2.5" rx="1" fill="#7a4a12"/>
+                  <path d="M8 19 L8 13 Q8 6 12 4 Q16 6 16 13 L16 19 Z" fill="#ff9500"/>
+                  <ellipse cx="12" cy="13" rx="4" ry="1.3" fill="#ffb347" opacity="0.6"/>
+                  <circle cx="12" cy="5.5" r="2.2" fill="#ffdca8"/>
+                </svg>
+              </span>
+            }
+                  @if (c.paciente_edad !== null && c.paciente_edad !== undefined) {
+                    <div class="lista-sub">{{ c.paciente_edad }} {{ c.paciente_edad === 1 ? 'año' : 'años' }}</div>
+                  }
+                </div>
+              </div>
             @if (pacienteFotoAbierta()?.id === c.id) {
               <div class="dropdown-backdrop" (click)="cerrarFotoPaciente()"></div>
               <div class="paciente-foto-popup-grande" style="position:fixed;" [style.top.px]="pacienteFotoPos()?.top" [style.left.px]="pacienteFotoPos()?.left">
@@ -246,94 +311,75 @@
                 }
               </div>
             }
-            @if (c.es_urgencia) {
-              <span class="icono-urgencia" title="Cita de urgencia" aria-label="Cita de urgencia">
-                <svg width="16" height="16" viewBox="0 0 24 24">
-                  <rect x="6" y="19" width="12" height="2.5" rx="1" fill="#7a4a12"/>
-                  <path d="M8 19 L8 13 Q8 6 12 4 Q16 6 16 13 L16 19 Z" fill="#ff9500"/>
-                  <ellipse cx="12" cy="13" rx="4" ry="1.3" fill="#ffb347" opacity="0.6"/>
-                  <circle cx="12" cy="5.5" r="2.2" fill="#ffdca8"/>
-                </svg>
-              </span>
-            }
-          </td>
-          <td>{{ c.paciente_edad ?? '-' }}</td>
-          <td>{{ c.doctor_nombre }} <div class="text-muted text-sm">{{ c.especialidad_nombre }}</div></td>
-          <td>{{ c.sucursal_nombre }}</td>
-          <td>
-            @if (c.campana_nombre) {
-              <span class="badge badge-violet">{{ c.campana_nombre }}</span>
-            }
-          </td>
-          <td>
-            <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">
-              {{ estadoEfectivo(c) }}
-            </span>
-          </td>
-          <td class="table-actions">
-            @if (puedeRegistrarSignos()) {
-              <button type="button" class="btn-icon" title="Signos vitales" aria-label="Signos vitales" (click)="abrirSignos(c)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
-                @if (c.tiene_signos_vitales) {
-                  <span class="icon-check-badge badge-check-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                } @else if (citaCancelada(c)) {
-                  <span class="icon-check-badge badge-check-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-                }
-              </button>
-            }
-            @if (puedeVerHistoria()) {
-              <button type="button" class="btn-icon" [class.boton-urgencia]="c.es_urgencia && c.estado !== 'atendida' && c.estado !== 'cancelada'" title="Consulta" aria-label="Consulta" (click)="abrirHistoria(c)">
+            </td>
+            <td><strong>{{ c.doctor_nombre }}</strong><div class="lista-sub">{{ c.especialidad_nombre }}</div></td>
+            <td>{{ c.sucursal_nombre }}</td>
+            <td>
+              <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">{{ etiquetaEstado(estadoEfectivo(c)) }}</span>
+              @if (c.campana_nombre) { <div class="lista-sub" title="Campaña">{{ c.campana_nombre }}</div> }
+            </td>
+            <td class="table-actions">
+              @if (puedeVerHistoria()) {
+                <button type="button" class="btn-icon" [class.boton-urgencia]="c.es_urgencia && c.estado !== 'atendida' && c.estado !== 'cancelada'" title="Consulta" aria-label="Consulta" (click)="abrirHistoria(c)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
                 @if (c.tiene_historia) {
                   <span class="icon-check-badge badge-check-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
                 } @else if (citaCancelada(c)) {
                   <span class="icon-check-badge badge-check-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
                 }
-              </button>
-              <button type="button" class="btn-icon" title="Receta" aria-label="Receta" (click)="abrirRecetas(c)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
-                @if (c.tiene_receta) {
+                </button>
+              } @else if (puedeRegistrarSignos()) {
+                <button type="button" class="btn-icon" title="Signos vitales" aria-label="Signos vitales" (click)="abrirSignos(c)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
+                @if (c.tiene_signos_vitales) {
                   <span class="icon-check-badge badge-check-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
                 } @else if (citaCancelada(c)) {
                   <span class="icon-check-badge badge-check-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
                 }
-              </button>
-              <button type="button" class="btn-icon" [title]="c.tiene_laboratorio ? ('Laboratorio (' + c.estado_laboratorio + ')') : 'Laboratorio'" aria-label="Laboratorio" (click)="abrirLaboratorio(c)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6L4 20a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L15 8V2"/><path d="M9 2h6"/><path d="M8.5 15h7"/></svg>
-                @if (c.estado_laboratorio === 'completada') {
-                  <span class="icon-check-badge badge-check-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                } @else if (c.estado_laboratorio === 'pendiente') {
-                  <span class="icon-check-badge badge-check-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                } @else if (c.estado_laboratorio === 'cancelada') {
-                  <span class="icon-check-badge badge-check-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-                } @else if (citaCancelada(c)) {
-                  <span class="icon-check-badge badge-check-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-                }
-              </button>
-            }
-            @if (puedeEditarCita(c) && puedeCompartirUbicacion(c)) {
-              <a [href]="whatsappUrl(c)" target="_blank" rel="noopener" class="btn-icon" title="Compartir ubicacion por WhatsApp" aria-label="Compartir ubicacion por WhatsApp" style="color:#25D366;">
+                </button>
+              }
+              @if (puedeEditarCita(c) && puedeCompartirUbicacion(c)) {
+                <a [href]="whatsappUrl(c)" target="_blank" rel="noopener" class="btn-icon btn-icon-green" title="Compartir ubicación por WhatsApp" aria-label="Compartir ubicación por WhatsApp">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
-              </a>
-            }
-            @if (puedeEditarCita(c)) {
-              <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="abrirEditar(c)">
+                </a>
+              }
+              @if (puedeEditarCita(c)) {
+                <button type="button" class="btn-icon" title="Editar cita" aria-label="Editar cita" (click)="abrirEditar(c)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-              </button>
-            }
-            @if (auth.puedeEliminar()) {
-              <button type="button" class="btn-icon btn-icon-danger" title="Eliminar" aria-label="Eliminar" (click)="eliminar(c)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-              </button>
-            }
-          </td>
-        </tr>
-      } @empty {
-        <tr><td colspan="9"><div class="empty-state">{{ hayFiltros() ? 'Ninguna cita coincide con los filtros.' : 'No hay citas agendadas todavia.' }}</div></td></tr>
-      }
-    </tbody>
-  </table>
-</div>
+                </button>
+              }
+              @if (puedeVerHistoria() || auth.puedeEliminar()) {
+                <button #masBtn type="button" class="btn-icon" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="menuCita()?.id === c.id" (click)="toggleMenuCita(c, masBtn)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                  @if (puedeVerHistoria() && c.estado_laboratorio === 'pendiente') {
+                    <span class="lista-punto" title="Laboratorio pendiente"></span>
+                  }
+                </button>
+              }
+              @if (menuCita(); as menu) {
+                @if (menu.id === c.id) {
+                  <div class="dropdown-backdrop" (click)="cerrarMenuCita()"></div>
+                  <div class="dropdown-menu menu-acciones" [style.top.px]="menu.top" [style.bottom.px]="menu.bottom" [style.left.px]="menu.left">
+                    @if (puedeVerHistoria()) {
+                    <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirSignos(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg><span class="menu-texto">Signos vitales</span>@if (c.tiene_signos_vitales) { <span class="menu-estado hecho">Registrado</span> }</button>
+                    <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirRecetas(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span class="menu-texto">Receta</span>@if (c.tiene_receta) { <span class="menu-estado hecho">Registrado</span> }</button>
+                    <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirLaboratorio(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6L4 20a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L15 8V2"/><path d="M9 2h6"/><path d="M8.5 15h7"/></svg><span class="menu-texto">Exámenes de laboratorio</span>@if (c.estado_laboratorio) { <span class="menu-estado" [class.hecho]="c.estado_laboratorio === 'completada'" [class.espera]="c.estado_laboratorio === 'pendiente'">{{ c.estado_laboratorio | titlecase }}</span> }</button>
+                    }
+                    @if (auth.puedeEliminar()) {
+                      @if (puedeVerHistoria()) { <div class="menu-acciones-separador"></div> }
+                      <button type="button" class="dropdown-item dropdown-item-danger" (click)="cerrarMenuCita(); eliminar(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg><span class="menu-texto">Eliminar cita</span></button>
+                    }
+                  </div>
+                }
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6"><div class="empty-state">{{ hayFiltros() || filtroFechaModo() === 'seleccionada' ? 'Ninguna cita coincide con los filtros.' : 'No hay citas agendadas todavía.' }}</div></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
 }
 
 @if (panelAbierto()) {

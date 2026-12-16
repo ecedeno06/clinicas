@@ -175,3 +175,13 @@ button.bento-kpi:hover { border-color: var(--slate-300); }
   .bento-card { border-radius: 0; padding: 16px; }
   .bento-campos-2, .bento-campos-3 { grid-template-columns: 1fr; }
 }
+
+/* Menu "Más acciones" de las filas (Pacientes y Citas) */
+.dropdown-menu.menu-acciones { position: fixed; top: auto; right: auto; width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; text-align: left; }
+.menu-acciones .dropdown-item { padding: 7px 10px; font: inherit; font-size: 13px; text-decoration: none; flex-shrink: 0; }
+.menu-acciones .dropdown-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.menu-acciones svg { flex-shrink: 0; }
+.menu-acciones-titulo { padding: 8px 10px 4px; font-size: 11px; font-weight: 600; color: var(--slate-500); }
+.menu-acciones-titulo:not(:first-child),
+.menu-acciones-separador { margin-top: 4px; border-top: 1px solid var(--slate-100); }
+.menu-acciones-separador { margin-bottom: 4px; }

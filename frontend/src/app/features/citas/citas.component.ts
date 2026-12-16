@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, signal, computed, inject, DestroyRef } from '@angular/core';
+import { Component, HostListener, OnInit, ViewChild, signal, computed, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -56,7 +56,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
     CitaDetallePopoverComponent,
   ],
   templateUrl: './citas.component.html',
-  styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css'],
+  styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css', './citas-lista-bento.css'],
 })
 export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
@@ -579,12 +579,12 @@ export class CitasComponent implements OnInit {
   abrirLaboratorioDesdePopover(c: Cita): void { this.cerrarPopover(); this.abrirLaboratorio(c); }
 
   citasFiltradas = computed(() => {
-    const fecha = this.filtroFecha().trim().toLowerCase();
+    const fecha = this.filtroFecha(); // aaaa-mm-dd
     const paciente = this.filtroPaciente().trim().toLowerCase();
-    const doctor = this.filtroDoctor().trim().toLowerCase();
-    const sucursal = this.filtroSucursal().trim().toLowerCase();
-    const campana = this.filtroCampana().trim().toLowerCase();
-    const estado = this.filtroEstado().trim().toLowerCase();
+    const doctor = this.filtroDoctor();
+    const sucursal = this.filtroSucursal();
+    const campana = this.filtroCampana();
+    const estado = this.filtroEstado();
     const modoFecha = this.filtroFechaModo();
     const desde = this.fechaListaDesde();
     const hasta = this.fechaListaHasta();
@@ -594,15 +594,60 @@ export class CitasComponent implements OnInit {
         const fechaCita = c.fecha.substring(0, 10);
         if (fechaCita < desde || fechaCita > hasta) return false;
       }
-      if (fecha && !formatearFecha(c.fecha).includes(fecha)) return false;
+      if (fecha && c.fecha.substring(0, 10) !== fecha) return false;
       if (paciente && !(c.paciente_nombre ?? '').toLowerCase().includes(paciente)) return false;
-      if (doctor && !(c.doctor_nombre ?? '').toLowerCase().includes(doctor)) return false;
-      if (sucursal && !(c.sucursal_nombre ?? '').toLowerCase().includes(sucursal)) return false;
-      if (campana && !(c.campana_nombre || 'Normal').toLowerCase().includes(campana)) return false;
-      if (estado && !estadoEfectivo(c).toLowerCase().includes(estado)) return false;
+      if (doctor && c.doctor_nombre !== doctor) return false;
+      if (sucursal && c.sucursal_nombre !== sucursal) return false;
+      if (campana && (c.campana_nombre || 'Normal') !== campana) return false;
+      if (estado && estadoEfectivo(c) !== estado) return false;
       return true;
     });
   });
+
+  kpisLista = computed(() => {
+    const lista = this.citasFiltradas();
+    const cuenta = (e: EstadoCitaMostrado) => lista.filter((c) => estadoEfectivo(c) === e).length;
+    return { total: lista.length, atendidas: cuenta('atendida'), vencidas: cuenta('vencida'), reagendar: cuenta('reagendar') };
+  });
+
+  // Opciones de los filtros: salen de las citas cargadas (asi incluyen a un
+  // doctor ya inactivo) mas el valor activo, que puede venir de un enlace.
+  opcionesLista = computed(() => {
+    const unicos = (valores: (string | null | undefined)[]) =>
+      [...new Set(valores.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
+    const citas = this.citas();
+    return {
+      doctores: unicos([...citas.map((c) => c.doctor_nombre), this.filtroDoctor()]),
+      sucursales: unicos([...citas.map((c) => c.sucursal_nombre), this.filtroSucursal()]),
+      campanas: unicos(citas.map((c) => c.campana_nombre)),
+    };
+  });
+
+  etiquetaEstado(estado: EstadoCitaMostrado): string {
+    return estado === 'no_asistio' ? 'no asistió' : estado;
+  }
+
+  // ---------- Menu "Más acciones" de cada fila ----------
+  menuCita = signal<{ id: string; left: number; top: number | null; bottom: number | null } | null>(null);
+
+  // "fixed" segun el boton: dentro de la tabla con scroll quedaria cortado.
+  toggleMenuCita(c: Cita, boton: HTMLElement): void {
+    if (this.menuCita()?.id === c.id) { this.cerrarMenuCita(); return; }
+    const rect = boton.getBoundingClientRect();
+    const ancho = 280;
+    const cabeAbajo = window.innerHeight - rect.bottom - 14 >= 190;
+    this.menuCita.set({
+      id: c.id,
+      left: Math.max(8, rect.right - ancho),
+      top: cabeAbajo ? rect.bottom + 6 : null,
+      bottom: cabeAbajo ? null : window.innerHeight - rect.top + 6,
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarMenuCita(): void {
+    this.menuCita.set(null);
+  }
 
   form = this.fb.group({
     paciente_id: ['', Validators.required],
@@ -716,7 +761,9 @@ export class CitasComponent implements OnInit {
     if (!params.keys.length) return;
     this.limpiarFiltros();
     this.vista.set('lista');
-    if (params.get('fecha')) this.filtroFecha.set(params.get('fecha')!);
+    // El enlace trae dd/mm/aaaa; el campo de fecha usa aaaa-mm-dd.
+    if (params.get('fecha')) this.filtroFecha.set(params.get('fecha')!.split('/').reverse().join('-'));
+    this.filtroFechaModo.set('todas');
     if (params.get('paciente')) this.filtroPaciente.set(params.get('paciente')!);
     if (params.get('doctor') && !this.filtroDoctorBloqueado()) this.filtroDoctor.set(params.get('doctor')!);
     if (params.get('sucursal')) this.filtroSucursal.set(params.get('sucursal')!);

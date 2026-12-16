@@ -1,0 +1,78 @@
+/* =========================================================
+   Vista Lista -- layout "bento": encabezado + indicadores, tarjeta de
+   filtros y tabla. Los indicadores reutilizan .cal-kpi (calendario).
+   ========================================================= */
+.lista-card {
+  background: var(--white);
+  border: 1px solid var(--slate-100);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.lista-encabezado.con-kpis { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.page-header.lista-card { margin: 0; padding: 16px; align-items: center; }
+.lista-controles { flex-wrap: wrap; }
+
+.lista-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.lista-kpis .cal-kpi { padding: 12px; justify-content: space-between; }
+.lista-kpis .cal-kpi-label { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.lista-kpi-cab { display: flex; align-items: center; justify-content: space-between; gap: 4px; color: var(--text-on-tint-teal); }
+.lista-kpi-cab.verde { color: var(--text-on-tint-green); }
+.lista-kpi-cab.naranja { color: var(--text-on-tint-orange); }
+.lista-kpi-cab.violeta { color: var(--text-on-tint-violet); }
+
+.lista-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.lista-filtro { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--slate-500); }
+.lista-filtro .input { width: 100%; min-width: 0; height: 36px; padding: 0 10px; font-size: 13px; font-weight: 400; }
+.lista-limpiar { justify-content: center; height: 36px; padding: 0 12px; }
+.lista-limpiar:disabled { opacity: 0.5; cursor: default; }
+
+/* La tabla scrollea sola con el encabezado fijo; en pantallas bajas
+   conserva un alto util en vez de quedar en dos filas. */
+.lista-tabla { max-height: max(420px, calc(100vh - 320px)); }
+.lista-tabla .data-table { border-collapse: separate; border-spacing: 0; }
+.lista-tabla thead { position: sticky; top: 0; z-index: 2; }
+.lista-tabla strong { font-weight: 600; }
+.lista-fecha { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lista-sub { margin-top: 1px; font-size: 12px; color: var(--slate-500); }
+.lista-paciente { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+.lista-avatar {
+  width: 34px; height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--slate-100);
+  color: var(--slate-900);
+  font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer;
+}
+.lista-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lista-avatar:hover, .lista-avatar:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 1px; }
+
+.lista-punto {
+  position: absolute; top: -4px; right: -4px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--white);
+  background: var(--amber-500);
+}
+.menu-texto { flex: 1; }
+.menu-estado { font-size: 11px; font-weight: 600; color: var(--slate-500); }
+.menu-estado.hecho { color: var(--text-on-tint-green); }
+.menu-estado.espera { color: var(--text-on-tint-orange); }
+
+@media (max-width: 1280px) {
+  .lista-encabezado.con-kpis { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .lista-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lista-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
