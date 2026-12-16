@@ -247,7 +247,7 @@ export class AuditoriaComponent implements OnInit {
             marcaGC,
             {
               stack: [
-                { text: 'Gestor Clinico', bold: true, fontSize: 12 },
+                { text: 'Gestor Clínico', bold: true, fontSize: 12 },
                 { text: 'Auditoria de sesiones', fontSize: 16, bold: true, margin: [0, 2, 0, 0] },
               ],
               margin: [10, 0, 0, 0],
