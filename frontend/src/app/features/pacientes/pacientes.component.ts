@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, HostListener, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -24,6 +24,7 @@ import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { BuscadorAntecedenteComponent } from '../../core/components/buscador-antecedente/buscador-antecedente.component';
 import { direccionPrincipal } from '../../core/utils/direccion.util';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-pacientes',
@@ -33,6 +34,8 @@ import { direccionPrincipal } from '../../core/utils/direccion.util';
   styleUrl: './pacientes.component.css',
 })
 export class PacientesComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   pacientes = signal<Paciente[]>([]);
   panelAbierto = signal(false);
   editando = signal<Paciente | null>(null);
@@ -372,6 +375,7 @@ export class PacientesComponent implements OnInit {
     this.srv.actualizar(p.id, { familiares: nuevos } as Partial<Paciente>).subscribe({
       next: () => {
         this.guardandoFamiliares.set(false);
+        this.toast.exito('Familiares actualizados.');
         this.familiares.set(nuevos);
         const actualizado = { ...p, familiares: nuevos };
         this.pacienteHistorial.set(actualizado);
@@ -476,6 +480,7 @@ export class PacientesComponent implements OnInit {
 
     req.subscribe({
       next: (guardado) => {
+        this.toast.exito('Antecedente guardado.');
         if (indice === null) {
           this.antecedentes.update((arr) => [...arr, guardado]);
         } else {
@@ -483,7 +488,7 @@ export class PacientesComponent implements OnInit {
         }
         this.cerrarFormAntecedente();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el antecedente'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el antecedente'),
     });
   }
 
@@ -497,8 +502,8 @@ export class PacientesComponent implements OnInit {
     const a = this.antecedentes()[i];
     if (!a.id) return;
     this.pacienteAntecedentesSrv.eliminar(a.id).subscribe({
-      next: () => this.antecedentes.update((arr) => arr.filter((_, idx) => idx !== i)),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el antecedente'),
+      next: () => { this.toast.exito('Antecedente eliminado.'); this.antecedentes.update((arr) => arr.filter((_, idx) => idx !== i)); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el antecedente'),
     });
   }
 
@@ -537,7 +542,7 @@ export class PacientesComponent implements OnInit {
     const grupo = this.direccionesArray.at(i);
     const coords = extraerLatLng(grupo.get('google_maps_url')?.value);
     if (!coords) {
-      alert('Primero elige una ubicacion en el mapa.');
+      this.toast.advertencia('Primero elige una ubicacion en el mapa.');
       return;
     }
     this.detectandoDireccion.set(i);
@@ -547,7 +552,7 @@ export class PacientesComponent implements OnInit {
         this.detectandoDireccion.set(null);
       },
       error: (err) => {
-        alert(err?.error?.mensaje || 'No se pudo detectar la division politica para ese punto.');
+        this.toast.errorHttp(err, 'No se pudo detectar la division politica para ese punto.');
         this.detectandoDireccion.set(null);
       },
     });
@@ -730,7 +735,7 @@ export class PacientesComponent implements OnInit {
     if (datos.fecha_nacimiento) cambios['fecha_nacimiento'] = datos.fecha_nacimiento;
     if (datos.sexo) cambios['sexo'] = datos.sexo;
     if (Object.keys(cambios).length === 0) {
-      alert('No se detectaron datos reconocibles en el documento.');
+      this.toast.advertencia('No se detectaron datos reconocibles en el documento.');
       return;
     }
     this.form.patchValue(cambios);
@@ -811,16 +816,16 @@ export class PacientesComponent implements OnInit {
     const actual = this.editando();
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanel(); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el paciente'),
+      next: () => { this.toast.exito('Paciente guardado.'); this.cerrarPanel(); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el paciente'),
     });
   }
 
   eliminar(p: Paciente): void {
     if (!confirm(`Eliminar al paciente "${p.nombre}"?`)) return;
     this.srv.eliminar(p.id).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el paciente'),
+      next: () => { this.toast.exito('Paciente eliminado.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el paciente'),
     });
   }
 
@@ -832,7 +837,7 @@ export class PacientesComponent implements OnInit {
   invitarAcceso(p: Paciente, confirmarVincularExistente = false): void {
     if (!confirmarVincularExistente && !confirm(`Se enviara un correo a ${p.email} con sus credenciales de acceso. Continuar?`)) return;
     this.srv.invitar(p.id, confirmarVincularExistente).subscribe({
-      next: () => { alert('Invitacion enviada.'); this.cargar(); },
+      next: () => { this.toast.exito('Invitacion enviada.'); this.cargar(); },
       error: (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
         // rechaza con 409 y pide confirmar explicitamente (ver
@@ -846,7 +851,7 @@ export class PacientesComponent implements OnInit {
           }
           return;
         }
-        alert(err?.error?.mensaje || 'No se pudo enviar la invitacion');
+        this.toast.errorHttp(err, 'No se pudo enviar la invitacion');
       },
     });
   }
@@ -856,8 +861,8 @@ export class PacientesComponent implements OnInit {
   desinvitarAcceso(p: Paciente): void {
     if (!confirm(`Quitar el acceso de paciente de "${p.nombre}" a esta clinica? Podras volver a invitarlo cuando quieras.`)) return;
     this.srv.desinvitar(p.id).subscribe({
-      next: () => { this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar el acceso'),
+      next: () => { this.toast.exito('Acceso al portal retirado.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar el acceso'),
     });
   }
 
@@ -884,13 +889,13 @@ export class PacientesComponent implements OnInit {
   // vinculado -- es por clinica, no afecta lo que otras clinicas hayan
   // decidido. Ver pacientes.controller.js#solicitarConsentimientoDatos.
   private solicitarConsentimientoDatos(p: Paciente): void {
-    if (!p.email) { alert('Este paciente no tiene correo registrado.'); return; }
+    if (!p.email) { this.toast.advertencia('Este paciente no tiene correo registrado.'); return; }
     if (!confirm(`Se enviara un correo a ${p.email} pidiendo autorizacion para compartir su historial clinico de esta clinica con las demas clinicas del ecosistema. Continuar?`)) return;
 
     this.solicitandoConsentimientoDatos.set(p.id);
     this.srv.solicitarConsentimientoDatos(p.id).subscribe({
-      next: () => { this.solicitandoConsentimientoDatos.set(null); alert('Correo de consentimiento enviado.'); this.cargar(); },
-      error: (err) => { this.solicitandoConsentimientoDatos.set(null); alert(err?.error?.mensaje || 'No se pudo enviar el correo de consentimiento'); },
+      next: () => { this.solicitandoConsentimientoDatos.set(null); this.toast.exito('Correo de consentimiento enviado.'); this.cargar(); },
+      error: (err) => { this.solicitandoConsentimientoDatos.set(null); this.toast.errorHttp(err, 'No se pudo enviar el correo de consentimiento'); },
     });
   }
 
@@ -903,8 +908,8 @@ export class PacientesComponent implements OnInit {
 
     this.solicitandoConsentimientoDatos.set(p.id);
     this.srv.rechazarConsentimientoDatos(p.id).subscribe({
-      next: () => { this.solicitandoConsentimientoDatos.set(null); alert('Se dejo de compartir la informacion de este paciente con esta clinica.'); this.cargar(); },
-      error: (err) => { this.solicitandoConsentimientoDatos.set(null); alert(err?.error?.mensaje || 'No se pudo desactivar el compartir'); },
+      next: () => { this.solicitandoConsentimientoDatos.set(null); this.toast.exito('Se dejo de compartir la informacion de este paciente con esta clinica.'); this.cargar(); },
+      error: (err) => { this.solicitandoConsentimientoDatos.set(null); this.toast.errorHttp(err, 'No se pudo desactivar el compartir'); },
     });
   }
 
@@ -934,11 +939,11 @@ export class PacientesComponent implements OnInit {
       next: (res) => {
         this.reseteandoPasswordPaciente.set(null);
         this.cerrarResetPassword();
-        alert(res.mensaje);
+        this.toast.exito(res.mensaje);
       },
       error: (err) => {
         this.reseteandoPasswordPaciente.set(null);
-        alert(err?.error?.mensaje || 'No se pudo resetear la contrasena');
+        this.toast.errorHttp(err, 'No se pudo resetear la contrasena');
       },
     });
   }
@@ -1015,12 +1020,12 @@ export class PacientesComponent implements OnInit {
       next: () => {
         this.cambiandoCorreoAcceso.set(null);
         this.cerrarCorreoAcceso();
-        alert('Correo de acceso actualizado.');
+        this.toast.exito('Correo de acceso actualizado.');
         this.cargar();
       },
       error: (err) => {
         this.cambiandoCorreoAcceso.set(null);
-        alert(err?.error?.mensaje || 'No se pudo cambiar el correo de acceso');
+        this.toast.errorHttp(err, 'No se pudo cambiar el correo de acceso');
       },
     });
   }

@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EmpresasService } from '../../core/services/empresas.service';
@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Empresa, UsuarioGlobal, UsuarioDeEmpresa, Rol } from '../../core/models/models';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-empresas',
@@ -15,6 +16,8 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
   styleUrl: './empresas.component.css',
 })
 export class EmpresasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   empresas = signal<Empresa[]>([]);
   panelAbierto = signal(false);
   editando = signal<Empresa | null>(null);
@@ -98,19 +101,20 @@ export class EmpresasComponent implements OnInit {
     if (!this.usuarioParaAsociar) return;
     this.srv.asociarUsuario(empresaId, { usuario_id: this.usuarioParaAsociar, rol: this.rolParaAsociar }).subscribe({
       next: () => {
+        this.toast.exito('Usuario asociado a la clínica.');
         this.usuarioParaAsociar = '';
         this.rolParaAsociar = 'recepcionista';
         this.cargarUsuariosDeEmpresa(empresaId);
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo asociar el usuario'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo asociar el usuario'),
     });
   }
 
   desasociarUsuario(empresaId: string, u: UsuarioDeEmpresa): void {
     if (!confirm(`Quitar a "${u.nombre}" de esta clinica?`)) return;
     this.srv.desasociarUsuario(empresaId, u.id, u.rol).subscribe({
-      next: () => this.cargarUsuariosDeEmpresa(empresaId),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar al usuario'),
+      next: () => { this.toast.exito('Usuario quitado de la clínica.'); this.cargarUsuariosDeEmpresa(empresaId); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al usuario'),
     });
   }
 
@@ -131,19 +135,20 @@ export class EmpresasComponent implements OnInit {
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: () => {
+        this.toast.exito('Clínica guardada.');
         if (actual) this.auth.actualizarEmpresaActiva(actual.id, data.nombre!, data.logo ?? null);
         this.cerrarPanel();
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la clinica'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la clinica'),
     });
   }
 
   eliminar(e: Empresa): void {
     if (!confirm(`Eliminar la clinica "${e.nombre}"?`)) return;
     this.srv.eliminar(e.id).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la clinica'),
+      next: () => { this.toast.exito('Clínica eliminada.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la clinica'),
     });
   }
 }

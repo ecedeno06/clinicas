@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
 import { ClinicaConsentimiento } from '../../core/models/models';
+import { ToastService } from '../../core/services/toast.service';
 
 // "Mis Clinicas": todas las clinicas donde el paciente tiene expediente
 // (pacientes_empresas), independiente de si tiene acceso a su portal
@@ -18,6 +19,8 @@ import { ClinicaConsentimiento } from '../../core/models/models';
   styleUrl: './mis-clinicas.component.css',
 })
 export class MisClinicasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   clinicas = signal<ClinicaConsentimiento[]>([]);
   cargando = signal(true);
   error = signal<string | null>(null);
@@ -44,8 +47,8 @@ export class MisClinicasComponent implements OnInit {
 
     this.revocando.set(c.empresa_id);
     this.srv.solicitarRevocacion(c.empresa_id).subscribe({
-      next: (res) => { this.revocando.set(null); alert(res.mensaje); },
-      error: (err) => { this.revocando.set(null); alert(err?.error?.mensaje || 'No se pudo enviar el correo de confirmacion'); },
+      next: (res) => { this.revocando.set(null); this.toast.exito(res.mensaje); },
+      error: (err) => { this.revocando.set(null); this.toast.errorHttp(err, 'No se pudo enviar el correo de confirmacion'); },
     });
   }
 
@@ -54,8 +57,8 @@ export class MisClinicasComponent implements OnInit {
 
     this.solicitando.set(c.empresa_id);
     this.srv.solicitarConsentimiento(c.empresa_id).subscribe({
-      next: (res) => { this.solicitando.set(null); alert(res.mensaje); },
-      error: (err) => { this.solicitando.set(null); alert(err?.error?.mensaje || 'No se pudo enviar el correo de consentimiento'); },
+      next: (res) => { this.solicitando.set(null); this.toast.exito(res.mensaje); },
+      error: (err) => { this.solicitando.set(null); this.toast.errorHttp(err, 'No se pudo enviar el correo de consentimiento'); },
     });
   }
 }

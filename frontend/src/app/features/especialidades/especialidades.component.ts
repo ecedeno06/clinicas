@@ -1,9 +1,10 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EspecialidadesService } from '../../core/services/especialidades.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Especialidad } from '../../core/models/models';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-especialidades',
@@ -13,6 +14,8 @@ import { Especialidad } from '../../core/models/models';
   styleUrl: './especialidades.component.css',
 })
 export class EspecialidadesComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   especialidades = signal<Especialidad[]>([]);
   // Catalogo global completo, para el selector de "activar especialidad"
   // -- excluye las que esta clinica ya tiene (global o privada legado
@@ -98,8 +101,8 @@ export class EspecialidadesComponent implements OnInit {
     if (this.activarForm.invalid) return;
     const { especialidad_id } = this.activarForm.getRawValue();
     this.srv.crear({ especialidad_id }).subscribe({
-      next: () => { this.cerrarActivar(); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo activar la especialidad'),
+      next: () => { this.toast.exito('Especialidad activada.'); this.cerrarActivar(); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo activar la especialidad'),
     });
   }
 
@@ -125,11 +128,12 @@ export class EspecialidadesComponent implements OnInit {
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: () => {
+        this.toast.exito('Especialidad guardada.');
         this.cerrarPanel();
         this.cargar();
         if (!actual) this.srv.listarCatalogoGlobal().subscribe((d) => this.catalogoGlobal.set(d));
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la especialidad'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la especialidad'),
     });
   }
 
@@ -140,8 +144,8 @@ export class EspecialidadesComponent implements OnInit {
   eliminar(e: Especialidad): void {
     if (!confirm(`Quitar "${e.nombre}" de tu clinica?`)) return;
     this.srv.eliminar(e.id).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar la especialidad'),
+      next: () => { this.toast.exito('Especialidad quitada de la clínica.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar la especialidad'),
     });
   }
 
@@ -151,8 +155,8 @@ export class EspecialidadesComponent implements OnInit {
   eliminarCatalogoGlobal(e: Especialidad): void {
     if (!confirm(`"${e.nombre}" es una especialidad global -- esto la eliminara para TODA la red (todas las clinicas y doctores que la usan), no solo la tuya. Continuar?`)) return;
     this.srv.eliminarGlobal(e.id).subscribe({
-      next: () => { this.cargar(); this.srv.listarCatalogoGlobal().subscribe((d) => this.catalogoGlobal.set(d)); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la especialidad del catalogo global'),
+      next: () => { this.toast.exito('Especialidad eliminada del catálogo global.'); this.cargar(); this.srv.listarCatalogoGlobal().subscribe((d) => this.catalogoGlobal.set(d)); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la especialidad del catalogo global'),
     });
   }
 }

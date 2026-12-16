@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UsuariosService } from '../../core/services/usuarios.service';
@@ -8,6 +8,7 @@ import { Usuario, Rol, PoliticaPassword } from '../../core/models/models';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { PasswordChecklistComponent } from '../../core/components/password-checklist/password-checklist.component';
 import { construirValidadorPolitica, generarPasswordSegunPolitica } from '../../core/utils/password.util';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-usuarios',
@@ -17,6 +18,8 @@ import { construirValidadorPolitica, generarPasswordSegunPolitica } from '../../
   styleUrl: './usuarios.component.css',
 })
 export class UsuariosComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   usuarios = signal<Usuario[]>([]);
   panelAbierto = signal(false);
   editando = signal<Usuario | null>(null);
@@ -160,16 +163,16 @@ export class UsuariosComponent implements OnInit {
     if (actual) data.rol_actual = actual.rol;
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanel(); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el usuario'),
+      next: () => { this.toast.exito('Usuario guardado.'); this.cerrarPanel(); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el usuario'),
     });
   }
 
   eliminar(u: Usuario): void {
     if (!confirm(`Quitar a "${u.nombre}" de esta clinica?`)) return;
     this.srv.eliminar(u.id, u.rol ?? undefined).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar al usuario'),
+      next: () => { this.toast.exito('Usuario quitado de la clínica.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al usuario'),
     });
   }
 
@@ -181,11 +184,11 @@ export class UsuariosComponent implements OnInit {
     this.srv.resetearPassword(u.id).subscribe({
       next: (res) => {
         this.reseteandoPassword.set(null);
-        alert(res.mensaje);
+        this.toast.exito(res.mensaje);
       },
       error: (err) => {
         this.reseteandoPassword.set(null);
-        alert(err?.error?.mensaje || 'No se pudo resetear la contrasena');
+        this.toast.errorHttp(err, 'No se pudo resetear la contrasena');
       },
     });
   }

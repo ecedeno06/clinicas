@@ -1,0 +1,26 @@
+.busqueda { flex-wrap: wrap; align-items: flex-end; }
+.busqueda .form-group { min-width: 150px; margin-bottom: 0; }
+.busqueda .crece { flex: 1; min-width: 200px; }
+.resultados { margin: 0; }
+
+.check { width: 32px; }
+.fecha { white-space: nowrap; }
+.mensaje { min-width: 240px; max-width: 420px; }
+.ruta { max-width: 240px; overflow-wrap: anywhere; }
+.ordenar, .ver { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ver { color: var(--text-on-tint-teal); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ver:hover { text-decoration: underline; }
+
+.angosto { width: 460px; }
+.mensaje-detalle { font-size: 15px; overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; font-size: 13.5px; }
+dt { color: var(--slate-500); }
+dd { margin: 0; overflow-wrap: anywhere; }
+h3 { margin: 18px 0 6px; font-size: 14px; }
+pre { margin: 0; padding: 12px; max-height: 320px; overflow: auto; background: var(--slate-50); border: 1px solid var(--slate-100); border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+fieldset { margin: 16px 0 6px; padding: 0; border: 1px solid var(--slate-300); border-radius: 8px; }
+legend { margin-left: 10px; padding: 0 4px; font-size: 12.5px; font-weight: 600; color: var(--slate-700); }
+fieldset label { display: flex; gap: 10px; padding: 9px 12px; font-size: 13.5px; cursor: pointer; }
+fieldset small { display: block; font-size: 12px; color: var(--slate-500); }
+.hint { font-size: 12px; color: var(--slate-500); }

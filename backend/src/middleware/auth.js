@@ -1,4 +1,6 @@
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
+const { pool } = require('../config/db');
 
 // Rutas que siguen accesibles aunque el token traiga debe_cambiar_password
 // -- sin esto el usuario quedaria atrapado sin poder ni cambiar su propia
@@ -57,4 +59,16 @@ function requireSuperAdmin(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, requireRol, requireEmpresa, requireSuperAdmin };
+// Exige repetir la contrasena de la sesion (body.password) en acciones
+// destructivas. Responde 403 y no 401: un 401 haria que el frontend lo tome
+// como token vencido y cierre la sesion.
+async function requirePassword(req, res, next) {
+  try {
+    const { rows } = await pool.query('select password_hash from usuarios where id = $1 and activo = true', [req.usuario.id]);
+    const valida = rows[0] && (await bcrypt.compare(String(req.body?.password || ''), rows[0].password_hash));
+    if (!valida) return res.status(403).json({ mensaje: 'La contraseña no es correcta' });
+    next();
+  } catch (err) { next(err); }
+}
+
+module.exports = { requireAuth, requireRol, requireEmpresa, requireSuperAdmin, requirePassword };

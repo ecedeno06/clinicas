@@ -1,7 +1,8 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PoliticaPasswordService } from '../../core/services/politicaPassword.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-politica-password',
@@ -11,6 +12,8 @@ import { PoliticaPasswordService } from '../../core/services/politicaPassword.se
   styleUrl: './politica-password.component.css',
 })
 export class PoliticaPasswordComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   cargando = signal(false);
   guardando = signal(false);
 
@@ -51,11 +54,11 @@ export class PoliticaPasswordComponent implements OnInit {
     this.srv.actualizar(this.form.getRawValue() as any).subscribe({
       next: () => {
         this.guardando.set(false);
-        alert('Politica de password actualizada correctamente.');
+        this.toast.exito('Politica de password actualizada correctamente.');
       },
       error: (err) => {
         this.guardando.set(false);
-        alert(err?.error?.mensaje || 'No se pudo guardar la politica de password');
+        this.toast.errorHttp(err, 'No se pudo guardar la politica de password');
       },
     });
   }

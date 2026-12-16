@@ -1,6 +1,7 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ToastService } from '../../services/toast.service';
 import { PacientesService } from '../../services/pacientes.service';
 import { Paciente } from '../../models/models';
 import { TelefonoInputComponent } from '../telefono-input/telefono-input.component';
@@ -28,6 +29,8 @@ import { TelefonoInputComponent } from '../telefono-input/telefono-input.compone
   styleUrl: './paciente-rapido-form.component.css',
 })
 export class PacienteRapidoFormComponent implements OnChanges {
+  private readonly toast = inject(ToastService);
+
   @Input() nombreInicial = '';
   @Output() creado = new EventEmitter<Paciente>();
   @Output() cancelado = new EventEmitter<void>();
@@ -100,6 +103,7 @@ export class PacienteRapidoFormComponent implements OnChanges {
     this.srv.crear({ nombre, identificacion: identificacion || undefined, telefono: telefono || undefined, email: email || undefined }).subscribe({
       next: (paciente) => {
         this.guardando.set(false);
+        this.toast.exito('Paciente creado.');
         this.creado.emit(paciente);
       },
       error: (err) => {

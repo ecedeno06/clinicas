@@ -1,10 +1,11 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategoriasExamenesLaboratorioService } from '../../core/services/categoriasExamenesLaboratorio.service';
 import { ExamenesLaboratorioCatalogoService } from '../../core/services/examenesLaboratorioCatalogo.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-catalogo-examenes-laboratorio',
@@ -14,6 +15,8 @@ import { CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../cor
   styleUrl: './catalogo-examenes-laboratorio.component.css',
 })
 export class CatalogoExamenesLaboratorioComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   categorias = signal<CategoriaExamenLaboratorio[]>([]);
   examenes = signal<ExamenLaboratorioCatalogo[]>([]);
 
@@ -199,16 +202,16 @@ export class CatalogoExamenesLaboratorioComponent implements OnInit {
     if (!actual) data.global = this.crearComoGlobal();
     const req = actual ? this.categoriasSrv.actualizar(actual.id, data) : this.categoriasSrv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanelCategoria(); this.cargarCategorias(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la categoria'),
+      next: () => { this.toast.exito('Categoría guardada.'); this.cerrarPanelCategoria(); this.cargarCategorias(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la categoria'),
     });
   }
 
   eliminarCategoria(c: CategoriaExamenLaboratorio): void {
     if (!confirm(`Eliminar la categoria "${c.nombre}"?`)) return;
     this.categoriasSrv.eliminar(c.id).subscribe({
-      next: () => this.cargarCategorias(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la categoria'),
+      next: () => { this.toast.exito('Categoría eliminada.'); this.cargarCategorias(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la categoria'),
     });
   }
 
@@ -238,16 +241,16 @@ export class CatalogoExamenesLaboratorioComponent implements OnInit {
     if (!actual) data.global = this.crearComoGlobal();
     const req = actual ? this.examenesSrv.actualizar(actual.id, data) : this.examenesSrv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanelExamen(); this.cargarExamenes(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el examen'),
+      next: () => { this.toast.exito('Examen guardado.'); this.cerrarPanelExamen(); this.cargarExamenes(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el examen'),
     });
   }
 
   eliminarExamen(e: ExamenLaboratorioCatalogo): void {
     if (!confirm(`Eliminar el examen "${e.nombre}"?`)) return;
     this.examenesSrv.eliminar(e.id).subscribe({
-      next: () => this.cargarExamenes(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el examen'),
+      next: () => { this.toast.exito('Examen eliminado.'); this.cargarExamenes(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el examen'),
     });
   }
 }

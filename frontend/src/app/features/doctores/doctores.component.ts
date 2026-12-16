@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DoctoresService } from '../../core/services/doctores.service';
@@ -9,6 +9,7 @@ import { Doctor, DoctorEspecialidad, DoctorHorario, Especialidad, Sucursal } fro
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-doctores',
@@ -18,6 +19,8 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
   styleUrls: ['./doctores.component.css', './horario-tablero.css'],
 })
 export class DoctoresComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   doctores = signal<Doctor[]>([]);
   especialidades = signal<Especialidad[]>([]);
   // La especialidad que ejerce un doctor es un hecho global de la
@@ -113,7 +116,7 @@ export class DoctoresComponent implements OnInit {
   invitarAcceso(d: Doctor, confirmarVincularExistente = false): void {
     if (!confirmarVincularExistente && !confirm(`Se enviara un correo a ${d.email} con sus credenciales de acceso al sistema. Continuar?`)) return;
     this.srv.invitar(d.id, confirmarVincularExistente).subscribe({
-      next: () => { alert('Invitacion enviada.'); this.cargar(); },
+      next: () => { this.toast.exito('Invitacion enviada.'); this.cargar(); },
       error: (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
         // rechaza con 409 y pide confirmar explicitamente (ver
@@ -125,7 +128,7 @@ export class DoctoresComponent implements OnInit {
           }
           return;
         }
-        alert(err?.error?.mensaje || 'No se pudo enviar la invitacion');
+        this.toast.errorHttp(err, 'No se pudo enviar la invitacion');
       },
     });
   }
@@ -135,8 +138,8 @@ export class DoctoresComponent implements OnInit {
   desinvitarAcceso(d: Doctor): void {
     if (!confirm(`Quitar el acceso al sistema de "${d.nombre}" en esta clinica? Podras volver a invitarlo cuando quieras.`)) return;
     this.srv.desinvitar(d.id).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar el acceso'),
+      next: () => { this.toast.exito('Acceso al portal retirado.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar el acceso'),
     });
   }
 
@@ -172,11 +175,11 @@ export class DoctoresComponent implements OnInit {
       next: (res) => {
         this.reseteandoPasswordDoctor.set(null);
         this.cerrarResetPassword();
-        alert(res.mensaje);
+        this.toast.exito(res.mensaje);
       },
       error: (err) => {
         this.reseteandoPasswordDoctor.set(null);
-        alert(err?.error?.mensaje || 'No se pudo resetear la contrasena');
+        this.toast.errorHttp(err, 'No se pudo resetear la contrasena');
       },
     });
   }
@@ -256,12 +259,12 @@ export class DoctoresComponent implements OnInit {
       next: () => {
         this.cambiandoCorreoAcceso.set(null);
         this.cerrarCorreoAcceso();
-        alert('Correo de acceso actualizado.');
+        this.toast.exito('Correo de acceso actualizado.');
         this.cargar();
       },
       error: (err) => {
         this.cambiandoCorreoAcceso.set(null);
-        alert(err?.error?.mensaje || 'No se pudo cambiar el correo de acceso');
+        this.toast.errorHttp(err, 'No se pudo cambiar el correo de acceso');
       },
     });
   }
@@ -377,16 +380,16 @@ export class DoctoresComponent implements OnInit {
     const actual = this.editando();
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanel(); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el doctor'),
+      next: () => { this.toast.exito('Doctor guardado.'); this.cerrarPanel(); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el doctor'),
     });
   }
 
   eliminar(d: Doctor): void {
     if (!confirm(`Eliminar al doctor "${d.nombre}"?`)) return;
     this.srv.eliminar(d.id).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el doctor'),
+      next: () => { this.toast.exito('Doctor eliminado.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el doctor'),
     });
   }
 
@@ -613,11 +616,12 @@ export class DoctoresComponent implements OnInit {
       sucursal_id: v.sucursal_id || undefined,
     }).subscribe({
       next: () => {
+        this.toast.exito('Horario actualizado.');
         this.horarioEditando.set(null);
         this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
         this.cargarHorarios(doctor.id);
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar el bloque'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar el bloque'),
     });
   }
 
@@ -658,10 +662,11 @@ export class DoctoresComponent implements OnInit {
       sucursal_id: data.sucursal_id || undefined,
     }).subscribe({
       next: () => {
+        this.toast.exito('Horario agregado.');
         this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
         this.cargarHorarios(doctor.id);
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo agregar el horario'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo agregar el horario'),
     });
   }
 
@@ -674,12 +679,14 @@ export class DoctoresComponent implements OnInit {
         if (this.horarioEditando()?.id === h.id) this.cancelarEdicionBloque();
         this.cargarHorarios(doctor.id);
         if (res.citas_afectadas > 0) {
-          alert(
+          this.toast.advertencia(
             `Se elimino el bloque de horario. ${res.citas_afectadas} cita(s) quedaron sin disponibilidad y se marcaron como "Por reagendar".`
           );
+        } else {
+          this.toast.exito('Horario eliminado.');
         }
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el horario'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el horario'),
     });
   }
 
@@ -691,8 +698,8 @@ export class DoctoresComponent implements OnInit {
     const doctor = this.horarioDoctor();
     if (!doctor) return;
     this.srv.actualizarHorario(h.id, { activo: !h.activo }).subscribe({
-      next: () => this.cargarHorarios(doctor.id),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar el bloque'),
+      next: () => { this.toast.exito('Horario actualizado.'); this.cargarHorarios(doctor.id); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar el bloque'),
     });
   }
 }

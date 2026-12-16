@@ -1,6 +1,7 @@
 const { pool } = require('../config/db');
 const { registrarEventoCampana, registrarEventosCampana, primerEventoLogCampana } = require('../utils/campanaLog');
 const { hayCitaConflictivaConCampana, hayOtraCampanaConflictiva } = require('../utils/choqueCampana');
+const { notificarEstadoCampana, notificarInvitacionCampana, notificarRespuestaDoctor } = require('../utils/notificaciones');
 
 // Transiciones de estado permitidas -- ver DISENO-CAMPANAS-MEDICAS.md
 // seccion 7 (diagrama de estados). Cualquier otro salto se rechaza.
@@ -186,6 +187,7 @@ async function cambiarEstado(req, res, next) {
       pool, req.params.id, req.usuario?.nombre, 'Estado',
       campana.estado, estado + (motivo_rechazo ? ` (${motivo_rechazo})` : '')
     );
+    notificarEstadoCampana(rows[0], req.usuario);
     res.json(rows[0]);
   } catch (err) { next(err); }
 }
@@ -235,11 +237,14 @@ async function invitarDoctor(req, res, next) {
       `insert into campana_doctores (campana_id, doctor_id, notas)
        values ($1,$2,$3)
        on conflict (campana_id, doctor_id) do update set notas = excluded.notas
-       returning *`,
+       returning *, (xmax = 0) as es_nueva`,
       [req.params.id, doctor_id, notas || null]
     );
     await registrarEventoCampana(pool, req.params.id, req.usuario?.nombre, 'Doctor invitado', null, doctor.rows[0].nombre);
-    res.status(201).json(rows[0]);
+    // es_nueva: reenviar la invitacion solo para cambiar las notas no repite el aviso.
+    const { es_nueva, ...invitacion } = rows[0];
+    if (es_nueva) notificarInvitacionCampana(req.params.id, doctor_id, req.usuario);
+    res.status(201).json(invitacion);
   } catch (err) { next(err); }
 }
 
@@ -292,6 +297,7 @@ async function actualizarDoctor(req, res, next) {
     if (estado) {
       const doctor = await pool.query('select nombre from doctores where id = $1', [req.params.doctorId]);
       await registrarEventoCampana(pool, req.params.id, req.usuario?.nombre, `Doctor ${doctor.rows[0]?.nombre || ''}`.trim(), null, estado);
+      notificarRespuestaDoctor(req.params.id, doctor.rows[0]?.nombre || 'El doctor', estado, req.usuario);
     }
     res.json(rows[0]);
   } catch (err) { next(err); }

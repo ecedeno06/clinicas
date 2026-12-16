@@ -1,9 +1,10 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CategoriasAntecedentesService } from '../../core/services/categoriasAntecedentes.service';
 import { AntecedentesPatologicosService } from '../../core/services/antecedentesPatologicos.service';
 import { CategoriaAntecedente, AntecedentePatologico } from '../../core/models/models';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-catalogo-antecedentes',
@@ -13,6 +14,8 @@ import { CategoriaAntecedente, AntecedentePatologico } from '../../core/models/m
   styleUrl: './catalogo-antecedentes.component.css',
 })
 export class CatalogoAntecedentesComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   categorias = signal<CategoriaAntecedente[]>([]);
   antecedentes = signal<AntecedentePatologico[]>([]);
 
@@ -178,16 +181,16 @@ export class CatalogoAntecedentesComponent implements OnInit {
     const actual = this.editandoCategoria();
     const req = actual ? this.categoriasSrv.actualizar(actual.id, data) : this.categoriasSrv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanelCategoria(); this.cargarCategorias(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la categoria'),
+      next: () => { this.toast.exito('Categoría guardada.'); this.cerrarPanelCategoria(); this.cargarCategorias(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la categoria'),
     });
   }
 
   eliminarCategoria(c: CategoriaAntecedente): void {
     if (!confirm(`Eliminar la categoria "${c.nombre}"?`)) return;
     this.categoriasSrv.eliminar(c.id).subscribe({
-      next: () => this.cargarCategorias(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la categoria'),
+      next: () => { this.toast.exito('Categoría eliminada.'); this.cargarCategorias(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la categoria'),
     });
   }
 
@@ -215,16 +218,16 @@ export class CatalogoAntecedentesComponent implements OnInit {
     const actual = this.editandoAntecedente();
     const req = actual ? this.antecedentesSrv.actualizar(actual.id, data) : this.antecedentesSrv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanelAntecedente(); this.cargarAntecedentes(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar el antecedente'),
+      next: () => { this.toast.exito('Antecedente guardado.'); this.cerrarPanelAntecedente(); this.cargarAntecedentes(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el antecedente'),
     });
   }
 
   eliminarAntecedente(a: AntecedentePatologico): void {
     if (!confirm(`Eliminar el antecedente "${a.nombre}"?`)) return;
     this.antecedentesSrv.eliminar(a.id).subscribe({
-      next: () => this.cargarAntecedentes(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el antecedente'),
+      next: () => { this.toast.exito('Antecedente eliminado.'); this.cargarAntecedentes(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el antecedente'),
     });
   }
 }

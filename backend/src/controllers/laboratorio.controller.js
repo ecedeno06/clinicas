@@ -1,5 +1,6 @@
 const { pool } = require('../config/db');
 const { condicionAccesoPorCita } = require('../utils/accesoCitaCrossClinica');
+const { notificarLaboratorio } = require('../utils/notificaciones');
 
 async function cargarExamenes(ordenId) {
   const { rows } = await pool.query(
@@ -89,6 +90,8 @@ async function crear(req, res, next) {
     }
     await client.query('commit');
 
+    notificarLaboratorio('laboratorio_orden', orden.cita_id, req.usuario);
+
     const examenesGuardados = await cargarExamenes(orden.id);
     res.status(201).json({ ...orden, examenes: examenesGuardados });
   } catch (err) {
@@ -139,6 +142,10 @@ async function actualizar(req, res, next) {
       );
     }
     await client.query('commit');
+
+    if (estado === 'completada' && orden.estado !== 'completada') {
+      notificarLaboratorio('laboratorio_listo', orden.cita_id, req.usuario);
+    }
 
     const { rows } = await client.query('select * from ordenes_laboratorio where id = $1', [orden.id]);
     const examenesGuardados = await cargarExamenes(orden.id);

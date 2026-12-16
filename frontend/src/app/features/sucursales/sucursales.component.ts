@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SucursalesService } from '../../core/services/sucursales.service';
@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Sucursal } from '../../core/models/models';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
+import { ToastService } from '../../core/services/toast.service';
 
 // Catalogo acotado de zonas horarias frecuentes en la region -- se guarda
 // como identificador IANA (America/Panama, etc.), no como offset fijo.
@@ -35,6 +36,8 @@ export const ZONAS_HORARIAS = [
   styleUrl: './sucursales.component.css',
 })
 export class SucursalesComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   sucursales = signal<Sucursal[]>([]);
   panelAbierto = signal(false);
   editando = signal<Sucursal | null>(null);
@@ -115,23 +118,23 @@ export class SucursalesComponent implements OnInit {
     const actual = this.editando();
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
-      next: () => { this.cerrarPanel(); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la sucursal'),
+      next: () => { this.toast.exito('Sucursal guardada.'); this.cerrarPanel(); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la sucursal'),
     });
   }
 
   desactivar(s: Sucursal): void {
     if (!confirm(`Desactivar la sucursal "${s.nombre}"? Los doctores y citas que le pertenecen no se ven afectados.`)) return;
     this.srv.actualizar(s.id, { activo: false }).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo desactivar la sucursal'),
+      next: () => { this.toast.exito('Sucursal desactivada.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo desactivar la sucursal'),
     });
   }
 
   reactivar(s: Sucursal): void {
     this.srv.actualizar(s.id, { activo: true }).subscribe({
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo reactivar la sucursal'),
+      next: () => { this.toast.exito('Sucursal reactivada.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo reactivar la sucursal'),
     });
   }
 }

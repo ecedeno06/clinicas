@@ -5,6 +5,8 @@ const morgan = require('morgan');
 
 const apiRoutes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { registroActividad } = require('./middleware/registroActividad');
+const { iniciarRetencionLogs } = require('./utils/logs');
 const { asegurarSuperAdminInicial } = require('./utils/bootstrapSuperAdmin');
 
 const app = express();
@@ -15,7 +17,7 @@ app.use(morgan('dev'));
 
 app.get('/health', (req, res) => res.json({ ok: true, servicio: 'clinica-medica-backend' }));
 
-app.use('/api', apiRoutes);
+app.use('/api', registroActividad, apiRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -28,5 +30,6 @@ asegurarSuperAdminInicial()
   .finally(() => {
     app.listen(PORT, () => {
       console.log(`API escuchando en http://localhost:${PORT}`);
+      iniciarRetencionLogs();
     });
   });

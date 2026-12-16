@@ -1,6 +1,7 @@
 const { pool } = require('../config/db');
 const { enviarCorreo, escaparHtml } = require('./correo');
 const { ZONA_HORARIA_DEFAULT } = require('./zonaHoraria');
+const { notificarConsentimiento } = require('./notificaciones');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -23,6 +24,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // registro: { paciente_id, empresa_id, paciente_nombre, identificacion, paciente_email, empresa_nombre, empresa_email }
 // respuesta: 'aceptado' | 'rechazado'
 async function notificarRespuesta({ registro, respuesta }) {
+  notificarConsentimiento(registro, respuesta); // campanita de la clinica, aparte del correo
   try {
     const superAdmins = await pool.query(
       `select email from usuarios where es_super_admin = true and acepta_correo_super_admin = true and email is not null`

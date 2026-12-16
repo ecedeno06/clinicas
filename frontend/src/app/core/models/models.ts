@@ -142,6 +142,48 @@ export interface SesionAuditoria {
   activo: boolean;
 }
 
+// Campanita y avisos fijos (ver notificaciones.service.ts).
+export interface Notificacion {
+  id: string;
+  tipo: string;
+  titulo: string;
+  mensaje: string | null;
+  enlace: string | null;
+  leida_en: string | null;
+  created_at: string;
+  empresa_nombre: string;
+}
+
+export type NivelLog = 'error' | 'advertencia' | 'exito';
+
+export interface LogSistema {
+  id: string;
+  nivel: NivelLog;
+  mensaje: string;
+  stack: string | null;
+  codigo: string | null;
+  metodo_http: string | null;
+  ruta: string | null;
+  status_http: number | null;
+  ip: string | null;
+  body: unknown;
+  created_at: string;
+  usuario_nombre: string | null;
+  usuario_email: string | null;
+  empresa_nombre: string | null;
+}
+
+export interface ParametrosLogs {
+  dias_retencion: number;
+  niveles: NivelLog[];
+  minimo: number;
+  maximo: number;
+  total: number;
+  por_borrar: number;
+  mas_antiguo: string | null;
+  bytes: number;
+}
+
 export type Sexo = 'M' | 'F' | 'Otro';
 export type EstadoCivil = 'soltero' | 'casado' | 'unido' | 'viudo';
 export type EstadoLaboral = 'trabaja' | 'jubilado' | 'pensionado' | 'no_aplica';

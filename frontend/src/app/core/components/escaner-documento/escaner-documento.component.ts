@@ -1,7 +1,8 @@
-import { Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { createWorker } from 'tesseract.js';
+import { ToastService } from '../../services/toast.service';
 
 export interface DatosDocumentoDetectados {
   identificacion: string;
@@ -84,6 +85,8 @@ function extraerCampos(textoCrudo: string): DatosDocumentoDetectados {
   styleUrl: './escaner-documento.component.css',
 })
 export class EscanerDocumentoComponent implements OnDestroy {
+  private readonly toast = inject(ToastService);
+
   @Output() datosDetectados = new EventEmitter<DatosDocumentoDetectados>();
 
   mostrarModal = signal(false);
@@ -144,7 +147,7 @@ export class EscanerDocumentoComponent implements OnDestroy {
     const archivo = input.files?.[0];
     input.value = '';
     if (!archivo) return;
-    if (!archivo.type.startsWith('image/')) { alert('Selecciona un archivo de imagen valido.'); return; }
+    if (!archivo.type.startsWith('image/')) { this.toast.advertencia('Selecciona un archivo de imagen valido.'); return; }
     const lector = new FileReader();
     lector.onload = () => this.procesarImagen(lector.result as string);
     lector.readAsDataURL(archivo);
@@ -159,7 +162,7 @@ export class EscanerDocumentoComponent implements OnDestroy {
         if (this.videoDocRef) this.videoDocRef.nativeElement.srcObject = stream;
       });
     } catch {
-      alert('No se pudo acceder a la camara. Revisa los permisos del navegador.');
+      this.toast.error('No se pudo acceder a la camara. Revisa los permisos del navegador.');
     }
   }
 
@@ -195,7 +198,7 @@ export class EscanerDocumentoComponent implements OnDestroy {
         return;
       }
     }
-    alert('No se encontro ninguna imagen en el portapapeles.');
+    this.toast.advertencia('No se encontro ninguna imagen en el portapapeles.');
   }
 
   copiarTexto(): void {

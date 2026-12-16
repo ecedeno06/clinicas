@@ -1,0 +1,36 @@
+/* Abajo y no arriba: quedan fijos hasta cerrarlos, y arriba a la derecha estan
+   los botones principales de cada pantalla. Por debajo de los paneles
+   laterales (50), para no tapar sus botones. */
+.avisos {
+  position: fixed; bottom: 20px; right: 20px; z-index: 45;
+  width: 340px; max-height: calc(100dvh - 90px); overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.aviso {
+  --acento: var(--teal-500);
+  position: relative; flex-shrink: 0;
+  background: var(--white); color: var(--slate-900);
+  border: 1px solid var(--slate-300); border-left: 4px solid var(--acento);
+  border-radius: 12px; box-shadow: var(--shadow-md);
+  animation: entra 0.25s ease-out;
+}
+.rojo { --acento: var(--red-600); }
+.ambar { --acento: var(--amber-500); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--teal-500); outline-offset: -2px; border-radius: 8px; }
+.cuerpo {
+  display: flex; flex-direction: column; gap: 3px; width: 100%;
+  padding: 12px 38px 12px 13px; text-align: left; font-size: 13px; overflow-wrap: anywhere;
+}
+.cuerpo:hover .titulo { text-decoration: underline; }
+.titulo { font-size: 14px; font-weight: 700; }
+.pie { font-size: 12px; color: var(--slate-500); }
+.cerrar { position: absolute; top: 7px; right: 8px; width: 26px; height: 26px; border-radius: 6px; font-size: 20px; line-height: 1; color: var(--slate-500); }
+.cerrar:hover { background: var(--slate-50); color: var(--slate-900); }
+.mas {
+  align-self: flex-end; padding: 5px 12px; font-size: 12.5px;
+  background: var(--white); border: 1px solid var(--slate-300); border-radius: 999px; box-shadow: var(--shadow-md);
+}
+@keyframes entra { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .aviso { animation: none; } }
+@media (max-width: 640px) { .avisos { left: 8px; right: 8px; bottom: 8px; width: auto; } }

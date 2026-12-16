@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DoctoresService } from '../../core/services/doctores.service';
@@ -6,6 +6,7 @@ import { SucursalesService } from '../../core/services/sucursales.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DoctorHorario, PerfilDoctor, Sucursal } from '../../core/models/models';
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
+import { ToastService } from '../../core/services/toast.service';
 
 // Portal del doctor: sus propios datos, en que clinicas tiene rol
 // 'doctor', y gestionar sus propios bloques de horario en cualquiera de
@@ -24,6 +25,8 @@ import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, parte
   styleUrl: './perfil-doctor.component.css',
 })
 export class PerfilDoctorComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   perfil = signal<PerfilDoctor | null>(null);
   horarios = signal<DoctorHorario[]>([]);
   sucursales = signal<Sucursal[]>([]);
@@ -108,10 +111,11 @@ export class PerfilDoctorComponent implements OnInit {
       sucursal_id: data.sucursal_id || undefined,
     }).subscribe({
       next: () => {
+        this.toast.exito('Horario agregado.');
         this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
         this.cargarHorarios(doctor.id);
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo agregar el horario'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo agregar el horario'),
     });
   }
 
@@ -123,12 +127,14 @@ export class PerfilDoctorComponent implements OnInit {
       next: (res) => {
         this.cargarHorarios(doctor.id);
         if (res.citas_afectadas > 0) {
-          alert(
+          this.toast.advertencia(
             `Se elimino el bloque de horario. ${res.citas_afectadas} cita(s) quedaron sin disponibilidad y se marcaron como "Por reagendar".`
           );
+        } else {
+          this.toast.exito('Horario eliminado.');
         }
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el horario'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el horario'),
     });
   }
 
@@ -136,12 +142,13 @@ export class PerfilDoctorComponent implements OnInit {
     this.actualizandoId.set(h.id);
     this.srv.actualizarHorario(h.id, { activo: !h.activo }).subscribe({
       next: (actualizado) => {
+        this.toast.exito('Horario actualizado.');
         this.actualizandoId.set(null);
         this.horarios.update((lista) => lista.map((x) => (x.id === h.id ? { ...x, ...actualizado } : x)));
       },
       error: (err) => {
         this.actualizandoId.set(null);
-        alert(err?.error?.mensaje || 'No se pudo actualizar el bloque');
+        this.toast.errorHttp(err, 'No se pudo actualizar el bloque');
       },
     });
   }

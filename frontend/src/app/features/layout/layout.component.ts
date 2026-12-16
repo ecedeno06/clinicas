@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -8,22 +8,29 @@ import { ThemeService } from '../../core/services/theme.service';
 import { SessionService } from '../../core/services/session.service';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { InactividadComponent } from '../../core/components/inactividad/inactividad.component';
+import { CampanitaComponent } from '../../core/components/campanita/campanita.component';
+import { AvisosFijosComponent } from '../../core/components/avisos-fijos/avisos-fijos.component';
+import { NotificacionesService } from '../../core/services/notificaciones.service';
 import { SeguridadComponent } from '../seguridad/seguridad.component';
 import { PasswordChecklistComponent } from '../../core/components/password-checklist/password-checklist.component';
 import { passwordsCoincidenValidator, construirValidadorPolitica, construirValidadorPista, generarPasswordSegunPolitica } from '../../core/utils/password.util';
 import { PoliticaPasswordService } from '../../core/services/politicaPassword.service';
 import { PoliticaPassword } from '../../core/models/models';
+import { ToastService } from '../../core/services/toast.service';
 
 const SIDEBAR_STORAGE_KEY = 'clinica_sidebar_colapsado';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, SelectorFotoComponent, InactividadComponent, SeguridadComponent, PasswordChecklistComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, SelectorFotoComponent, InactividadComponent, CampanitaComponent, AvisosFijosComponent, SeguridadComponent, PasswordChecklistComponent],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
 })
 export class LayoutComponent implements OnInit, OnDestroy {
+  private readonly toast = inject(ToastService);
+  private readonly notificaciones = inject(NotificacionesService);
+
   anioActual = new Date().getFullYear();
   menuAbierto = signal(false);
   panelPasswordAbierto = signal(false);
@@ -82,6 +89,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.sessionService.init();
+    this.notificaciones.iniciar();
 
     // Cierra el menu off-canvas de mobile al navegar -- por evento de
     // router en vez de un (click) en cada link, para no cerrarlo tambien
@@ -114,6 +122,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sessionService.detener();
+    // Al salir: el siguiente usuario no debe ver nada del anterior.
+    this.notificaciones.detener();
+    this.toast.limpiar();
     if (this.timerTiempoConectado) clearInterval(this.timerTiempoConectado);
   }
 
@@ -147,8 +158,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   onFotoPerfilCambiada(base64: string): void {
     this.auth.actualizarAvatar(base64).subscribe({
-      next: () => {},
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar la foto de perfil'),
+      next: () => this.toast.exito('Foto de perfil actualizada.'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar la foto de perfil'),
     });
   }
 
@@ -156,8 +167,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.menuAbierto.set(false);
     if (!confirm('Eliminar tu foto de perfil?')) return;
     this.auth.actualizarAvatar(null).subscribe({
-      next: () => {},
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la foto de perfil'),
+      next: () => this.toast.exito('Foto de perfil eliminada.'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la foto de perfil'),
     });
   }
 
@@ -166,8 +177,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
   // eliminarFotoPerfil(), llamado directo desde el item de menu).
   onFotoPerfilEliminada(): void {
     this.auth.actualizarAvatar(null).subscribe({
-      next: () => {},
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la foto de perfil'),
+      next: () => this.toast.exito('Foto de perfil eliminada.'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la foto de perfil'),
     });
   }
 
@@ -213,9 +224,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.auth.cambiarPassword(password_actual!, password_nueva!, pistaTexto).subscribe({
       next: () => {
         this.cerrarCambioPassword();
-        alert('Contrasena actualizada correctamente.');
+        this.toast.exito('Contrasena actualizada correctamente.');
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo cambiar la contrasena'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo cambiar la contrasena'),
     });
   }
 
@@ -241,11 +252,11 @@ export class LayoutComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.enviandoCambioEmail.set(false);
         this.cerrarCambioEmail();
-        alert(res.mensaje);
+        this.toast.exito(res.mensaje);
       },
       error: (err) => {
         this.enviandoCambioEmail.set(false);
-        alert(err?.error?.mensaje || 'No se pudo solicitar el cambio de correo');
+        this.toast.errorHttp(err, 'No se pudo solicitar el cambio de correo');
       },
     });
   }

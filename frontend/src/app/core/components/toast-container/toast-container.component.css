@@ -1,0 +1,31 @@
+/* Por encima de paneles (50) y menu movil (100): suele confirmar lo que se
+   hizo dentro de ellos. */
+.toasts {
+  position: fixed; right: 20px; top: 70px; z-index: 110;
+  display: flex; flex-direction: column; gap: 8px;
+  width: 360px; max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 8px 11px 14px;
+  background: var(--white); color: var(--slate-900);
+  border: 1px solid var(--slate-100); border-left: 4px solid var(--slate-500);
+  border-radius: 8px; box-shadow: var(--shadow-md);
+  font-size: 13px; line-height: 1.45;
+  pointer-events: auto;
+  animation: entra 0.2s ease-out;
+}
+.toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast-exito { border-left-color: var(--green-600); }
+.toast-error { border-left-color: var(--red-600); }
+.toast-advertencia { border-left-color: var(--amber-500); }
+button {
+  flex-shrink: 0; width: 24px; height: 24px; margin: -2px 0;
+  background: none; border: none; border-radius: 6px; cursor: pointer;
+  color: var(--slate-500); font-size: 18px; line-height: 1;
+}
+button:hover { background: var(--slate-50); color: var(--slate-900); }
+@keyframes entra { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 640px) { .toasts { left: 8px; right: 8px; width: auto; max-width: none; } }

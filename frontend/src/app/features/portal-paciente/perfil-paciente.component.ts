@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
@@ -8,6 +8,7 @@ import { formatoFechaCorta } from '../../core/utils/pdf.util';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
+import { ToastService } from '../../core/services/toast.service';
 
 // El paciente puede editar toda su informacion personal (contacto,
 // direcciones, familiares) EXCEPTO la identificacion (cedula), que solo
@@ -21,6 +22,8 @@ import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../
   styleUrl: './perfil-paciente.component.css',
 })
 export class PerfilPacienteComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   tabPerfil = signal<'perfil' | 'antecedentes'>('perfil');
   antecedenteSeleccionado = signal<PacienteAntecedente | null>(null);
   paciente = signal<Paciente | null>(null);
@@ -142,7 +145,7 @@ export class PerfilPacienteComponent implements OnInit {
     const grupo = this.direccionesArray.at(i);
     const coords = extraerLatLng(grupo.get('google_maps_url')?.value);
     if (!coords) {
-      alert('Primero elige una ubicacion en el mapa.');
+      this.toast.advertencia('Primero elige una ubicacion en el mapa.');
       return;
     }
     this.detectandoDireccion.set(i);
@@ -152,7 +155,7 @@ export class PerfilPacienteComponent implements OnInit {
         this.detectandoDireccion.set(null);
       },
       error: (err) => {
-        alert(err?.error?.mensaje || 'No se pudo detectar la division politica para ese punto.');
+        this.toast.errorHttp(err, 'No se pudo detectar la division politica para ese punto.');
         this.detectandoDireccion.set(null);
       },
     });
@@ -216,6 +219,7 @@ export class PerfilPacienteComponent implements OnInit {
         this.poblarFormulario(p);
         this.guardando.set(false);
         this.mensajeGuardado.set('Cambios guardados.');
+        this.toast.exito('Datos personales actualizados.');
       },
       error: (err) => {
         this.guardando.set(false);

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuditoriaService } from '../../core/services/auditoria.service';
@@ -7,6 +7,7 @@ import { MotivoSalidaSesion, SesionAuditoria, UsuarioGlobal } from '../../core/m
 import { hoyISO, haceDiasISO } from '../../core/utils/fecha.util';
 import { generarPdf, formatoFechaCorta } from '../../core/utils/pdf.util';
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
+import { ToastService } from '../../core/services/toast.service';
 
 // login_en/logout_en son timestamptz reales (no un "date" plano como
 // fecha.util.ts): formatoFechaCorta() asume el string ya representa el
@@ -49,6 +50,8 @@ const ETIQUETAS_MOTIVO: Record<MotivoSalidaSesion, string> = {
   styleUrl: './auditoria.component.css',
 })
 export class AuditoriaComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   usuarios = signal<UsuarioGlobal[]>([]);
   sesiones = signal<SesionAuditoria[]>([]);
   cargando = signal(false);
@@ -201,10 +204,10 @@ export class AuditoriaComponent implements OnInit {
   private ejecutarCierre(ids: string[]): void {
     this.cerrandoSesiones.set(true);
     this.srv.cerrarSesiones(ids).subscribe({
-      next: () => { this.cerrandoSesiones.set(false); this.buscar(); },
+      next: () => { this.toast.exito('Sesiones cerradas.'); this.cerrandoSesiones.set(false); this.buscar(); },
       error: (err) => {
         this.cerrandoSesiones.set(false);
-        alert(err?.error?.mensaje || 'No se pudieron cerrar las sesiones');
+        this.toast.errorHttp(err, 'No se pudieron cerrar las sesiones');
       },
     });
   }

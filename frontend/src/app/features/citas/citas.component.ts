@@ -1,8 +1,9 @@
-import { Component, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, inject, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, ParamMap } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
 import { PacientesService } from '../../core/services/pacientes.service';
 import { DoctoresService } from '../../core/services/doctores.service';
@@ -35,6 +36,7 @@ import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario
 import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-citas',
@@ -56,6 +58,9 @@ import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calenda
   styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css'],
 })
 export class CitasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
   citas = signal<Cita[]>([]);
 
   // Popup con la foto del paciente (300x300) al hacer clic en el icono
@@ -518,8 +523,8 @@ export class CitasComponent implements OnInit {
     this.srv.actualizar(cita.id, { estado }).subscribe({
       // cargar() (no cargarCalendario() directo) para que la vista Lista
       // tambien quede al dia -- ver el comentario en cargar().
-      next: (actualizada) => { this.citaPopover.set(actualizada); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar el estado'),
+      next: (actualizada) => { this.toast.exito('Estado de la cita actualizado.'); this.citaPopover.set(actualizada); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar el estado'),
     });
   }
 
@@ -557,8 +562,8 @@ export class CitasComponent implements OnInit {
     this.srv.actualizar(ev.cita.id, { hora_inicio: ev.hora_inicio, hora_fin: ev.hora_fin }).subscribe({
       // cargar() (no cargarCalendario() directo) para que la vista Lista
       // tambien quede al dia -- ver el comentario en cargar().
-      next: () => this.cargar(),
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo reagendar la cita'),
+      next: () => { this.toast.exito('Cita reprogramada.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo reagendar la cita'),
     });
   }
 
@@ -700,7 +705,15 @@ export class CitasComponent implements OnInit {
     // pendientes" del tablero) puede traer ?fecha=dd/mm/aaaa&paciente=...
     // &doctor=...&sucursal=... para acotar la lista a esa cita puntual, o
     // respetar el filtro de sucursal que tenia activo el tablero.
-    const params = this.route.snapshot.queryParamMap;
+    // Se escucha (no solo se lee al entrar) porque una notificacion puede
+    // apuntar a otra cita con esta pantalla ya abierta.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => this.aplicarFiltrosDeEnlace(params));
+  }
+
+  private aplicarFiltrosDeEnlace(params: ParamMap): void {
+    if (!params.keys.length) return;
+    this.limpiarFiltros();
+    this.vista.set('lista');
     if (params.get('fecha')) this.filtroFecha.set(params.get('fecha')!);
     if (params.get('paciente')) this.filtroPaciente.set(params.get('paciente')!);
     if (params.get('doctor') && !this.filtroDoctorBloqueado()) this.filtroDoctor.set(params.get('doctor')!);
@@ -1084,10 +1097,11 @@ export class CitasComponent implements OnInit {
     };
     this.pacienteAntecedentesSrv.crear(pacienteId, data).subscribe({
       next: () => {
+        this.toast.exito('Antecedente agregado.');
         this.cerrarFormAntecedenteConsulta();
         this.pacientesSrv.obtener(pacienteId).subscribe((p) => this.pacienteDeHistoria.set(p));
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo agregar el antecedente'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo agregar el antecedente'),
     });
   }
 
@@ -1096,10 +1110,11 @@ export class CitasComponent implements OnInit {
     const pacienteId = this.pacienteDeHistoria()?.id;
     this.pacienteAntecedentesSrv.eliminar(a.id).subscribe({
       next: () => {
+        this.toast.exito('Antecedente eliminado.');
         this.antecedenteSeleccionado.set(null);
         if (pacienteId) this.pacientesSrv.obtener(pacienteId).subscribe((p) => this.pacienteDeHistoria.set(p));
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar el antecedente'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el antecedente'),
     });
   }
 
@@ -1241,6 +1256,7 @@ export class CitasComponent implements OnInit {
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: (citaGuardada) => {
+        this.toast.exito(esNueva ? 'Cita creada.' : 'Cita actualizada.');
         this.cerrarPanel();
         this.cargar();
         // Solo al crear (no al editar/reagendar), y solo si se marco el
@@ -1258,7 +1274,10 @@ export class CitasComponent implements OnInit {
 
   eliminar(c: Cita): void {
     if (!confirm('Eliminar esta cita?')) return;
-    this.srv.eliminar(c.id).subscribe(() => this.cargar());
+    this.srv.eliminar(c.id).subscribe({
+      next: () => { this.toast.exito('Cita eliminada.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la cita'),
+    });
   }
 
   abrirHistoria(c: Cita): void {
@@ -1365,11 +1384,12 @@ export class CitasComponent implements OnInit {
     const req = existente ? this.srv.actualizarHistoria(cita.id, data) : this.srv.crearHistoria(cita.id, data);
     req.subscribe({
       next: (h) => {
+        this.toast.exito('Historia clínica guardada.');
         this.historia.set(h);
         this.cargar(); // refleja el cambio de estado a "atendida" en la tabla
         this.cerrarHistoria();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la historia clinica'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la historia clinica'),
     });
   }
 
@@ -1448,12 +1468,13 @@ export class CitasComponent implements OnInit {
     const req = existente ? this.srv.actualizarSignosVitales(cita.id, data) : this.srv.crearSignosVitales(cita.id, data);
     req.subscribe({
       next: (sv) => {
+        this.toast.exito('Signos vitales guardados.');
         this.signosVitales.set(sv);
         this.cargar();
         if (desdeDrawer) this.cerrarSignos();
         else if (desdeConsulta) this.recargarSignosDeHistoria(desdeConsulta);
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudieron guardar los signos vitales'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudieron guardar los signos vitales'),
     });
   }
 
@@ -1527,13 +1548,14 @@ export class CitasComponent implements OnInit {
     const req = existente ? this.srv.actualizarReceta(existente.id, data) : this.srv.crearReceta(cita.id, data);
     req.subscribe({
       next: () => {
+        this.toast.exito('Receta guardada.');
         this.mostrarFormularioReceta.set(false);
         this.recetaEditando.set(null);
         if (desdeDrawer) this.abrirRecetas(desdeDrawer);
         else if (desdeConsulta) this.recargarRecetasDeHistoria(desdeConsulta);
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la receta'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la receta'),
     });
   }
 
@@ -1541,13 +1563,14 @@ export class CitasComponent implements OnInit {
     if (!confirm('Eliminar esta receta?')) return;
     this.srv.eliminarReceta(r.id).subscribe({
       next: () => {
+        this.toast.exito('Receta eliminada.');
         const desdeDrawer = this.citaReceta();
         const desdeConsulta = this.citaHistoria();
         if (desdeDrawer) this.abrirRecetas(desdeDrawer);
         else if (desdeConsulta) this.recargarRecetasDeHistoria(desdeConsulta);
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la receta'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la receta'),
     });
   }
 
@@ -1784,12 +1807,13 @@ export class CitasComponent implements OnInit {
     const req = existente ? this.srv.actualizarLaboratorio(existente.id, data) : this.srv.crearLaboratorio(cita.id, data);
     req.subscribe({
       next: () => {
+        this.toast.exito('Orden de laboratorio guardada.');
         this.mostrarFormularioLaboratorio.set(false);
         this.laboratorioEditando.set(null);
         this.abrirLaboratorio(cita);
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la orden de laboratorio'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la orden de laboratorio'),
     });
   }
 
@@ -1797,11 +1821,12 @@ export class CitasComponent implements OnInit {
     if (!confirm('Eliminar esta orden de laboratorio?')) return;
     this.srv.eliminarLaboratorio(o.id).subscribe({
       next: () => {
+        this.toast.exito('Orden de laboratorio eliminada.');
         const cita = this.citaLaboratorio();
         if (cita) this.abrirLaboratorio(cita);
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo eliminar la orden de laboratorio'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la orden de laboratorio'),
     });
   }
 

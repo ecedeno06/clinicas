@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CampanasService } from '../../core/services/campanas.service';
@@ -10,6 +10,7 @@ import { Campana, CampanaDoctor, Cita, Doctor, EstadoCampana, EventoCitaLog, Suc
 import { HORAS_12, MINUTOS_60, combinar12, combinarHoraFin12, formatoAmPm, partes12 } from '../../core/utils/hora12.util';
 import { hoyISO } from '../../core/utils/fecha.util';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
+import { ToastService } from '../../core/services/toast.service';
 
 // Mismo grafo de transiciones que el backend (campanas.controller.js) --
 // duplicado a proposito en el cliente solo para decidir que botones
@@ -52,6 +53,8 @@ const ETIQUETAS_TRANSICION: Record<string, string> = {
   styleUrl: './campanas.component.css',
 })
 export class CampanasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+
   campanas = signal<Campana[]>([]);
   sucursales = signal<Sucursal[]>([]);
   doctores = signal<Doctor[]>([]);
@@ -271,6 +274,7 @@ export class CampanasComponent implements OnInit {
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: (campana) => {
+        this.toast.exito('Campaña guardada.');
         if (!actual) {
           // Recien creada: se queda en el mismo panel, ya en modo edicion,
           // para poder reclutar doctores sin tener que reabrir.
@@ -281,7 +285,7 @@ export class CampanasComponent implements OnInit {
         }
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la campana'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la campana'),
     });
   }
 
@@ -293,8 +297,8 @@ export class CampanasComponent implements OnInit {
     if (!c) return;
     const google_maps_url = this.form.get('google_maps_url')?.value;
     this.srv.actualizar(c.id, { google_maps_url }).subscribe({
-      next: (campana) => { this.editando.set(campana); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo guardar la ubicacion'),
+      next: (campana) => { this.toast.exito('Ubicación de la campaña guardada.'); this.editando.set(campana); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la ubicacion'),
     });
   }
 
@@ -310,11 +314,12 @@ export class CampanasComponent implements OnInit {
 
     this.srv.cambiarEstado(c.id, estado, motivo).subscribe({
       next: (campana) => {
+        this.toast.exito('Estado de la campaña actualizado.');
         this.editando.set(campana);
         this.actualizarBloqueoFormulario();
         this.cargar();
       },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo cambiar el estado'),
+      error: (err) => this.toast.errorHttp(err, 'No se pudo cambiar el estado'),
     });
   }
 
@@ -335,8 +340,8 @@ export class CampanasComponent implements OnInit {
     const doctorId = this.doctorParaInvitar();
     if (!c || !doctorId) return;
     this.srv.invitarDoctor(c.id, doctorId).subscribe({
-      next: () => { this.doctorParaInvitar.set(''); this.cargarDoctoresDeCampana(c.id); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo invitar al doctor'),
+      next: () => { this.toast.exito('Doctor invitado a la campaña.'); this.doctorParaInvitar.set(''); this.cargarDoctoresDeCampana(c.id); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo invitar al doctor'),
     });
   }
 
@@ -344,8 +349,8 @@ export class CampanasComponent implements OnInit {
     const c = this.editando();
     if (!c) return;
     this.srv.actualizarDoctor(c.id, cd.doctor_id, { estado }).subscribe({
-      next: () => { this.cargarDoctoresDeCampana(c.id); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo actualizar al doctor'),
+      next: () => { this.toast.exito('Respuesta del doctor actualizada.'); this.cargarDoctoresDeCampana(c.id); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar al doctor'),
     });
   }
 
@@ -358,8 +363,8 @@ export class CampanasComponent implements OnInit {
     if (!c) return;
     if (!confirm(`Quitar a "${cd.doctor_nombre}" de esta campana?`)) return;
     this.srv.quitarDoctor(c.id, cd.doctor_id).subscribe({
-      next: () => { this.cargarDoctoresDeCampana(c.id); this.cargar(); },
-      error: (err) => alert(err?.error?.mensaje || 'No se pudo quitar al doctor'),
+      next: () => { this.toast.exito('Doctor quitado de la campaña.'); this.cargarDoctoresDeCampana(c.id); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al doctor'),
     });
   }
 }

@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, computed, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Cita, Disponibilidad, Doctor } from '../../../core/models/models';
 import { formatoAmPm } from '../../../core/utils/hora12.util';
@@ -17,6 +17,7 @@ import {
   posicionBloque,
   redondearInicioDisponible,
 } from './calendario.util';
+import { ToastService } from '../../../core/services/toast.service';
 
 export interface CeldaVaciaClick {
   doctorId: string;
@@ -60,6 +61,8 @@ interface BloqueSombreado {
   styleUrl: './calendario-dia.component.css',
 })
 export class CalendarioDiaComponent {
+  private readonly toast = inject(ToastService);
+
   @Input() set citas(v: Cita[]) { this._citas.set(v ?? []); }
   get citas(): Cita[] { return this._citas(); }
   @Input() set doctores(v: Doctor[]) { this._doctores.set(v ?? []); }
@@ -202,7 +205,7 @@ export class CalendarioDiaComponent {
     const libres = this.rangosLibresPorDoctor().get(doctorId) ?? null;
     const inicioRedondeado = redondearInicioDisponible(minutosClickeados, PASO_SLOT_MIN, libres, PASO_SLOT_MIN);
     if (inicioRedondeado === null) {
-      alert('Este doctor no atiende en este horario segun su horario configurado.');
+      this.toast.advertencia('Este doctor no atiende en este horario segun su horario configurado.');
       return;
     }
 
@@ -263,7 +266,7 @@ export class CalendarioDiaComponent {
       // muestra) porque todavia esta cerrando la operacion de drag-and-drop
       // -- diferirlo al siguiente tick asegura que si se vea, en vez de que
       // la cita solo "regrese" a su lugar sin ninguna explicacion.
-      setTimeout(() => alert('Este doctor no atiende en este horario segun su horario configurado.'));
+      setTimeout(() => this.toast.advertencia('Este doctor no atiende en este horario segun su horario configurado.'));
       return;
     }
 

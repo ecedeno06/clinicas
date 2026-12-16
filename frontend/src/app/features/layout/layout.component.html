@@ -158,6 +158,12 @@
           </span>
           <span class="nav-label">Auditoria</span>
         </a>
+        <a routerLink="/logs" routerLinkActive="active" title="Logs del sistema">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+          </span>
+          <span class="nav-label">Logs</span>
+        </a>
       }
       @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
         <a routerLink="/catalogo-examenes-laboratorio" routerLinkActive="active" title="Catalogo de examenes de laboratorio">
@@ -220,6 +226,8 @@
           }
         </button>
 
+        <app-campanita></app-campanita>
+
         <span class="session-timer hide-mobile" [class.warning]="sessionService.mostrarAviso()" title="Tiempo de sesion activa">
           ⏱ {{ tiempoConectado() }}
         </span>
@@ -265,6 +273,7 @@
 </div>
 
 <app-inactividad></app-inactividad>
+<app-avisos-fijos></app-avisos-fijos>
 
 @if (panelPasswordAbierto() || cambioPasswordObligatorio()) {
   <div class="overlay">

@@ -5,6 +5,7 @@ const { hayChoqueCampanaParaCita } = require('../utils/choqueCampana');
 const { enviarCorreo } = require('../utils/correo');
 const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
+const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
 // doctor con acceso al sistema, ver doctores.usuario_id) -- null si no
@@ -334,6 +335,7 @@ async function crear(req, res, next) {
     const { rows: detalle } = await pool.query(SELECT_CITA_DETALLE, [rows[0].id]);
     const citaCreada = detalle[0];
     enviarCorreoConfirmacionCita(citaCreada).catch((err) => console.error('Error enviando correo de confirmacion de cita:', err.message));
+    notificarCita(citaCreada.es_urgencia ? 'cita_urgente' : 'cita_creada', citaCreada.id, req.usuario);
 
     res.status(201).json(citaCreada);
   } catch (err) { next(err); }
@@ -484,6 +486,9 @@ async function actualizar(req, res, next) {
     if (!eventos.length) eventos.push({ nota: 'Cita actualizada' });
     await registrarEventosCita(pool, req.params.id, req.usuario?.nombre, eventos);
 
+    const tipoAviso = tipoPorCambio({ cambioHorario: fechaCambio || horaCambio, estadoAnterior: cita.estado, estadoNuevo: nuevoEstado });
+    if (tipoAviso) notificarCita(tipoAviso, cita.id, req.usuario);
+
     const final = await pool.query('select * from citas where id = $1', [req.params.id]);
     res.json(final.rows[0]);
   } catch (err) { next(err); }
@@ -496,11 +501,17 @@ function fechaComoTexto(fecha) {
 
 async function eliminar(req, res, next) {
   try {
+    // Se lee antes de borrar: despues ya no hay a quien avisar.
+    const datos = await datosCita(req.params.id);
     const { rowCount } = await pool.query(
       'delete from citas where id = $1 and empresa_id = $2',
       [req.params.id, req.empresaId]
     );
     if (!rowCount) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    // Una ya cancelada o atendida no le cambia la agenda a nadie.
+    if (datos && ['pendiente', 'confirmada', 'reagendar'].includes(datos.estado)) {
+      notificarCita('cita_eliminada', null, req.usuario, datos);
+    }
     res.status(204).send();
   } catch (err) { next(err); }
 }

@@ -1,0 +1,17 @@
+@if (srv.avisos().length) {
+  <div class="avisos" aria-live="assertive">
+    @for (a of visibles(); track a.id) {
+      <div class="aviso" [class]="tono(a)">
+        <button type="button" class="cuerpo" (click)="abrir(a)">
+          <span class="titulo">{{ a.titulo }}</span>
+          @if (a.mensaje) { <span>{{ a.mensaje }}</span> }
+          <span class="pie">{{ hace(a.created_at) }}{{ a.enlace ? ' · Ver' : ' · Entendido' }}</span>
+        </button>
+        <button type="button" class="cerrar" aria-label="Cerrar aviso" title="Cerrar (sigue en la campanita)" (click)="srv.cerrarAviso(a)">&times;</button>
+      </div>
+    }
+    @if (ocultos()) {
+      <button type="button" class="mas" (click)="todos.set(!todos())">{{ todos() ? 'Ver menos' : 'y ' + ocultos() + ' más' }}</button>
+    }
+  </div>
+}

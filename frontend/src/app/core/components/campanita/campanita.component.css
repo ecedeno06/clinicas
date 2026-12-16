@@ -1,0 +1,41 @@
+:host { position: relative; display: inline-flex; }
+.contador {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--red-600); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+.panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  width: 380px; max-height: 70vh; overflow-y: auto;
+  background: var(--white); color: var(--slate-900);
+  border: 1px solid var(--slate-100); border-radius: 12px; box-shadow: var(--shadow-md);
+}
+.cabecera {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 11px 14px; background: var(--white); border-bottom: 1px solid var(--slate-100);
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 2px solid var(--teal-500); outline-offset: -2px; }
+:host > button { border: 1px solid var(--slate-300); color: var(--slate-700); }
+.enlace { padding: 0; font-size: 12.5px; color: var(--text-on-tint-teal); }
+.enlace:hover { text-decoration: underline; }
+.fila { position: relative; border-bottom: 1px solid var(--slate-100); }
+.fila:last-child { border-bottom: 0; }
+.fila:hover { background: var(--slate-50); }
+.no-leida { background: var(--tint-teal-bg); }
+.item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 38px 10px 14px; overflow-wrap: anywhere; }
+.titulo { font-size: 13.5px; font-weight: 500; }
+.no-leida .titulo { font-weight: 700; }
+.mensaje { font-size: 13px; }
+.meta { font-size: 12px; color: var(--slate-500); }
+.no-leida .meta { color: var(--slate-700); }
+.quitar {
+  position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 6px;
+  text-align: center; font-size: 18px; line-height: 1; color: var(--slate-500);
+}
+.quitar:hover { background: var(--slate-100); color: var(--slate-900); }
+.vacio { margin: 0; padding: 22px 14px; text-align: center; font-size: 13px; color: var(--slate-500); }
+@media (max-width: 640px) {
+  .panel { position: fixed; top: var(--top-panel); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - var(--top-panel) - 12px); }
+}

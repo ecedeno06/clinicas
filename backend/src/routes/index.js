@@ -23,5 +23,7 @@ router.use('/politica-password', require('./politicaPassword.routes'));
 router.use('/auditoria', require('./auditoria.routes'));
 router.use('/consentimiento-datos', require('./consentimientoDatos.routes'));
 router.use('/reportes', require('./reportes.routes'));
+router.use('/notificaciones', require('./notificaciones.routes'));
+router.use('/logs', require('./logs.routes'));
 
 module.exports = router;
