@@ -1,8 +1,23 @@
-export type Rol = 'admin' | 'doctor' | 'recepcionista' | 'paciente';
+// Los cuatro primeros son del sistema; los demas se crean en Roles y permisos.
+export type Rol = 'admin' | 'doctor' | 'recepcionista' | 'paciente' | (string & {});
+
+export interface RolSeguridad {
+  codigo: string;
+  nombre: string;
+  es_sistema: boolean;
+  activo: boolean;
+  exige_2fa: boolean;
+  usuarios: number;
+  // 'modulo.accion'
+  permisos: string[];
+}
+export interface ModuloSeguridad { codigo: string; nombre: string; grupo: string; acciones: string[]; nota?: string }
+export interface AccionSeguridad { codigo: string; nombre: string; nota?: string }
 
 export interface Usuario {
   id: string;
   nombre: string;
+  rol_nombre?: string | null;
   email: string;
   // Rol y activo son atributos de la relacion con la clinica activa
   // (usuarios_empresas_rol), no de la persona en si.
@@ -20,6 +35,12 @@ export interface Usuario {
   // Fuerza el formulario de cambio de contrasena al iniciar sesion (lo
   // activa un admin al crear el usuario o resetearle la contrasena).
   debe_cambiar_password?: boolean;
+  // Su rol o su cuenta exigen el 2FA y todavia no lo activo.
+  debe_activar_2fa?: boolean;
+  exige_2fa?: boolean;
+  bloqueado?: boolean;
+  // null con bloqueado = hasta que alguien lo desbloquee.
+  bloqueado_hasta?: string | null;
   empresa_id?: string | null;
   empresa_nombre?: string | null;
   empresa_logo?: string | null;
@@ -125,7 +146,7 @@ export interface UsuarioDeEmpresa extends UsuarioGlobal {
 // auditoria.controller.js).
 export type MotivoSalidaSesion =
   | 'logout_usuario' | 'inactividad' | 'reset_password' | 'cambio_email' | 'recuperacion_2fa'
-  | 'cerrada_por_admin' | 'en_curso' | 'expirada_sin_cerrar';
+  | 'cerrada_por_admin' | 'usuario_bloqueado' | 'usuario_desactivado' | 'cambio_de_rol' | 'acceso_revocado' | 'en_curso' | 'expirada_sin_cerrar';
 
 export interface SesionAuditoria {
   id: string;

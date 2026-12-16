@@ -103,8 +103,7 @@ export class DashboardComponent implements OnInit {
   ) {}
 
   puedeVerLaboratorio(): boolean {
-    const rol = this.auth.usuario()?.rol;
-    return this.auth.esSuperAdmin() || rol === 'admin' || rol === 'doctor';
+    return this.auth.puede('historia_clinica.ver');
   }
 
   ngOnInit(): void {

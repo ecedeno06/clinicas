@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EmpresasService } from '../../core/services/empresas.service';
 import { AuthService } from '../../core/services/auth.service';
-import { Empresa, UsuarioGlobal, UsuarioDeEmpresa, Rol } from '../../core/models/models';
+import { Empresa, UsuarioGlobal, UsuarioDeEmpresa, Rol, RolSeguridad } from '../../core/models/models';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { SeguridadService } from '../../core/services/seguridad.service';
 
 @Component({
   selector: 'app-empresas',
@@ -19,6 +20,8 @@ import { ConfirmService } from '../../core/services/confirm.service';
 export class EmpresasComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+
+  private readonly seguridad = inject(SeguridadService);
 
   empresas = signal<Empresa[]>([]);
   panelAbierto = signal(false);
@@ -53,6 +56,10 @@ export class EmpresasComponent implements OnInit {
   usuariosDeEmpresa = signal<UsuarioDeEmpresa[]>([]);
   usuarioParaAsociar = '';
   rolParaAsociar: Rol = 'recepcionista';
+  // Los que se pueden dar al personal.
+  private readonly todosLosRoles = signal<RolSeguridad[]>([]);
+  readonly roles = computed(() => this.todosLosRoles().filter((r) => r.activo && r.codigo !== 'paciente'));
+  nombreRol(codigo: string): string { return this.todosLosRoles().find((r) => r.codigo === codigo)?.nombre ?? codigo; }
 
   // Solo ofrece en el selector a los usuarios que todavia no estan asociados
   usuariosDisponibles = computed(() => {
@@ -74,6 +81,7 @@ export class EmpresasComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    this.seguridad.roles().subscribe((data) => this.todosLosRoles.set(data));
     this.srv.usuariosGlobales().subscribe((data) => this.usuariosGlobales.set(data));
   }
 

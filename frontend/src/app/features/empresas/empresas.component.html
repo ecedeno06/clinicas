@@ -101,7 +101,7 @@
                     <tr>
                       <td>{{ u.nombre }}</td>
                       <td>{{ u.email }}</td>
-                      <td><span class="badge badge-slate">{{ u.rol }}</span></td>
+                      <td><span class="badge badge-slate">{{ nombreRol(u.rol) }}</span></td>
                       <td class="table-actions">
                         <button type="button" class="btn btn-danger btn-sm" (click)="desasociarUsuario(e.id, u)">Quitar</button>
                       </td>
@@ -125,9 +125,7 @@
             <div class="form-group mt-16">
               <label>Rol en esta clinica</label>
               <select class="input" [(ngModel)]="rolParaAsociar" [ngModelOptions]="{ standalone: true }">
-                <option value="recepcionista">Recepcionista</option>
-                <option value="doctor">Doctor</option>
-                <option value="admin">Administrador</option>
+                @for (r of roles(); track r.codigo) { <option [value]="r.codigo">{{ r.nombre }}</option> }
               </select>
             </div>
             <button type="button" class="btn btn-outline btn-sm mt-16" [disabled]="!usuarioParaAsociar" (click)="asociarUsuario(e.id)">

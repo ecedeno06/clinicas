@@ -6,7 +6,7 @@ import { PendienteLegal } from '../../models/models';
 
 // Pide aceptar los terminos y la politica de privacidad vigentes. No se puede
 // cerrar sin aceptar (o salir). Espera a que el usuario haya puesto su propia
-// contrasena: antes de eso el backend rechaza cualquier otra peticion. Si la
+// contrasena y el 2FA si es obligatorio: antes de eso el backend rechaza cualquier otra peticion. Si la
 // consulta falla no bloquea la app; se vuelve a pedir en la siguiente entrada.
 @Component({
   selector: 'app-aceptar-legales',
@@ -35,7 +35,7 @@ export class AceptarLegalesComponent {
   // Usuario que puede responder; cambia al entrar otra persona o al poner contrasena propia.
   private readonly usuarioId = computed(() => {
     const u = this.auth.usuario();
-    return u && !u.debe_cambiar_password ? u.id : null;
+    return u && !u.debe_cambiar_password && !u.debe_activar_2fa ? u.id : null;
   });
 
   constructor() {

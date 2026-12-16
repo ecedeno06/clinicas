@@ -2,6 +2,11 @@ const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { obtenerPolitica, validarPassword, generarPasswordSegunPolitica } = require('../utils/politicaPassword');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
+const { rechazoGestion, rechazoAsignar } = require('../utils/permisos');
+const { BLOQUEADO, cerrarSesionesDe } = require('../utils/accesoSesion');
+
+// Estado de seguridad de la cuenta; bloqueado_hasta nulo = sin fecha.
+const SEGURIDAD = `u.two_factor_enabled, u.exige_2fa, ${BLOQUEADO} as bloqueado, case when ${BLOQUEADO} then bloqueado_hasta end as bloqueado_hasta`;
 
 // GET /api/usuarios  -> STAFF de la clinica activa, con su rol. El rol
 // 'paciente' nunca aparece aqui -- esta pantalla es de gestion de staff,
@@ -19,16 +24,17 @@ async function listar(req, res, next) {
     const huerfanos = req.usuario.es_super_admin
       ? `union all
          select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-                u.acepta_correo_super_admin, null::text as rol, u.created_at
+                u.acepta_correo_super_admin, null::text as rol, null::text as rol_nombre, u.created_at, ${SEGURIDAD}
          from usuarios u
          where u.es_super_admin = true
            and not exists (select 1 from usuarios_empresas_rol x where x.usuario_id = u.id and x.rol <> 'paciente')`
       : '';
     const { rows } = await pool.query(
       `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-              u.acepta_correo_super_admin, uer.rol, u.created_at
+              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}
        from usuarios u
        join usuarios_empresas_rol uer on uer.usuario_id = u.id
+       join roles r on r.codigo = uer.rol
        where uer.empresa_id = $1 and uer.rol <> 'paciente'
        ${huerfanos}
        order by nombre`,
@@ -42,9 +48,10 @@ async function obtener(req, res, next) {
   try {
     const { rows } = await pool.query(
       `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-              u.acepta_correo_super_admin, uer.rol, u.created_at
+              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}
        from usuarios u
        join usuarios_empresas_rol uer on uer.usuario_id = u.id
+       join roles r on r.codigo = uer.rol
        where u.id = $1 and uer.empresa_id = $2 and uer.rol <> 'paciente'`,
       [req.params.id, req.empresaId]
     );
@@ -68,8 +75,11 @@ async function buscarPorEmail(req, res, next) {
 // POST /api/usuarios  { nombre, email, password, telefono, acepta_whatsapp, rol, activo, empresa_id?, es_super_admin?, acepta_correo_super_admin? }
 async function crear(req, res, next) {
   try {
-    const { nombre, email, password, telefono, acepta_whatsapp, rol, activo, empresa_id, es_super_admin, acepta_correo_super_admin } = req.body;
+    const { nombre, email, password, telefono, acepta_whatsapp, rol, activo, empresa_id, es_super_admin, acepta_correo_super_admin, exige_2fa } = req.body;
     if (!email) return res.status(400).json({ mensaje: 'email es requerido' });
+    const rolFinal = rol || 'recepcionista';
+    const rechazo = await rechazoAsignar(req.usuario, rolFinal);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     // es_super_admin es un permiso global (independiente de la clinica) --
     // solo otro super-admin puede otorgarlo, igual que solo un super-admin
@@ -106,21 +116,19 @@ async function crear(req, res, next) {
       if (erroresPassword.length) return res.status(400).json({ mensaje: erroresPassword.join('. ') });
       const password_hash = await bcrypt.hash(password, 10);
       const { rows } = await pool.query(
-        `insert into usuarios (nombre, email, password_hash, telefono, acepta_whatsapp, activo, debe_cambiar_password, es_super_admin, acepta_correo_super_admin)
-         values ($1,$2,$3,$4, coalesce($5, false), coalesce($6, true), true, $7, coalesce($8, true)) returning id`,
-        [nombre, email, password_hash, telefono, acepta_whatsapp, activo, otorgarSuperAdmin, nuevaAceptaCorreo]
+        `insert into usuarios (nombre, email, password_hash, telefono, acepta_whatsapp, activo, debe_cambiar_password, es_super_admin, acepta_correo_super_admin, exige_2fa)
+         values ($1,$2,$3,$4, coalesce($5, false), coalesce($6, true), true, $7, coalesce($8, true), $9) returning id`,
+        [nombre, email, password_hash, telefono, acepta_whatsapp, activo, otorgarSuperAdmin, nuevaAceptaCorreo, exige_2fa === true]
       );
       usuarioId = rows[0].id;
     }
 
-    // El rol aqui siempre es de staff (el <select> del formulario solo
-    // ofrece admin/doctor/recepcionista, nunca 'paciente'). Una cuenta
+    // El rol aqui siempre es de staff, nunca 'paciente' (rechazoAsignar). Una cuenta
     // puede tener MAS de un rol de staff en la misma clinica (ej. admin Y
     // doctor -- ver uq_usuarios_empresas_rol_staff, incluye "rol" en la
     // clave unica) -- por eso ya no se hace upsert reemplazando el rol
     // anterior: si ya tenia ESE rol especifico no se duplica (on conflict
     // do nothing), si tenia uno distinto ahora simplemente se suma.
-    const rolFinal = rol || 'recepcionista';
     await pool.query(
       `insert into usuarios_empresas_rol (usuario_id, empresa_id, rol)
        values ($1, $2, $3)
@@ -143,7 +151,7 @@ async function crear(req, res, next) {
 // uq_usuarios_empresas_rol_staff, ahora permite admin+doctor a la vez).
 async function actualizar(req, res, next) {
   try {
-    const { nombre, password, avatar, telefono, acepta_whatsapp, activo, rol, rol_actual, es_super_admin, acepta_correo_super_admin } = req.body;
+    const { nombre, password, avatar, telefono, acepta_whatsapp, activo, rol, rol_actual, es_super_admin, acepta_correo_super_admin, exige_2fa } = req.body;
 
     const pertenece = await pool.query(
       "select 1 from usuarios_empresas_rol where usuario_id = $1 and empresa_id = $2 and rol <> 'paciente'",
@@ -164,6 +172,10 @@ async function actualizar(req, res, next) {
       if (tieneAlgunRol.rows[0]) return res.status(404).json({ mensaje: 'Usuario no encontrado en esta clinica' });
       esHuerfanoGlobal = true;
     }
+
+    const rechazo = await rechazoGestion(req.usuario, req.params.id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
+    if (activo === false && req.params.id === req.usuario.id) return res.status(400).json({ mensaje: 'No puedes desactivar tu propia cuenta' });
 
     if (password) {
       const erroresPassword = validarPassword(password, await obtenerPolitica());
@@ -190,10 +202,12 @@ async function actualizar(req, res, next) {
          password_hash = coalesce($6, password_hash),
          debe_cambiar_password = case when $6::text is not null then true else debe_cambiar_password end,
          es_super_admin = coalesce($8, es_super_admin),
-         acepta_correo_super_admin = coalesce($9, acepta_correo_super_admin)
+         acepta_correo_super_admin = coalesce($9, acepta_correo_super_admin),
+         exige_2fa = coalesce($10, exige_2fa)
        where id = $7`,
-      [nombre, avatar, telefono, acepta_whatsapp, activo, password_hash, req.params.id, nuevoSuperAdmin, nuevaAceptaCorreo]
+      [nombre, avatar, telefono, acepta_whatsapp, activo, password_hash, req.params.id, nuevoSuperAdmin, nuevaAceptaCorreo, typeof exige_2fa === 'boolean' ? exige_2fa : null]
     );
+    if (activo === false) await cerrarSesionesDe(req.params.id, 'usuario_desactivado');
 
     if (rol && !esHuerfanoGlobal) {
       // Si tiene mas de un rol de staff aca (ej. admin Y doctor), hace
@@ -209,10 +223,14 @@ async function actualizar(req, res, next) {
       }
       const rolObjetivo = rol_actual || filasStaff.rows[0]?.rol;
       if (rolObjetivo && rolObjetivo !== rol) {
+        const noAsignable = await rechazoAsignar(req.usuario, rol);
+        if (noAsignable) return res.status(403).json({ mensaje: noAsignable });
         await pool.query(
           'update usuarios_empresas_rol set rol = $1 where usuario_id = $2 and empresa_id = $3 and rol = $4',
           [rol, req.params.id, req.empresaId, rolObjetivo]
         );
+        // Que vuelva a entrar con el rol nuevo, no con el que tenia.
+        if (req.params.id !== req.usuario.id) await cerrarSesionesDe(req.params.id, 'cambio_de_rol', { empresaId: req.empresaId, rol: rolObjetivo });
       }
     }
 
@@ -221,14 +239,14 @@ async function actualizar(req, res, next) {
     // arbitraria entre las que tenga.
     const { rows } = esHuerfanoGlobal
       ? await pool.query(
-          `select id, nombre, email, telefono, acepta_whatsapp, activo, avatar, es_super_admin,
-                  acepta_correo_super_admin, null::text as rol, created_at
-           from usuarios where id = $1`,
+          `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
+                  u.acepta_correo_super_admin, null::text as rol, u.created_at, ${SEGURIDAD}
+           from usuarios u where u.id = $1`,
           [req.params.id]
         )
       : await pool.query(
           `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-                  u.acepta_correo_super_admin, uer.rol, u.created_at
+                  u.acepta_correo_super_admin, uer.rol, u.created_at, ${SEGURIDAD}
            from usuarios u
            join usuarios_empresas_rol uer on uer.usuario_id = u.id
            where u.id = $1 and uer.empresa_id = $2 and uer.rol <> 'paciente' ${rol ? 'and uer.rol = $3' : ''}`,
@@ -254,6 +272,8 @@ async function eliminar(req, res, next) {
     if (filasStaff.rows.length > 1 && !rolAQuitar) {
       return res.status(400).json({ mensaje: 'Este usuario tiene mas de un rol de staff en esta clinica -- especifica cual rol estas quitando (?rol=).' });
     }
+    const rechazo = await rechazoGestion(req.usuario, req.params.id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     const condicion = rolAQuitar ? 'and rol = $3' : "and rol <> 'paciente'";
     const valores = rolAQuitar ? [req.params.id, req.empresaId, rolAQuitar] : [req.params.id, req.empresaId];
@@ -262,6 +282,7 @@ async function eliminar(req, res, next) {
       valores
     );
     if (!rowCount) return res.status(404).json({ mensaje: 'Usuario no encontrado en esta clinica' });
+    await cerrarSesionesDe(req.params.id, 'acceso_revocado', { empresaId: req.empresaId, rol: rolAQuitar || filasStaff.rows[0]?.rol });
     res.status(204).send();
   } catch (err) { next(err); }
 }
@@ -294,6 +315,8 @@ async function resetearPassword(req, res, next) {
       }
     }
     if (!usuario) return res.status(404).json({ mensaje: 'Usuario no encontrado en esta clinica' });
+    const rechazo = await rechazoGestion(req.usuario, usuario.id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     const politica = await obtenerPolitica();
     const passwordTemporal = generarPasswordSegunPolitica(politica);
@@ -323,4 +346,40 @@ async function resetearPassword(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listar, obtener, crear, actualizar, eliminar, buscarPorEmail, resetearPassword };
+const BLOQUEO_MAX_MINUTOS = 60 * 24 * 365;
+
+// PUT /api/usuarios/:id/bloqueo  { bloquear: true, minutos: number | null } | { bloquear: false }
+// minutos null = hasta que alguien lo desbloquee. Se bloquea a la persona, no
+// a su rol en una clinica: pierde el acceso en todas y se cierran sus sesiones.
+async function cambiarBloqueo(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { bloquear, minutos = null } = req.body || {};
+    if (typeof bloquear !== 'boolean') return res.status(400).json({ mensaje: 'bloquear debe ser true o false' });
+    if (minutos !== null && (!Number.isInteger(minutos) || minutos < 1 || minutos > BLOQUEO_MAX_MINUTOS)) {
+      return res.status(400).json({ mensaje: 'El tiempo de bloqueo debe ser de 1 minuto a 1 año' });
+    }
+    if (id === req.usuario.id) return res.status(400).json({ mensaje: 'No puedes bloquearte a ti mismo' });
+    // Personal de esta clinica; el super-admin, ademas, las cuentas sin clinica que ve en la lista.
+    const { rows: visible } = await pool.query(
+      `select 1 from usuarios u where u.id = $1 and (
+         exists (select 1 from usuarios_empresas_rol x where x.usuario_id = u.id and x.empresa_id = $2 and x.rol <> 'paciente')
+         or ($3 and u.es_super_admin and not exists (select 1 from usuarios_empresas_rol x where x.usuario_id = u.id and x.rol <> 'paciente')))`,
+      [id, req.empresaId, !!req.usuario.es_super_admin]
+    );
+    if (!visible[0]) return res.status(404).json({ mensaje: 'Usuario no encontrado en esta clinica' });
+    const rechazo = await rechazoGestion(req.usuario, id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
+
+    const { rows } = await pool.query(
+      `update usuarios u set bloqueado_en = case when $2 then now() end,
+         bloqueado_hasta = case when $2 then now() + make_interval(mins => $3::int) end
+       where u.id = $1 returning u.id, ${SEGURIDAD}`,
+      [id, bloquear, minutos]
+    );
+    if (bloquear) await cerrarSesionesDe(id, 'usuario_bloqueado');
+    res.json(rows[0]);
+  } catch (err) { next(err); }
+}
+
+module.exports = { listar, obtener, crear, actualizar, eliminar, buscarPorEmail, resetearPassword, cambiarBloqueo };

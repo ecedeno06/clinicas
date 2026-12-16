@@ -96,13 +96,11 @@ export class LoginComponent {
     });
   }
 
-  // Los roles 'paciente' y 'doctor' no tienen acceso a /dashboard (ver
-  // staff.guard.ts) -- cada uno entra directo a su propio portal.
+  // Paciente y doctor entran a su propio portal. Los demas, a Resumen: si su
+  // rol no lo tiene, permisoGuard los lleva a la primera pantalla que si.
   private destinoTrasLogin(): string[] {
     const rol = this.auth.usuario()?.rol;
-    if (rol === 'paciente') return ['/portal/perfil'];
-    if (rol === 'doctor') return ['/portal-doctor/perfil'];
-    return ['/dashboard'];
+    return [rol === 'paciente' || rol === 'doctor' ? this.auth.rutaInicio() : '/dashboard'];
   }
 
   enviarCodigo2FA(): void {

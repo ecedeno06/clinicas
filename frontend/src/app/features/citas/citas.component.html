@@ -201,7 +201,7 @@
     [cita]="citaPopover()"
     [origen]="origenPopover()"
     [puedeEditar]="citaPopover() ? puedeEditarCita(citaPopover()!) : false"
-    [puedeEliminar]="auth.puedeEliminar()"
+    [puedeEliminar]="auth.puede('citas.eliminar')"
     [puedeVerHistoria]="puedeVerHistoria()"
     [puedeRegistrarSignos]="puedeRegistrarSignos()"
     [whatsappHref]="citaPopover() && puedeCompartirUbicacion(citaPopover()!) ? whatsappUrl(citaPopover()!) : null"
@@ -348,7 +348,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
               }
-              @if (puedeVerHistoria() || auth.puedeEliminar()) {
+              @if (puedeVerHistoria() || auth.puede('citas.eliminar')) {
                 <button #masBtn type="button" class="btn-icon" title="Más acciones" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="menuCita()?.id === c.id" (click)="toggleMenuCita(c, masBtn)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
                   @if (puedeVerHistoria() && c.estado_laboratorio === 'pendiente') {
@@ -361,11 +361,13 @@
                   <div class="dropdown-backdrop" (click)="cerrarMenuCita()"></div>
                   <div class="dropdown-menu menu-acciones" [style.top.px]="menu.top" [style.bottom.px]="menu.bottom" [style.left.px]="menu.left">
                     @if (puedeVerHistoria()) {
-                    <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirSignos(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg><span class="menu-texto">Signos vitales</span>@if (c.tiene_signos_vitales) { <span class="menu-estado hecho">Registrado</span> }</button>
+                    @if (puedeRegistrarSignos()) {
+                      <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirSignos(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg><span class="menu-texto">Signos vitales</span>@if (c.tiene_signos_vitales) { <span class="menu-estado hecho">Registrado</span> }</button>
+                    }
                     <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirRecetas(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span class="menu-texto">Receta</span>@if (c.tiene_receta) { <span class="menu-estado hecho">Registrado</span> }</button>
                     <button type="button" class="dropdown-item" (click)="cerrarMenuCita(); abrirLaboratorio(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6L4 20a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2L15 8V2"/><path d="M9 2h6"/><path d="M8.5 15h7"/></svg><span class="menu-texto">Exámenes de laboratorio</span>@if (c.estado_laboratorio) { <span class="menu-estado" [class.hecho]="c.estado_laboratorio === 'completada'" [class.espera]="c.estado_laboratorio === 'pendiente'">{{ c.estado_laboratorio | titlecase }}</span> }</button>
                     }
-                    @if (auth.puedeEliminar()) {
+                    @if (auth.puede('citas.eliminar')) {
                       @if (puedeVerHistoria()) { <div class="menu-acciones-separador"></div> }
                       <button type="button" class="dropdown-item dropdown-item-danger" (click)="cerrarMenuCita(); eliminar(c)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg><span class="menu-texto">Eliminar cita</span></button>
                     }

@@ -8,6 +8,7 @@ const { encriptar, desencriptar } = require('../utils/cifrado2fa');
 const { obtenerPolitica, validarPassword, validarPista } = require('../utils/politicaPassword');
 const { enviarCorreo } = require('../utils/correo');
 const { nombreInstanciaDb } = require('../utils/instanciaDb');
+const { BLOQUEADO, olvidarSesiones, mensajeBloqueo, estado2FA } = require('../utils/accesoSesion');
 
 // Access token: corto (JWT_EXPIRES_IN, recomendado 15-30m) y stateless --
 // se verifica solo por firma, sin tocar la base de datos, en cada request.
@@ -33,17 +34,19 @@ function horasRefreshToken() {
 // tokens parciales (10 min, en espera de elegir empresa o completar 2FA),
 // esos no tienen refresh token.
 async function emitirTokens({ usuarioId, empresaId, empresaNombre, rol, payloadAccessToken }) {
-  const accessToken = firmarAccessToken(payloadAccessToken);
   const refreshToken = generarRefreshToken();
   const expiraEn = new Date(Date.now() + horasRefreshToken() * 60 * 60 * 1000);
 
-  await pool.query(
+  const { rows } = await pool.query(
     `insert into sesiones (usuario_id, empresa_id, empresa_nombre, rol, token, expira_en)
-     values ($1, $2, $3, $4, $5, $6)`,
+     values ($1, $2, $3, $4, $5, $6) returning id`,
     [usuarioId, empresaId || null, empresaNombre || null, rol || null, refreshToken, expiraEn]
   );
 
-  return { accessToken, refreshToken };
+  const debe_activar_2fa = (await estado2FA(usuarioId, rol)).pendiente;
+  const accessToken = firmarAccessToken({ ...payloadAccessToken, sid: rows[0].id, debe_activar_2fa });
+
+  return { accessToken, refreshToken, debe_activar_2fa };
 }
 
 async function tienePaciente(usuarioId) {
@@ -91,11 +94,11 @@ async function continuarLoginTrasPassword(usuario, res) {
         rol: null, empresa_id: null, empresa_nombre: null, empresa_logo: null,
         es_super_admin: true, avatar: usuario.avatar, debe_cambiar_password: usuario.debe_cambiar_password,
       };
-      const { accessToken, refreshToken } = await emitirTokens({
+      const { accessToken, refreshToken, debe_activar_2fa } = await emitirTokens({
         usuarioId: usuario.id, empresaId: null, empresaNombre: null, rol: null,
         payloadAccessToken: { id: payload.id, nombre: payload.nombre, email: payload.email, rol: null, empresa_id: null, es_super_admin: true, debe_cambiar_password: usuario.debe_cambiar_password },
       });
-      return res.json({ token: accessToken, refreshToken, usuario: payload });
+      return res.json({ token: accessToken, refreshToken, usuario: { ...payload, debe_activar_2fa } });
     }
 
     const tokenParcial = firmarAccessToken(
@@ -155,12 +158,12 @@ async function continuarLoginTrasPassword(usuario, res) {
     avatar: usuario.avatar,
     debe_cambiar_password: usuario.debe_cambiar_password,
   };
-  const { accessToken, refreshToken } = await emitirTokens({
+  const { accessToken, refreshToken, debe_activar_2fa } = await emitirTokens({
     usuarioId: usuario.id, empresaId: payload.empresa_id, empresaNombre: payload.empresa_nombre, rol: payload.rol,
     payloadAccessToken: { id: payload.id, nombre: payload.nombre, email: payload.email, rol: payload.rol, empresa_id: payload.empresa_id, es_super_admin: payload.es_super_admin, debe_cambiar_password: payload.debe_cambiar_password },
   });
 
-  res.json({ token: accessToken, refreshToken, usuario: payload });
+  res.json({ token: accessToken, refreshToken, usuario: { ...payload, debe_activar_2fa } });
 }
 
 // POST /api/auth/login
@@ -190,6 +193,11 @@ async function login(req, res, next) {
     if (!passwordOk) {
       return res.status(401).json({ mensaje: 'Credenciales invalidas' });
     }
+
+    // Solo con la contrasena correcta: no se revela a un tercero que la
+    // cuenta existe y esta bloqueada.
+    const bloqueo = await mensajeBloqueo(usuario.id);
+    if (bloqueo) return res.status(403).json({ mensaje: bloqueo });
 
     if (usuario.two_factor_enabled) {
       return res.json({ requiere2FA: true, usuarioId: usuario.id });
@@ -225,6 +233,8 @@ async function verificar2FA(req, res, next) {
     if (!esValido) {
       return res.status(401).json({ mensaje: 'Codigo invalido' });
     }
+    const bloqueo = await mensajeBloqueo(usuario.id);
+    if (bloqueo) return res.status(403).json({ mensaje: bloqueo });
 
     await continuarLoginTrasPassword(usuario, res);
   } catch (err) {
@@ -275,7 +285,10 @@ async function enable2FA(req, res, next) {
       [secretCifrado, fraseHash, req.usuario.id]
     );
 
-    res.json({ mensaje: '2FA activado correctamente' });
+    // Token sin debe_activar_2fa, para seguir sin esperar al proximo refresh.
+    const { iat, exp, ...sesion } = req.usuario;
+    const token = sesion.parcial ? undefined : firmarAccessToken({ ...sesion, debe_activar_2fa: false });
+    res.json({ mensaje: '2FA activado correctamente', token });
   } catch (err) {
     next(err);
   }
@@ -291,6 +304,9 @@ async function disable2FA(req, res, next) {
     const usuario = rows[0];
     if (!usuario || !usuario.two_factor_secret) {
       return res.status(400).json({ mensaje: 'El 2FA no esta activo' });
+    }
+    if ((await estado2FA(req.usuario.id, req.usuario.rol)).exigido) {
+      return res.status(403).json({ mensaje: 'Tu clínica exige la verificación en dos pasos: no se puede desactivar' });
     }
 
     const secret = desencriptar(usuario.two_factor_secret);
@@ -318,12 +334,13 @@ async function logout(req, res, next) {
     const { refreshToken, razon } = req.body || {};
     const razonSalida = razon || 'logout_usuario';
     if (refreshToken) {
-      await pool.query(
+      const { rows } = await pool.query(
         `update sesiones set activo = false, razon_salida = $1,
            duracion_segundos = extract(epoch from (now() - created_at))::integer
-         where token = $2 and activo = true`,
+         where token = $2 and activo = true returning usuario_id`,
         [razonSalida, refreshToken]
       );
+      if (rows[0]) olvidarSesiones(rows[0].usuario_id);
     }
     res.json({ mensaje: 'Sesion cerrada' });
   } catch (err) {
@@ -344,7 +361,7 @@ async function refrescarToken(req, res, next) {
 
     const { rows } = await pool.query(
       `select s.id as sesion_id, s.usuario_id, s.empresa_id, s.empresa_nombre, s.rol as sesion_rol,
-              u.nombre, u.email, u.avatar, u.es_super_admin, u.activo as usuario_activo, u.debe_cambiar_password
+              u.nombre, u.email, u.avatar, u.es_super_admin, u.activo and not ${BLOQUEADO} as usuario_activo, u.debe_cambiar_password
        from sesiones s
        join usuarios u on u.id = s.usuario_id
        where s.token = $1 and s.activo = true and s.expira_en > now()`,
@@ -355,14 +372,17 @@ async function refrescarToken(req, res, next) {
       return res.status(401).json({ mensaje: 'Sesion invalida o expirada, inicia sesion nuevamente' });
     }
 
+    const debe_activar_2fa = (await estado2FA(sesion.usuario_id, sesion.sesion_rol)).pendiente;
     const accessToken = firmarAccessToken({
       id: sesion.usuario_id,
+      sid: sesion.sesion_id,
       nombre: sesion.nombre,
       email: sesion.email,
       rol: sesion.sesion_rol,
       empresa_id: sesion.empresa_id,
       es_super_admin: sesion.es_super_admin,
       debe_cambiar_password: sesion.debe_cambiar_password,
+      debe_activar_2fa,
     });
     const nuevoRefreshToken = generarRefreshToken();
     const nuevaExpiracion = new Date(Date.now() + horasRefreshToken() * 60 * 60 * 1000);
@@ -381,6 +401,7 @@ async function refrescarToken(req, res, next) {
         es_super_admin: sesion.es_super_admin,
         avatar: sesion.avatar,
         debe_cambiar_password: sesion.debe_cambiar_password,
+        debe_activar_2fa,
       },
     });
   } catch (err) {
@@ -778,12 +799,12 @@ async function seleccionarEmpresa(req, res, next) {
       avatar: usuario.avatar,
       debe_cambiar_password: usuario.debe_cambiar_password,
     };
-    const { accessToken, refreshToken } = await emitirTokens({
+    const { accessToken, refreshToken, debe_activar_2fa } = await emitirTokens({
       usuarioId: usuario.id, empresaId, empresaNombre, rol,
       payloadAccessToken: { id: payload.id, nombre: payload.nombre, email: payload.email, rol: payload.rol, empresa_id: payload.empresa_id, es_super_admin: payload.es_super_admin, debe_cambiar_password: payload.debe_cambiar_password },
     });
 
-    res.json({ token: accessToken, refreshToken, usuario: payload });
+    res.json({ token: accessToken, refreshToken, usuario: { ...payload, debe_activar_2fa } });
   } catch (err) {
     next(err);
   }
@@ -913,12 +934,14 @@ async function cambiarPassword(req, res, next) {
     // recibir el 403 de "debes cambiar tu contrasena".
     const token = firmarAccessToken({
       id: req.usuario.id,
+      sid: req.usuario.sid,
       nombre: req.usuario.nombre,
       email: req.usuario.email,
       rol: req.usuario.rol,
       empresa_id: req.usuario.empresa_id,
       es_super_admin: req.usuario.es_super_admin,
       debe_cambiar_password: false,
+      debe_activar_2fa: req.usuario.debe_activar_2fa,
     });
 
     res.json({ mensaje: 'Contrasena actualizada correctamente', token });

@@ -17,7 +17,9 @@
   </p>
   <div class="form-actions">
     @if (usuario()?.two_factor_enabled) {
-      <button type="button" class="btn btn-danger" (click)="iniciarDesactivacion()">Desactivar</button>
+      @if (!obligatorio()) {
+        <button type="button" class="btn btn-danger" (click)="iniciarDesactivacion()">Desactivar</button>
+      }
     } @else {
       <button type="button" class="btn btn-primary" [disabled]="cargando()" (click)="iniciarEnrolamiento()">
         {{ cargando() ? 'Generando...' : 'Activar 2FA' }}

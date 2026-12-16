@@ -1,0 +1,141 @@
+<div class="page-header">
+  <div>
+    <h1>Roles y permisos</h1>
+    <div class="desc">Qué puede hacer cada rol. Aplica a todas las clínicas.</div>
+  </div>
+  @if (roles().length) { <button type="button" class="btn btn-accent" (click)="abrir('nuevo')">+ Nuevo rol</button> }
+</div>
+
+@if (cargando()) {
+  <div class="empty-state">Cargando...</div>
+} @else if (error()) {
+  <div class="empty-state">{{ error() }}<br /><button type="button" class="btn btn-outline btn-sm mt-16" (click)="cargar()">Reintentar</button></div>
+} @else {
+  <div class="marco">
+    <nav class="lista" aria-label="Roles">
+      @for (r of roles(); track r.codigo) {
+        <button type="button" class="rol" [class.elegido]="r.codigo === rol()?.codigo" [attr.aria-current]="r.codigo === rol()?.codigo" (click)="elegir(r)">
+          <span class="rol-nombre">{{ r.nombre }}</span>
+          <span class="rol-datos">
+            {{ r.usuarios }} {{ r.usuarios === 1 ? 'persona' : 'personas' }}
+            @if (r.exige_2fa) { <span class="badge badge-green">2 pasos</span> }
+            @if (!r.activo) { <span class="badge badge-slate">Inactivo</span> }
+          </span>
+        </button>
+      }
+    </nav>
+
+    @if (rol(); as r) {
+      <section class="detalle" [attr.aria-label]="'Permisos de ' + r.nombre">
+        <div class="cabecera">
+          <h2>{{ r.nombre }}</h2>
+          <div class="acciones">
+            <button type="button" class="btn btn-outline btn-sm" (click)="abrir('renombrar')">Cambiar nombre</button>
+            @if (!r.es_sistema) {
+              <button type="button" class="btn btn-outline btn-sm" (click)="cambiarActivo(r)">{{ r.activo ? 'Desactivar' : 'Activar' }}</button>
+              <button type="button" class="btn btn-outline btn-sm peligro" [disabled]="r.usuarios > 0" [title]="r.usuarios ? 'Hay personas con este rol' : ''" (click)="abrir('eliminar')">Eliminar</button>
+            }
+          </div>
+        </div>
+
+        <label class="dos-pasos">
+          <input type="checkbox" [checked]="exige2FA()" (change)="exige2FA.set(!exige2FA())" />
+          <span><strong>Exigir la verificación en dos pasos</strong>
+            <small>Quien tenga este rol y aún no la use tendrá que activarla para seguir trabajando.</small></span>
+        </label>
+
+        @if (r.codigo === 'paciente') {
+          <p class="text-muted">El paciente solo usa su portal, donde ve sus propios datos. No hay permisos que elegir.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="data-table matriz">
+              <thead><tr>
+                <th scope="col">Módulo</th>
+                @for (a of columnas; track a) { <th scope="col" class="centro">{{ nombreAccion(a) }}</th> }
+                <th scope="col">Otros</th>
+                <th scope="col" class="centro">Todo</th>
+              </tr></thead>
+              @for (g of grupos(); track g.nombre) {
+                <tbody>
+                  <tr class="grupo"><th scope="rowgroup" colspan="7">{{ g.nombre }}</th></tr>
+                  @for (m of g.modulos; track m.codigo) {
+                    <tr>
+                      <th scope="row">{{ m.nombre }} @if (m.nota) { <small>{{ m.nota }}</small> }</th>
+                      @for (a of columnas; track a) {
+                        <td class="centro">
+                          @if (m.acciones.includes(a)) {
+                            <label class="casilla"><input type="checkbox" [checked]="tiene(m, a)" (change)="alternar(m, a)" [attr.aria-label]="nombreAccion(a) + ': ' + m.nombre" /></label>
+                          }
+                        </td>
+                      }
+                      <td>
+                        @for (a of m.otras; track a.codigo) {
+                          <label class="otra" [title]="a.nota || ''"><input type="checkbox" [checked]="tiene(m, a.codigo)" (change)="alternar(m, a.codigo)" /> {{ a.nombre }}</label>
+                        }
+                      </td>
+                      <td class="centro">
+                        @if (m.acciones.length > 1) {
+                          <label class="casilla"><input type="checkbox" [checked]="todo(m)" (change)="alternarTodo(m)" [attr.aria-label]="'Todo: ' + m.nombre" /></label>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              }
+            </table>
+          </div>
+        }
+
+        @if (r.codigo === 'admin') {
+          <p class="text-muted text-sm mt-16">El super administrador siempre puede todo, aunque aquí se quite algo al administrador de clínica.</p>
+        }
+
+        <div class="guardar" [class.con-cambios]="hayCambios()">
+          <span>{{ hayCambios() ? 'Tienes cambios sin guardar' : 'Sin cambios' }}</span>
+          <button type="button" class="btn btn-outline" [disabled]="!hayCambios() || guardando()" (click)="descartar()">Descartar</button>
+          <button type="button" class="btn btn-accent" [disabled]="!hayCambios() || guardando()" (click)="guardar()">{{ guardando() ? 'Guardando...' : 'Guardar permisos' }}</button>
+        </div>
+      </section>
+    }
+  </div>
+}
+
+@if (panel(); as p) {
+  <div class="overlay">
+    <form class="drawer angosto" role="dialog" aria-modal="true" aria-labelledby="rol-panel-titulo" (ngSubmit)="enviar()">
+      <div class="drawer-header">
+        <h2 id="rol-panel-titulo">{{ p === 'nuevo' ? 'Nuevo rol' : p === 'renombrar' ? 'Cambiar nombre' : 'Eliminar «' + rol()!.nombre + '»' }}</h2>
+        <button type="button" class="close" aria-label="Cerrar" (click)="panel.set(null)">&times;</button>
+      </div>
+      @if (p === 'eliminar') {
+        <p>El rol y sus permisos se borran. No se puede deshacer.</p>
+        <div class="form-group mt-16">
+          <label for="rol-password">Tu contraseña</label>
+          <input id="rol-password" name="password" class="input" type="password" autocomplete="current-password" [(ngModel)]="password" />
+        </div>
+      } @else {
+        <div class="form-group">
+          <label for="rol-nombre">Nombre del rol</label>
+          <input id="rol-nombre" name="nombre" class="input" maxlength="60" autocomplete="off" placeholder="Ej.: Enfermería" [(ngModel)]="nombre" />
+        </div>
+        @if (p === 'nuevo') {
+          <div class="form-group mt-16">
+            <label for="rol-copiar">Copiar los permisos de</label>
+            <select id="rol-copiar" name="copiarDe" class="input" [(ngModel)]="copiarDe">
+              <option value="">Ninguno, empezar sin permisos</option>
+              @for (r of roles(); track r.codigo) { @if (r.codigo !== 'paciente') { <option [value]="r.codigo">{{ r.nombre }}</option> } }
+            </select>
+          </div>
+        }
+      }
+      @if (errorPanel()) { <p class="error-text mt-16" role="alert">{{ errorPanel() }}</p> }
+      <div class="form-actions">
+        <button type="submit" class="btn" [class.btn-accent]="p !== 'eliminar'" [class.btn-danger]="p === 'eliminar'"
+          [disabled]="enviando() || (p === 'eliminar' ? !password : nombre.trim().length < 2)">
+          {{ enviando() ? 'Un momento...' : p === 'nuevo' ? 'Crear rol' : p === 'renombrar' ? 'Guardar' : 'Eliminar' }}
+        </button>
+        <button type="button" class="btn btn-outline" (click)="panel.set(null)">Cancelar</button>
+      </div>
+    </form>
+  </div>
+}

@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>Guía de usuario</h1>
-    <div class="desc">Lo que puedes hacer como {{ rol() }}, paso a paso y en el orden recomendado</div>
+    <div class="desc">Lo que puedes hacer {{ rol() }}, paso a paso y en el orden recomendado</div>
   </div>
   <button type="button" class="btn btn-accent" [disabled]="generando()" (click)="descargar()">{{ generando() ? 'Generando PDF...' : 'Descargar PDF' }}</button>
 </div>

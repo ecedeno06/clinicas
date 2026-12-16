@@ -88,13 +88,13 @@ async function miDoctorId(usuarioId) {
 
 // El doctor DUENO de la jornada la puede deshabilitar/eliminar sin
 // importar la clinica (todas sus sedes, incluso las de otra clinica
-// donde tambien trabaje). La clinica (admin) solo puede tocar la jornada
+// donde tambien trabaje). El resto del personal solo puede tocar la jornada
 // si es de SU sucursal activa -- nunca la de otra clinica del mismo
 // doctor. `horario` debe traer `sucursal_empresa_id` (ver listarPorDoctor).
 async function puedeGestionarHorario(req, horario) {
   const propioId = await miDoctorId(req.usuario.id);
   if (propioId && propioId === horario.doctor_id) return true;
-  return req.usuario.rol === 'admin' && horario.sucursal_empresa_id === req.empresaId;
+  return req.usuario.rol !== 'doctor' && horario.sucursal_empresa_id === req.empresaId;
 }
 
 // Evita que un mismo doctor tenga dos bloques que se crucen el mismo dia.

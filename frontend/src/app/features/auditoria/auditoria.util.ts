@@ -7,6 +7,10 @@ export const ETIQUETAS_MOTIVO: Record<MotivoSalidaSesion, string> = {
   cambio_email: 'Cambio de correo',
   recuperacion_2fa: 'Recuperacion 2FA',
   cerrada_por_admin: 'Cerrada por administrador',
+  usuario_bloqueado: 'Usuario bloqueado',
+  usuario_desactivado: 'Usuario desactivado',
+  cambio_de_rol: 'Cambio de rol',
+  acceso_revocado: 'Acceso retirado',
   en_curso: 'En curso',
   expirada_sin_cerrar: 'Expirada (sin cerrar)',
 };

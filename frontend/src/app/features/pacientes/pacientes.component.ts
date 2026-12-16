@@ -366,7 +366,7 @@ export class PacientesComponent implements OnInit {
   // (o super admin), y si el paciente ya tiene acceso al portal, solo un
   // super admin.
   puedeEditarFamiliares(p: Paciente): boolean {
-    return this.auth.puedeEditar() && (!p.usuario_id || this.auth.esSuperAdmin());
+    return this.auth.puede('pacientes.editar') && (!p.usuario_id || this.auth.esSuperAdmin());
   }
 
   private persistirFamiliares(nuevos: FamiliarPaciente[], alTerminar?: () => void): void {
@@ -837,11 +837,6 @@ export class PacientesComponent implements OnInit {
       next: () => { this.toast.exito('Paciente eliminado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el paciente'),
     });
-  }
-
-  puedeInvitarPaciente(): boolean {
-    const rol = this.auth.usuario()?.rol;
-    return this.auth.esSuperAdmin() || rol === 'admin' || rol === 'doctor';
   }
 
   async invitarAcceso(p: Paciente, confirmarVincularExistente = false): Promise<void> {

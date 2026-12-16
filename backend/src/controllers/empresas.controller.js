@@ -1,4 +1,6 @@
 const { pool } = require('../config/db');
+const { rechazoAsignar } = require('../utils/permisos');
+const { cerrarSesionesDe } = require('../utils/accesoSesion');
 
 async function listar(req, res, next) {
   try {
@@ -91,6 +93,8 @@ async function asociarUsuario(req, res, next) {
     if (!usuario_id) return res.status(400).json({ mensaje: 'usuario_id es requerido' });
 
     const rolFinal = rol || 'recepcionista';
+    const rechazo = await rechazoAsignar(req.usuario, rolFinal);
+    if (rechazo) return res.status(400).json({ mensaje: rechazo });
     await pool.query(
       `insert into usuarios_empresas_rol (usuario_id, empresa_id, rol)
        values ($1, $2, $3)
@@ -126,6 +130,7 @@ async function desasociarUsuario(req, res, next) {
       valores
     );
     if (!rowCount) return res.status(404).json({ mensaje: 'El usuario no esta asociado a esta clinica' });
+    await cerrarSesionesDe(req.params.usuarioId, 'acceso_revocado', { empresaId: req.params.id, rol: rolAQuitar || filasStaff.rows[0]?.rol });
     res.status(204).send();
   } catch (err) { next(err); }
 }

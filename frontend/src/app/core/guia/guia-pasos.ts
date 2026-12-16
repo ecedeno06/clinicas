@@ -1,10 +1,11 @@
 import { Usuario } from '../models/models';
+import { PERMISO_DE_RUTA } from '../services/auth.service';
 
 // Contenido de la Guia de usuario (pantalla /guia y su PDF). Cada paso dice a
 // que roles les sirve; las imagenes estan en assets/guia (datos ficticios).
 // Al cambiar una pantalla, revisar aqui su paso y su imagen.
 
-export type RolGuia = 'super' | 'admin' | 'recepcionista' | 'doctor' | 'paciente';
+export type RolGuia = 'super' | 'admin' | 'recepcionista' | 'doctor' | 'paciente' | 'otro';
 
 // Claves que devuelve GET /api/guia/progreso.
 export type ClaveProgreso =
@@ -25,6 +26,8 @@ export interface PasoGuia {
   ruta?: string;
   menu?: string;
   hecho?: ClaveProgreso;
+  // Si no basta con poder entrar a `ruta`.
+  permiso?: string;
   // No cuenta para el avance.
   opcional?: boolean;
 }
@@ -114,7 +117,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/empresas', menu: 'Clinicas',
       },
       {
-        id: 'sucursales', roles: GESTION, titulo: 'Crea las sucursales', hecho: 'sucursal',
+        id: 'sucursales', permiso: 'sucursales.crear', roles: GESTION, titulo: 'Crea las sucursales', hecho: 'sucursal',
         resumen: 'Toda cita y todo horario pertenecen a una sucursal. Crea al menos una.',
         pasos: [
           'Entra a «Sucursales» y pulsa «+ Nueva sucursal».',
@@ -128,7 +131,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/sucursales', menu: 'Sucursales',
       },
       {
-        id: 'especialidades', roles: GESTION, titulo: 'Activa las especialidades', hecho: 'especialidad',
+        id: 'especialidades', permiso: 'especialidades.crear', roles: GESTION, titulo: 'Activa las especialidades', hecho: 'especialidad',
         resumen: 'Elige del catálogo general las que ofrece tu clínica.',
         pasos: [
           'Entra a «Especialidades» y pulsa «+ Activar especialidad».',
@@ -139,7 +142,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/especialidades', menu: 'Especialidades',
       },
       {
-        id: 'doctores', roles: GESTION, titulo: 'Registra a los doctores', hecho: 'doctor',
+        id: 'doctores', permiso: 'doctores.crear', roles: GESTION, titulo: 'Registra a los doctores', hecho: 'doctor',
         resumen: 'Ficha de cada especialista y, si lo necesita, su acceso al sistema.',
         pasos: [
           'Entra a «Doctores» y pulsa «+ Nuevo doctor».',
@@ -152,7 +155,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/doctores', menu: 'Doctores',
       },
       {
-        id: 'horario', roles: GESTION, titulo: 'Define el horario de cada doctor', hecho: 'horario',
+        id: 'horario', permiso: 'horarios.crear', roles: GESTION, titulo: 'Define el horario de cada doctor', hecho: 'horario',
         resumen: 'Sin horario, el doctor sale en gris y no se le pueden dar citas.',
         pasos: [
           'En «Doctores», pulsa el botón del calendario en la fila del doctor.',
@@ -166,23 +169,25 @@ const GUIA: SeccionGuia[] = [
         ruta: '/doctores', menu: 'Doctores',
       },
       {
-        id: 'usuarios', roles: GESTION, titulo: 'Da acceso a tu equipo', hecho: 'usuario',
+        id: 'usuarios', permiso: 'usuarios.crear', roles: GESTION, titulo: 'Da acceso a tu equipo', hecho: 'usuario',
         resumen: 'Cada persona entra con su propia cuenta y ve solo lo que le corresponde.',
         pasos: [
           'Entra a «Usuarios» y pulsa «+ Nuevo usuario».',
           'Escribe el correo. Si la persona ya tiene cuenta, no hace falta nombre ni contraseña.',
-          'Elige el rol: «Recepcionista», «Doctor» o «Administrador».',
+          'Elige el rol: «Recepcionista», «Doctor», «Administrador» u otro que tu clínica use.',
           'Pulsa «Guardar».',
         ],
         consejos: [
           'Recepcionista: agenda, pacientes y signos vitales. Doctor: sus citas y consultas. Administrador: toda la clínica.',
           'Cuando alguien deje de trabajar en la clínica, quítale el acceso ese mismo día.',
+          'Con «Bloquear» le cierras la entrada a una persona por un tiempo o hasta nuevo aviso. Su sesión se cierra en el momento.',
+          'Para exigirle la verificación en dos pasos, edítala y marca «Exigir la verificación en dos pasos».',
         ],
         imagenes: [img('usuarios', 'Usuarios de la clínica.')],
         ruta: '/usuarios', menu: 'Usuarios',
       },
       {
-        id: 'examenes', roles: GESTION, titulo: 'Revisa los exámenes de laboratorio', opcional: true,
+        id: 'examenes', permiso: 'examenes.crear', roles: GESTION, titulo: 'Revisa los exámenes de laboratorio', opcional: true,
         resumen: 'Ya viene un catálogo general. Agrega solo los exámenes que falten.',
         pasos: [
           'Entra a «Examenes Lab.».',
@@ -199,7 +204,7 @@ const GUIA: SeccionGuia[] = [
     descripcion: 'Comprueba tus datos y tu horario antes de atender.',
     pasos: [
       {
-        id: 'mi-horario', roles: ['doctor'], titulo: 'Revisa tu horario', hecho: 'horario',
+        id: 'mi-horario', permiso: 'horarios.crear', roles: ['doctor'], titulo: 'Revisa tu horario', hecho: 'horario',
         resumen: 'Solo te pueden dar citas en las horas que aparecen aquí.',
         pasos: [
           'Entra a «Mi Perfil» y revisa tus datos y las clínicas donde atiendes.',
@@ -217,7 +222,7 @@ const GUIA: SeccionGuia[] = [
     descripcion: 'La ficha con los datos, los antecedentes y el historial de cada persona.',
     pasos: [
       {
-        id: 'paciente-nuevo', roles: RECEPCION, titulo: 'Registra un paciente', hecho: 'paciente',
+        id: 'paciente-nuevo', permiso: 'pacientes.crear', roles: RECEPCION, titulo: 'Registra un paciente', hecho: 'paciente',
         resumen: 'Solo el nombre es obligatorio. Completa el resto cuando puedas.',
         pasos: [
           'Entra a «Pacientes» y pulsa «+ Nuevo paciente».',
@@ -244,7 +249,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/pacientes', menu: 'Pacientes',
       },
       {
-        id: 'portal', roles: GESTION, titulo: 'Invita al paciente a su portal', opcional: true, hecho: 'portal',
+        id: 'portal', permiso: 'pacientes.acceso', roles: GESTION, titulo: 'Invita al paciente a su portal', opcional: true, hecho: 'portal',
         resumen: 'El paciente podrá ver sus citas, recetas y resultados por su cuenta.',
         pasos: [
           'Comprueba que la ficha tenga su correo.',
@@ -261,7 +266,7 @@ const GUIA: SeccionGuia[] = [
     descripcion: 'La agenda: dar, buscar y cambiar citas.',
     pasos: [
       {
-        id: 'cita-nueva', roles: [...RECEPCION, 'doctor'], titulo: 'Agenda una cita', hecho: 'cita',
+        id: 'cita-nueva', permiso: 'citas.crear', roles: [...RECEPCION, 'doctor'], titulo: 'Agenda una cita', hecho: 'cita',
         resumen: 'En tres pasos, y el sistema solo ofrece las horas libres.',
         pasos: [
           'Entra a «Citas» y pulsa «+ Nueva cita».',
@@ -297,7 +302,7 @@ const GUIA: SeccionGuia[] = [
     descripcion: 'Todo se registra desde la cita. Deja el cursor sobre un botón para ver su nombre.',
     pasos: [
       {
-        id: 'signos', roles: [...CLINICO, 'recepcionista'], titulo: 'Anota los signos vitales', hecho: 'signos',
+        id: 'signos', permiso: 'signos_vitales.crear', roles: [...CLINICO, 'recepcionista'], titulo: 'Anota los signos vitales', hecho: 'signos',
         resumen: 'Se toman antes de pasar a consulta.',
         pasos: [
           'En la lista de «Citas», pulsa «Signos vitales» en la fila del paciente. Si no ves el botón, está en los tres puntos («Más acciones»).',
@@ -309,7 +314,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/citas', menu: 'Citas',
       },
       {
-        id: 'consulta', roles: CLINICO, titulo: 'Registra la consulta', hecho: 'consulta',
+        id: 'consulta', permiso: 'historia_clinica.crear', roles: CLINICO, titulo: 'Registra la consulta', hecho: 'consulta',
         resumen: 'Diagnóstico y tratamiento, con el historial del paciente a la mano.',
         pasos: [
           'En la fila de la cita, pulsa el botón «Consulta» (el de la tabla con papel).',
@@ -322,7 +327,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/citas', menu: 'Citas',
       },
       {
-        id: 'receta', roles: CLINICO, titulo: 'Haz una receta', opcional: true, hecho: 'receta',
+        id: 'receta', permiso: 'historia_clinica.crear', roles: CLINICO, titulo: 'Haz una receta', opcional: true, hecho: 'receta',
         resumen: 'El paciente también la ve en su portal.',
         pasos: [
           'En la consulta, abre la pestaña «Recetas» y pulsa «+ Nueva receta».',
@@ -334,7 +339,7 @@ const GUIA: SeccionGuia[] = [
         ruta: '/citas', menu: 'Citas',
       },
       {
-        id: 'laboratorio', roles: CLINICO, titulo: 'Pide exámenes de laboratorio', opcional: true, hecho: 'laboratorio',
+        id: 'laboratorio', permiso: 'historia_clinica.crear', roles: CLINICO, titulo: 'Pide exámenes de laboratorio', opcional: true, hecho: 'laboratorio',
         resumen: 'Se crea la orden y después se anotan los resultados en ella.',
         pasos: [
           'En la fila de la cita, abre los tres puntos («Más acciones»), elige «Exámenes de laboratorio» y pulsa «+ Nueva orden».',
@@ -351,7 +356,7 @@ const GUIA: SeccionGuia[] = [
     descripcion: 'Jornadas fuera de la clínica y números para decidir.',
     pasos: [
       {
-        id: 'campanas', roles: GESTION, titulo: 'Organiza una campaña médica', opcional: true, hecho: 'campana',
+        id: 'campanas', permiso: 'campanas.crear', roles: GESTION, titulo: 'Organiza una campaña médica', opcional: true, hecho: 'campana',
         resumen: 'Visitas a oficinas, escuelas o eventos, con sus propios doctores y citas.',
         pasos: [
           'Entra a «Campañas» y pulsa «+ Nueva campaña».',
@@ -391,6 +396,23 @@ const GUIA: SeccionGuia[] = [
         ],
         imagenes: [img('auditoria', 'Auditoría de sesiones.')],
         ruta: '/auditoria', menu: 'Auditoria',
+      },
+      {
+        id: 'roles', roles: ['super'], titulo: 'Define qué puede hacer cada rol', opcional: true,
+        resumen: 'Los roles son los mismos en todas las clínicas. Un cambio aplica de inmediato.',
+        pasos: [
+          'Entra a «Roles y permisos» y elige un rol de la lista.',
+          'Marca lo que puede hacer en cada módulo. Sin «Ver», no entra a esa pantalla.',
+          'Si hace falta, marca «Exigir la verificación en dos pasos».',
+          'Pulsa «Guardar permisos».',
+          'Para un puesto nuevo, pulsa «+ Nuevo rol», ponle nombre y copia los permisos del rol que más se parezca.',
+        ],
+        consejos: [
+          'Un rol que ya no se usa se desactiva. Solo se puede eliminar si nadie lo tiene.',
+          'En el portal del paciente no hay permisos que elegir: ve solo sus propios datos.',
+        ],
+        imagenes: [img('roles', 'Permisos de un rol.')],
+        ruta: '/roles-permisos', menu: 'Roles y permisos',
       },
       {
         id: 'politicas', roles: ['super'], titulo: 'Define contraseñas y textos legales', opcional: true,
@@ -468,18 +490,25 @@ export const NOMBRE_ROL: Record<RolGuia, string> = {
   recepcionista: 'recepcionista',
   doctor: 'doctor',
   paciente: 'paciente',
+  otro: 'parte del equipo',
 };
 
 // El mismo criterio que el menu: el portal de paciente o doctor manda sobre
 // ser super administrador.
 export function rolGuia(u: Usuario | null): RolGuia {
-  if (u?.rol === 'paciente' || u?.rol === 'doctor') return u.rol;
+  if (u?.rol === 'paciente' || u?.rol === 'doctor') return u.rol as RolGuia;
   if (u?.es_super_admin) return 'super';
-  return u?.rol === 'admin' ? 'admin' : 'recepcionista';
+  return u?.rol === 'recepcionista' ? 'recepcionista' : u?.rol === 'admin' ? 'admin' : 'otro';
 }
 
-export function guiaPara(rol: RolGuia): SeccionGuia[] {
+export function guiaPara(rol: RolGuia, puede: (permiso: string) => boolean): SeccionGuia[] {
+  // Un rol creado en Roles y permisos parte de la guia del administrador.
+  const base = rol === 'otro' ? 'admin' : rol;
+  const permitido = (p: PasoGuia) => {
+    const permiso = p.permiso ?? PERMISO_DE_RUTA[p.ruta ?? ''];
+    return rol === 'paciente' || !permiso || puede(permiso);
+  };
   return GUIA
-    .map((s) => ({ ...s, pasos: s.pasos.filter((p) => p.roles.includes(rol)) }))
+    .map((s) => ({ ...s, pasos: s.pasos.filter((p) => p.roles.includes(base) && permitido(p)) }))
     .filter((s) => s.pasos.length);
 }

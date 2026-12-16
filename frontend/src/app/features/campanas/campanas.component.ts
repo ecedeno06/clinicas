@@ -121,8 +121,6 @@ export class CampanasComponent implements OnInit {
 
   cargar(): void { this.srv.listar().subscribe((data) => this.campanas.set(data)); }
 
-  esAdmin(): boolean { return this.auth.esSuperAdmin() || this.auth.usuario()?.rol === 'admin'; }
-
   // Solo se puede editar el formulario libremente en borrador/rechazada,
   // igual que el backend.
   puedeEditarCampos(): boolean {

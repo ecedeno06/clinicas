@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
+const { rechazoGestion } = require('../utils/permisos');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
@@ -473,6 +474,8 @@ async function cambiarCorreoAcceso(req, res, next) {
     const doctor = doctorRes.rows[0];
     if (!doctor) return res.status(404).json({ mensaje: 'Doctor no encontrado' });
     if (!doctor.usuario_id) return res.status(400).json({ mensaje: 'Este doctor no tiene una cuenta de acceso vinculada' });
+    const rechazo = await rechazoGestion(req.usuario, doctor.usuario_id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     try {
       await cambiarEmailAcceso({ pool, usuarioId: doctor.usuario_id, nuevoEmail });
@@ -511,6 +514,8 @@ async function resetearPassword(req, res, next) {
     if (!doctor.tiene_acceso_esta_clinica) {
       return res.status(404).json({ mensaje: 'Este doctor no tiene acceso al sistema en esta clinica' });
     }
+    const rechazo = await rechazoGestion(req.usuario, doctor.usuario_id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     const politica = await obtenerPolitica();
     // Mismo criterio que pacientes.controller.js#resetearPassword: si el

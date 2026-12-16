@@ -73,7 +73,6 @@ export class SucursalesComponent implements OnInit {
   ngOnInit(): void { this.cargar(); }
   cargar(): void { this.srv.listar().subscribe((data) => this.sucursales.set(data)); }
 
-  esAdmin(): boolean { return this.auth.esSuperAdmin() || this.auth.usuario()?.rol === 'admin'; }
 
   abrirNuevo(): void {
     this.editando.set(null);

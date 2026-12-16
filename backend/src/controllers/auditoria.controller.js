@@ -1,4 +1,5 @@
 const { pool } = require('../config/db');
+const { olvidarSesiones } = require('../utils/accesoSesion');
 const { ZONA_HORARIA_DEFAULT } = require('../utils/zonaHoraria');
 
 // GET /api/auditoria/sesiones?desde=&hasta=&usuario_id= (solo super-admin,
@@ -72,6 +73,7 @@ async function cerrarSesiones(req, res, next) {
        returning id`,
       [ids]
     );
+    olvidarSesiones();
     res.json({ cerradas: rows.length });
   } catch (err) { next(err); }
 }

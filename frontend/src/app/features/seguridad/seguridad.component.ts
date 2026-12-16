@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
@@ -14,6 +14,10 @@ type Paso = 'inicial' | 'enrolando' | 'desactivando';
   styleUrl: './seguridad.component.css',
 })
 export class SeguridadComponent implements OnInit {
+  // El rol o la cuenta exigen el 2FA: solo se puede activar.
+  readonly obligatorio = input(false);
+  readonly activado = output<void>();
+
   usuario = signal<Usuario | null>(null);
   paso = signal<Paso>('inicial');
   cargando = signal(false);
@@ -77,6 +81,7 @@ export class SeguridadComponent implements OnInit {
         this.cargando.set(false);
         this.cancelarEnrolamiento();
         this.cargarEstado();
+        this.activado.emit();
       },
       error: (err) => {
         this.cargando.set(false);

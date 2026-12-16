@@ -49,6 +49,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
   // resetearle la contrasena) -- se fuerza el formulario, sin poder
   // cancelarlo, hasta que el usuario ponga una contrasena propia.
   cambioPasswordObligatorio = computed(() => !!this.auth.usuario()?.debe_cambiar_password);
+  // Su rol o su cuenta exigen el 2FA. Primero la contrasena, si tambien esta pendiente.
+  activar2FAObligatorio = computed(() => !this.cambioPasswordObligatorio() && !!this.auth.usuario()?.debe_activar_2fa);
   reportesAbierto = signal(false);
   sidebarColapsado = signal(localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1');
   // Menu off-canvas para pantallas angostas -- independiente de
@@ -96,6 +98,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.sessionService.init();
     this.notificaciones.iniciar();
+    this.auth.cargarPermisos().subscribe(); // por si cambiaron desde la ultima vez
 
     // Cierra el menu off-canvas de mobile al navegar -- por evento de
     // router en vez de un (click) en cada link, para no cerrarlo tambien
@@ -227,6 +230,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this.menuAbierto.set(false);
     this.panelSeguridadAbierto.set(true);
   }
+
+  // Lo que pidio la pantalla mientras faltaba el 2FA se rechazo: se carga de nuevo.
+  recargar(): void { location.reload(); }
 
   cerrarSeguridad(): void { this.panelSeguridadAbierto.set(false); }
 

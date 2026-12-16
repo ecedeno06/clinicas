@@ -18,7 +18,7 @@ export class GuiaComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly visor = viewChild.required<ElementRef<HTMLDialogElement>>('visor');
 
-  readonly rol = computed(() => NOMBRE_ROL[this.svc.rol()]);
+  readonly rol = computed(() => (this.svc.rol() === 'otro' ? 'con tu rol' : `como ${NOMBRE_ROL[this.svc.rol()]}`));
   readonly numeros = computed(() => new Map(this.svc.pasos().map((p, i) => [p.id, i + 1])));
   readonly ampliada = signal<ImagenGuia | null>(null);
   readonly generando = signal(false);

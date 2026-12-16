@@ -1,0 +1,29 @@
+:host { display: block; }
+.marco { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.lista { display: flex; flex-direction: column; gap: 6px; }
+.rol { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; text-align: left; font: inherit; color: var(--slate-900); background: var(--white); border: 1px solid var(--slate-100); border-radius: var(--radius); cursor: pointer; }
+.rol:hover { border-color: var(--slate-300); }
+.rol.elegido { border-color: var(--teal-600); background: var(--tint-teal-bg); }
+.rol-nombre { font-weight: 600; }
+.rol-datos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--slate-700); }
+.cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cabecera h2 { margin: 0; }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.peligro:not(:disabled) { color: var(--red-600); }
+.dos-pasos { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; cursor: pointer; }
+.dos-pasos input { margin-top: 3px; }
+small { display: block; font-size: 12px; font-weight: 400; color: var(--slate-500); }
+.matriz tbody th { padding: 10px 16px; border-bottom: 1px solid var(--slate-100); text-align: left; font-size: inherit; font-weight: 500; text-transform: none; letter-spacing: 0; color: inherit; }
+.matriz .grupo th { padding: 8px 16px; font-size: 12px; font-weight: 700; color: var(--slate-700); background: var(--slate-50); }
+.centro { text-align: center !important; }
+.casilla { display: inline-flex; padding: 6px 10px; cursor: pointer; }
+.otra { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; white-space: nowrap; cursor: pointer; }
+input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--teal-600); }
+.guardar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 16px; background: var(--white); border: 1px solid var(--slate-100); border-radius: var(--radius); color: var(--slate-500); }
+.guardar span { flex: 1; }
+.guardar.con-cambios { border-color: var(--amber-500); color: var(--slate-900); box-shadow: var(--shadow-md); }
+.angosto { width: 460px; }
+@media (max-width: 900px) {
+  .marco { grid-template-columns: minmax(0, 1fr); }
+  .lista { flex-direction: row; flex-wrap: wrap; }
+}

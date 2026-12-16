@@ -70,16 +70,14 @@ export class EspecialidadesComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
-    this.srv.listarCatalogoGlobal().subscribe((data) => this.catalogoGlobal.set(data));
+    if (this.auth.puede('especialidades.crear', 'especialidades.editar')) this.srv.listarCatalogoGlobal().subscribe((data) => this.catalogoGlobal.set(data));
   }
   cargar(): void { this.srv.listar().subscribe((data) => this.especialidades.set(data)); }
-
-  esAdmin(): boolean { return this.auth.esSuperAdmin() || this.auth.usuario()?.rol === 'admin'; }
 
   // Renombrar/editar la descripcion solo tiene sentido para: una privada
   // legado propia de mi clinica, o (si soy super admin) cualquier global.
   puedeEditarNombre(fila: Especialidad): boolean {
-    if (!this.esAdmin()) return false;
+    if (!this.auth.puede('especialidades.editar')) return false;
     if (!fila.empresa_id) return this.auth.esSuperAdmin();
     return fila.empresa_id === this.auth.empresaActiva()?.empresa_id;
   }
@@ -88,7 +86,7 @@ export class EspecialidadesComponent implements OnInit {
   // backend decide si eso borra la especialidad global de raiz (solo si
   // soy super admin) o solo mi propia activacion (admin normal).
   puedeQuitar(fila: Especialidad): boolean {
-    return this.esAdmin();
+    return this.auth.puede('especialidades.eliminar');
   }
 
   // ---------- Activar especialidad del catalogo global ----------

@@ -106,15 +106,6 @@ export class DoctoresComponent implements OnInit {
     return conColegiado.map((e) => `${e.nombre}: ${e.numero_colegiado}`).join(', ');
   }
 
-  esAdmin(): boolean { return this.auth.esSuperAdmin() || this.auth.usuario()?.rol === 'admin'; }
-
-  // Dar acceso al sistema (rol staff) es mas sensible que invitar-paciente
-  // (portal de solo lectura) -- por eso solo admin, a diferencia de
-  // puedeInvitarPaciente() que tambien permite doctor.
-  puedeInvitarDoctor(): boolean {
-    return this.esAdmin();
-  }
-
   async invitarAcceso(d: Doctor, confirmarVincularExistente = false): Promise<void> {
     if (!confirmarVincularExistente && !(await this.confirm.confirmar({
       titulo: '¿Enviar invitación?',
@@ -477,7 +468,7 @@ export class DoctoresComponent implements OnInit {
   // doctorHorarios.controller.js): el doctor dueno gestiona cualquiera de
   // sus bloques; un admin normal solo los de su clinica activa.
   puedeGestionarHorario(h: DoctorHorario): boolean {
-    return this.esMiPropioDoctor() || (this.esAdmin() && this.esDeClinicaActiva(h));
+    return this.esMiPropioDoctor() || (this.auth.puede('horarios.editar') && this.esDeClinicaActiva(h));
   }
 
   // ---------- Tablero tipo Teams: grilla semanal de 24 h ----------
@@ -495,7 +486,7 @@ export class DoctoresComponent implements OnInit {
   private arrastre: { dia: number; ancla: number; actual: number; col: HTMLElement } | null = null;
   arrastreVista = signal<{ dia: number; inicio: number; fin: number } | null>(null);
 
-  puedeEditarTablero(): boolean { return this.esAdmin(); }
+  puedeEditarTablero(): boolean { return this.auth.puede('horarios.editar'); }
 
   aMinutos(hora: string | null | undefined): number {
     if (!hora) return 0;

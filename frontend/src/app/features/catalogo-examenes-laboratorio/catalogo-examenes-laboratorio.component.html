@@ -8,7 +8,7 @@
 <div class="card">
   <div class="flex items-center" style="justify-content: space-between;">
     <h2 style="margin:0;">Categorias</h2>
-    @if (auth.puedeEliminar()) {
+    @if (auth.puede('examenes.crear')) {
       <button class="btn btn-accent btn-sm" (click)="abrirNuevaCategoria()">+ Agregar categoria</button>
     }
   </div>
@@ -45,10 +45,12 @@
             </td>
             <td><span class="badge" [class.badge-green]="c.activo" [class.badge-slate]="!c.activo">{{ c.activo ? 'Activa' : 'Inactiva' }}</span></td>
             <td class="table-actions">
-              @if (puedeGestionar(c)) {
+              @if (puedeGestionar(c, 'editar')) {
                 <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="$event.stopPropagation(); abrirEditarCategoria(c)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
+              }
+              @if (puedeGestionar(c, 'eliminar')) {
                 <button type="button" class="btn-icon btn-icon-danger" title="Eliminar" aria-label="Eliminar" (click)="$event.stopPropagation(); eliminarCategoria(c)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 </button>
@@ -66,7 +68,7 @@
 <div class="card mt-16">
   <div class="flex items-center" style="justify-content: space-between;">
     <h2 style="margin:0;">Examenes</h2>
-    @if (auth.puedeEliminar()) {
+    @if (auth.puede('examenes.crear')) {
       <button class="btn btn-accent btn-sm" (click)="abrirNuevoExamen()">+ Agregar examen</button>
     }
   </div>
@@ -111,10 +113,12 @@
             </td>
             <td><span class="badge" [class.badge-green]="e.activo" [class.badge-slate]="!e.activo">{{ e.activo ? 'Activo' : 'Inactivo' }}</span></td>
             <td class="table-actions">
-              @if (puedeGestionar(e)) {
+              @if (puedeGestionar(e, 'editar')) {
                 <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="abrirEditarExamen(e)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
+              }
+              @if (puedeGestionar(e, 'eliminar')) {
                 <button type="button" class="btn-icon btn-icon-danger" title="Eliminar" aria-label="Eliminar" (click)="eliminarExamen(e)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 </button>

@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
+const { rechazoGestion } = require('../utils/permisos');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
@@ -755,6 +756,8 @@ async function cambiarCorreoAcceso(req, res, next) {
     const paciente = pacienteRes.rows[0];
     if (!paciente) return res.status(404).json({ mensaje: 'Paciente no encontrado' });
     if (!paciente.usuario_id) return res.status(400).json({ mensaje: 'Este paciente no tiene una cuenta de acceso vinculada' });
+    const rechazo = await rechazoGestion(req.usuario, paciente.usuario_id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     try {
       await cambiarEmailAcceso({ pool, usuarioId: paciente.usuario_id, nuevoEmail });
@@ -897,6 +900,8 @@ async function resetearPassword(req, res, next) {
     if (!paciente.tiene_acceso_esta_clinica) {
       return res.status(404).json({ mensaje: 'Este paciente no tiene acceso al portal en esta clinica' });
     }
+    const rechazo = await rechazoGestion(req.usuario, paciente.usuario_id);
+    if (rechazo) return res.status(403).json({ mensaje: rechazo });
 
     const politica = await obtenerPolitica();
     // Si el admin escribe una contrasena a mano (ej. el correo del paciente

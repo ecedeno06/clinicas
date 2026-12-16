@@ -57,7 +57,7 @@ function documento(secciones: SeccionGuia[], rol: RolGuia, esHecho: (p: PasoGuia
     content: [
       { text: 'Gestor Clínico', fontSize: 13, bold: true, color: TEAL, margin: [0, 30, 0, 0] },
       { text: 'Guía de usuario', fontSize: 30, bold: true, color: '#0f172a', margin: [0, 6, 0, 4] },
-      { text: `Pasos para el rol de ${NOMBRE_ROL[rol]}, en el orden recomendado.`, fontSize: 12, color: '#475569', margin: [0, 0, 0, 16] },
+      { text: `${rol === 'otro' ? 'Pasos según tu rol' : `Pasos para el rol de ${NOMBRE_ROL[rol]}`}, en el orden recomendado.`, fontSize: 12, color: '#475569', margin: [0, 0, 0, 16] },
       ...indice,
       ...paginas,
     ],

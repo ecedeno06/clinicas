@@ -34,51 +34,56 @@
           </span>
           <span class="nav-label">Mis Clinicas</span>
         </a>
-      } @else if (auth.usuario()?.rol === 'doctor') {
+      } @else {
+      @if (auth.usuario()?.rol === 'doctor') {
         <a routerLink="/portal-doctor/perfil" routerLinkActive="active" title="Mi Perfil">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </span>
           <span class="nav-label">Mi Perfil</span>
         </a>
-        <a routerLink="/citas" routerLinkActive="active" title="Citas">
-          <span class="nav-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-          </span>
-          <span class="nav-label">Citas</span>
-        </a>
-      } @else {
+      }
+      @if (auth.puede('dashboard.ver')) {
       <a routerLink="/dashboard" routerLinkActive="active" title="Resumen">
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
         </span>
         <span class="nav-label">Resumen</span>
       </a>
+      }
+      @if (auth.puede('citas.ver')) {
       <a routerLink="/citas" routerLinkActive="active" title="Citas">
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         </span>
         <span class="nav-label">Citas</span>
       </a>
+      }
+      @if (auth.puede('pacientes.ver')) {
       <a routerLink="/pacientes" routerLinkActive="active" title="Pacientes">
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </span>
         <span class="nav-label">Pacientes</span>
       </a>
+      }
+      @if (auth.puede('doctores.ver')) {
       <a routerLink="/doctores" routerLinkActive="active" title="Doctores">
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V2"/><path d="M8 3H6a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-2"/><circle cx="18" cy="17" r="3"/><path d="M18 14v-3"/></svg>
         </span>
         <span class="nav-label">Doctores</span>
       </a>
+      }
+      @if (auth.puede('especialidades.ver')) {
       <a routerLink="/especialidades" routerLinkActive="active" title="Especialidades">
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.41 20.59a2 2 0 0 1-2.82 0L2 12V2h10z"/><circle cx="7" cy="7" r="1.3" fill="currentColor" stroke="none"/></svg>
         </span>
         <span class="nav-label">Especialidades</span>
       </a>
-      @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
+      }
+      @if (auth.puede('reportes.ver')) {
         <button type="button" class="nav-toggle" title="Reportes" (click)="reportesAbierto.set(!reportesAbierto())">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-6 4 3 5-8"/></svg>
@@ -109,7 +114,7 @@
           </a>
         }
       }
-      @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
+      @if (auth.puede('sucursales.ver')) {
         <a routerLink="/sucursales" routerLinkActive="active" title="Sucursales">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6 21V10l6-6 6 6v11"/><path d="M10 21v-6h4v6"/></svg>
@@ -117,7 +122,7 @@
           <span class="nav-label">Sucursales</span>
         </a>
       }
-      @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
+      @if (auth.puede('campanas.ver')) {
         <a routerLink="/campanas" routerLinkActive="active" title="Campañas">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 0 1-5.8-1.6"/></svg>
@@ -125,7 +130,7 @@
           <span class="nav-label">Campañas</span>
         </a>
       }
-      @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
+      @if (auth.puede('usuarios.ver')) {
         <a routerLink="/usuarios" routerLinkActive="active" title="Usuarios">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
@@ -133,7 +138,7 @@
           <span class="nav-label">Usuarios</span>
         </a>
       }
-      @if (auth.esSuperAdmin()) {
+      @if (auth.puedeTodo()) {
         <a routerLink="/empresas" routerLinkActive="active" title="Clinicas">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/></svg>
@@ -145,6 +150,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
           </span>
           <span class="nav-label">Antecedentes</span>
+        </a>
+        <a routerLink="/roles-permisos" routerLinkActive="active" title="Roles y permisos">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 8.15-8.15"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg>
+          </span>
+          <span class="nav-label">Roles y permisos</span>
         </a>
         <a routerLink="/politica-password" routerLinkActive="active" title="Politica de password">
           <span class="nav-icon">
@@ -171,7 +182,7 @@
           <span class="nav-label">Términos y privacidad</span>
         </a>
       }
-      @if (auth.esSuperAdmin() || auth.usuario()?.rol === 'admin') {
+      @if (auth.puede('examenes.ver')) {
         <a routerLink="/catalogo-examenes-laboratorio" routerLinkActive="active" title="Catalogo de examenes de laboratorio">
           <span class="nav-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6.5L4 18a2 2 0 0 0 1.8 2.9h12.4A2 2 0 0 0 20 18l-5-9.5V2"/><path d="M8.5 2h7"/><path d="M6.5 14h11"/></svg>
@@ -253,7 +264,7 @@
             }
             <div class="hide-mobile">
               <div>{{ auth.usuario()?.nombre }}</div>
-              <div class="text-muted" style="font-size:11px;">{{ auth.usuario()?.rol }}</div>
+              <div class="text-muted" style="font-size:11px;">{{ auth.rolNombre() }}</div>
             </div>
           </button>
 
@@ -403,7 +414,18 @@
   </div>
 }
 
-@if (panelSeguridadAbierto()) {
+@if (activar2FAObligatorio()) {
+  <div class="overlay">
+    <div class="drawer" role="dialog" aria-modal="true" aria-label="Activa la verificación en dos pasos">
+      <div class="drawer-header">
+        <h2>Activa la verificación en dos pasos</h2>
+        <button type="button" class="btn btn-outline btn-sm" (click)="auth.logout()">Salir</button>
+      </div>
+      <p class="mt-16">Tu clínica la exige para entrar con esta cuenta. Solo se configura una vez: después, al ingresar, escribirás el código que muestre tu app.</p>
+      <app-seguridad [obligatorio]="true" (activado)="recargar()"></app-seguridad>
+    </div>
+  </div>
+} @else if (panelSeguridadAbierto()) {
   <div class="overlay">
     <div class="drawer">
       <div class="drawer-header">

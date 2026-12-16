@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap, shareReplay, finalize, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Usuario, EmpresaSeleccionable } from '../models/models';
 
@@ -35,6 +35,24 @@ const STORAGE_KEY = 'clinica_auth';
 // solo para el cronometro de "tiempo conectado" del header, no tiene
 // relacion con la expiracion real del token.
 const SESSION_START_KEY = 'clinica_session_start';
+// Permisos de la ultima sesion, para pintar el menu sin esperar al servidor.
+const PERMISOS_KEY = 'clinica_permisos';
+
+interface PermisosSesion { sesion: string; rol_nombre: string | null; permisos: string[] }
+
+// Pantallas en el orden del menu y el permiso que pide cada una.
+export const PERMISO_DE_RUTA: Record<string, string> = {
+  '/dashboard': 'dashboard.ver',
+  '/citas': 'citas.ver',
+  '/pacientes': 'pacientes.ver',
+  '/doctores': 'doctores.ver',
+  '/especialidades': 'especialidades.ver',
+  '/reportes/citas': 'reportes.ver',
+  '/sucursales': 'sucursales.ver',
+  '/campanas': 'campanas.ver',
+  '/usuarios': 'usuarios.ver',
+  '/catalogo-examenes-laboratorio': 'examenes.ver',
+};
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -123,7 +141,7 @@ export class AuthService {
       // A diferencia de un login real, un refresh NO reinicia
       // SESSION_START_KEY -- el cronometro de "tiempo conectado" del
       // header debe seguir contando desde el login original.
-      tap((res) => this.guardarTokens(res)),
+      tap((res) => { this.guardarTokens(res); this.cargarPermisos().subscribe(); }),
       shareReplay(1),
       finalize(() => { this.refrescando$ = null; })
     );
@@ -138,6 +156,7 @@ export class AuthService {
 
   private guardarSesionFinal(res: LoginResponse): void {
     this.guardarTokens(res);
+    this.cargandoPermisos$ = null; // si habia una carga en curso, era de otra sesion
     localStorage.setItem(SESSION_START_KEY, String(Date.now()));
   }
 
@@ -152,18 +171,69 @@ export class AuthService {
     }
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(SESSION_START_KEY);
+    localStorage.removeItem(PERMISOS_KEY);
+    this._permisos.set(null);
+    this.cargandoPermisos$ = null;
     this._usuario.set(null);
     this._seleccionPendiente.set(null);
     this.router.navigate(['/login']);
   }
 
-  puedeEditar(): boolean {
+  // ---------- Permisos (matriz de Roles y permisos) ----------
+  // Aqui solo deciden que se muestra: el backend valida cada peticion.
+
+  private readonly _permisos = signal<PermisosSesion | null>(this.leerPermisosGuardados());
+  private readonly idSesion = computed(() => { const u = this._usuario(); return u ? [u.id, u.empresa_id, u.rol].join(':') : ''; });
+  // Nunca los de la sesion anterior.
+  private readonly vigentes = computed(() => { const p = this._permisos(); return p && p.sesion === this.idSesion() ? p : null; });
+  private readonly conjunto = computed(() => new Set(this.vigentes()?.permisos));
+  readonly rolNombre = computed(() => this.vigentes()?.rol_nombre ?? this.usuario()?.rol ?? '');
+  private cargandoPermisos$: Observable<boolean> | null = null;
+
+  // Super-admin con rol de administrador: todo. Si entro con otro de sus
+  // roles (ej. doctor), vale lo de ese rol.
+  puedeTodo(): boolean {
     const rol = this.usuario()?.rol;
-    return this.esSuperAdmin() || rol === 'admin' || rol === 'recepcionista';
+    return this.esSuperAdmin() && (!rol || rol === 'admin');
   }
 
-  puedeEliminar(): boolean {
-    return this.esSuperAdmin() || this.usuario()?.rol === 'admin';
+  // Alcanza con uno: puede('citas.ver', 'reportes.ver').
+  puede(...permisos: string[]): boolean {
+    return this.puedeTodo() || permisos.some((p) => this.conjunto().has(p));
+  }
+
+  // Espera los permisos si todavia no se conocen; false si no se pudieron cargar.
+  permisosListos(): Observable<boolean> {
+    return this.vigentes() || this.puedeTodo() ? of(true) : this.cargarPermisos();
+  }
+
+  cargarPermisos(): Observable<boolean> {
+    if (this.cargandoPermisos$) return this.cargandoPermisos$;
+    const sesion = this.idSesion();
+    this.cargandoPermisos$ = this.http.get<{ rol_nombre: string | null; permisos: string[] }>(`${environment.apiUrl}/seguridad/mis-permisos`).pipe(
+      map((r) => {
+        const p = { sesion, ...r };
+        localStorage.setItem(PERMISOS_KEY, JSON.stringify(p));
+        this._permisos.set(p);
+        return true;
+      }),
+      catchError(() => of(false)),
+      finalize(() => { this.cargandoPermisos$ = null; }),
+      shareReplay(1)
+    );
+    return this.cargandoPermisos$;
+  }
+
+  private leerPermisosGuardados(): PermisosSesion | null {
+    try { return JSON.parse(localStorage.getItem(PERMISOS_KEY) || 'null'); } catch { return null; }
+  }
+
+  // Primera pantalla que le toca segun su rol.
+  rutaInicio(): string {
+    const rol = this.usuario()?.rol;
+    if (rol === 'paciente') return '/portal/perfil';
+    if (rol === 'doctor') return '/portal-doctor/perfil';
+    return Object.keys(PERMISO_DE_RUTA).find((r) => this.puede(PERMISO_DE_RUTA[r])) ?? '/guia';
   }
 
   actualizarAvatar(avatar: string | null): Observable<Usuario> {
@@ -215,6 +285,9 @@ export class AuthService {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...actual, usuario: usuarioActualizado }));
     this._usuario.set(usuarioActualizado);
   }
+
+  // Igual que el anterior, cuando el rol o la cuenta exigen el 2FA.
+  marcarActivar2FAObligatorio(): void { this.guardarUsuarioActualizado({ debe_activar_2fa: true } as Usuario); }
 
   // GET /auth/pista -- publico, sin autenticacion (se usa desde la
   // pantalla de login antes de iniciar sesion).
@@ -287,8 +360,16 @@ export class AuthService {
   // para poder pedir la recuperacion de 2FA por correo (ver
   // solicitarRecuperacion2FA). Siempre se pide en blanco -- nunca se
   // reutiliza una frase anterior.
-  enable2FA(secret: string, code: string, fraseReto: string): Observable<{ mensaje: string }> {
-    return this.http.post<{ mensaje: string }>(`${environment.apiUrl}/auth/2fa/enable`, { secret, code, frase_reto: fraseReto });
+  // Devuelve un token que ya no exige activarlo.
+  enable2FA(secret: string, code: string, fraseReto: string): Observable<{ mensaje: string; token?: string }> {
+    return this.http.post<{ mensaje: string; token?: string }>(`${environment.apiUrl}/auth/2fa/enable`, { secret, code, frase_reto: fraseReto }).pipe(
+      tap(({ token }) => {
+        if (!token) return;
+        const actual = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...actual, token }));
+        this.guardarUsuarioActualizado({ debe_activar_2fa: false, two_factor_enabled: true } as Usuario);
+      })
+    );
   }
 
   disable2FA(code: string): Observable<{ mensaje: string }> {

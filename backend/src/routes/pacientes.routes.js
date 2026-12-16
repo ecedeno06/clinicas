@@ -1,41 +1,41 @@
 const router = require('express').Router();
 const ctrl = require('../controllers/pacientes.controller');
 const antecedentesCtrl = require('../controllers/pacienteAntecedentes.controller');
-const { requireAuth, requireEmpresa, requireRol } = require('../middleware/auth');
+const { requireAuth, requireEmpresa, requirePermiso } = require('../middleware/auth');
 
 // Este router es de gestion clinica (staff): el rol 'paciente' no accede
 // aqui, solo a su propio portal (ver portalPaciente.routes.js).
-router.use(requireAuth, requireEmpresa, requireRol('admin', 'doctor', 'recepcionista'));
+router.use(requireAuth, requireEmpresa);
 
-router.get('/', ctrl.listar);
-router.get('/buscar', ctrl.buscarPorIdentificacion);
-router.get('/:id', ctrl.obtener);
-router.get('/:id/historial', ctrl.historial);
-router.get('/:id/signos-vitales-historial', ctrl.signosVitalesHistorial);
-router.get('/:id/laboratorio-historial', ctrl.laboratorioHistorial);
-router.get('/:id/recetas-historial', ctrl.recetasHistorial);
+router.get('/', requirePermiso('pacientes.ver', 'citas.ver', 'dashboard.ver'), ctrl.listar);
+router.get('/buscar', requirePermiso('pacientes.ver', 'citas.ver'), ctrl.buscarPorIdentificacion);
+router.get('/:id', requirePermiso('pacientes.ver', 'citas.ver'), ctrl.obtener);
+router.get('/:id/historial', requirePermiso('historial.ver'), ctrl.historial);
+router.get('/:id/signos-vitales-historial', requirePermiso('signos_vitales.ver'), ctrl.signosVitalesHistorial);
+router.get('/:id/laboratorio-historial', requirePermiso('historial.ver', 'historia_clinica.ver'), ctrl.laboratorioHistorial);
+router.get('/:id/recetas-historial', requirePermiso('historial.ver', 'historia_clinica.ver'), ctrl.recetasHistorial);
 // Antecedentes patologicos del paciente (catalogo global, migracion 036):
-// cualquiera de la clinica puede listar/agregar, pero editar/eliminar un
+// ademas del permiso, editar/eliminar un
 // antecedente puntual esta restringido a quien lo creo -- ver
 // paciente-antecedentes/:id en pacienteAntecedentes.routes.js.
-router.get('/:id/antecedentes', antecedentesCtrl.listar);
-router.post('/:id/antecedentes', antecedentesCtrl.crear);
-router.post('/', requireRol('admin', 'recepcionista'), ctrl.crear);
+router.get('/:id/antecedentes', requirePermiso('antecedentes.ver'), antecedentesCtrl.listar);
+router.post('/:id/antecedentes', requirePermiso('antecedentes.crear'), antecedentesCtrl.crear);
+router.post('/', requirePermiso('pacientes.crear'), ctrl.crear);
 // Un paciente que YA es usuario del ecosistema (usuario_id, sin importar
 // en que clinica se invito) solo lo puede modificar el propio paciente
 // (portal-paciente.routes.js, ruta separada) o el super admin -- el staff
 // normal puede seguir editando un paciente que todavia no tiene acceso al
 // portal en ninguna clinica. El chequeo puntual (depende del registro, no
 // solo del rol) vive dentro de ctrl.actualizar().
-router.put('/:id', requireRol('admin', 'recepcionista'), ctrl.actualizar);
-router.delete('/:id', requireRol('admin'), ctrl.eliminar);
-router.post('/:id/invitar', requireRol('admin', 'doctor'), ctrl.invitar);
-router.delete('/:id/invitar', requireRol('admin', 'doctor'), ctrl.desinvitar);
+router.put('/:id', requirePermiso('pacientes.editar'), ctrl.actualizar);
+router.delete('/:id', requirePermiso('pacientes.eliminar'), ctrl.eliminar);
+router.post('/:id/invitar', requirePermiso('pacientes.acceso'), ctrl.invitar);
+router.delete('/:id/invitar', requirePermiso('pacientes.acceso'), ctrl.desinvitar);
 // Corregir el correo de LOGIN (no el de contacto) es mas sensible que
-// invitar/resetear password -- se restringe a admin.
-router.put('/:id/correo-acceso', requireRol('admin'), ctrl.cambiarCorreoAcceso);
-router.post('/:id/resetear-password', requireRol('admin', 'doctor'), ctrl.resetearPassword);
-router.post('/:id/consentimiento-datos', requireRol('admin'), ctrl.solicitarConsentimientoDatos);
-router.delete('/:id/consentimiento-datos', requireRol('admin'), ctrl.rechazarConsentimientoDatos);
+// invitar/resetear password -- tiene su propio permiso.
+router.put('/:id/correo-acceso', requirePermiso('pacientes.datos_acceso'), ctrl.cambiarCorreoAcceso);
+router.post('/:id/resetear-password', requirePermiso('pacientes.acceso'), ctrl.resetearPassword);
+router.post('/:id/consentimiento-datos', requirePermiso('pacientes.datos_acceso'), ctrl.solicitarConsentimientoDatos);
+router.delete('/:id/consentimiento-datos', requirePermiso('pacientes.datos_acceso'), ctrl.rechazarConsentimientoDatos);
 
 module.exports = router;

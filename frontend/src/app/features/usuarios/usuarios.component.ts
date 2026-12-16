@@ -2,9 +2,10 @@ import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UsuariosService } from '../../core/services/usuarios.service';
+import { SeguridadService } from '../../core/services/seguridad.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PoliticaPasswordService } from '../../core/services/politicaPassword.service';
-import { Usuario, Rol, PoliticaPassword } from '../../core/models/models';
+import { Usuario, Rol, RolSeguridad, PoliticaPassword } from '../../core/models/models';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { PasswordChecklistComponent } from '../../core/components/password-checklist/password-checklist.component';
 import { construirValidadorPolitica, generarPasswordSegunPolitica } from '../../core/utils/password.util';
@@ -22,7 +23,21 @@ export class UsuariosComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
 
+  private readonly seguridad = inject(SeguridadService);
+
   usuarios = signal<Usuario[]>([]);
+
+  // ---------- Roles ----------
+  private readonly rolesAsignables = signal<Pick<RolSeguridad, 'codigo' | 'nombre'>[]>([]);
+  // Al editar, incluye el que ya tiene aunque este desactivado o no se pueda dar.
+  readonly roles = computed(() => {
+    const actual = this.editando()?.rol;
+    const lista = this.rolesAsignables();
+    return actual && !lista.some((r) => r.codigo === actual) ? [...lista, { codigo: actual, nombre: this.nombreRol(actual) }] : lista;
+  });
+  nombreRol(codigo: string): string {
+    return this.rolesAsignables().find((r) => r.codigo === codigo)?.nombre ?? this.usuarios().find((u) => u.rol === codigo)?.rol_nombre ?? codigo;
+  }
   panelAbierto = signal(false);
   editando = signal<Usuario | null>(null);
   usuarioExistente = signal<{ nombre: string } | null>(null);
@@ -47,7 +62,7 @@ export class UsuariosComponent implements OnInit {
     return this.usuarios().filter((u) => {
       if (nombre && !(u.nombre ?? '').toLowerCase().includes(nombre)) return false;
       if (email && !u.email.toLowerCase().includes(email)) return false;
-      if (rol && !(u.rol ?? '').toLowerCase().includes(rol)) return false;
+      if (rol && !(u.rol ? this.nombreRol(u.rol) : '').toLowerCase().includes(rol)) return false;
       return true;
     });
   });
@@ -60,6 +75,7 @@ export class UsuariosComponent implements OnInit {
     acepta_whatsapp: [false],
     rol: ['recepcionista' as Rol],
     activo: [true],
+    exige_2fa: [false],
     es_super_admin: [false],
     acepta_correo_super_admin: [true],
   });
@@ -77,6 +93,7 @@ export class UsuariosComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    this.seguridad.rolesAsignables().subscribe((r) => this.rolesAsignables.set(r));
     this.politicaPasswordSrv.obtener().subscribe({
       next: (p) => {
         this.politica.set(p);
@@ -100,7 +117,7 @@ export class UsuariosComponent implements OnInit {
     this.usuarioExistente.set(null);
     this.verPassword.set(false);
     this.passwordGenerada.set(false);
-    this.form.reset({ rol: 'recepcionista', activo: true, es_super_admin: false, acepta_correo_super_admin: true });
+    this.form.reset({ rol: 'recepcionista', activo: true, exige_2fa: false, es_super_admin: false, acepta_correo_super_admin: true });
     // nombre/password no son obligatorios aqui: si el email ya existe en el
     // sistema (otra clinica), el backend solo lo asocia a esta clinica (como
     // recepcionista por defecto; el rol se ajusta despues editando).
@@ -179,6 +196,43 @@ export class UsuariosComponent implements OnInit {
     this.srv.eliminar(u.id, u.rol ?? undefined).subscribe({
       next: () => { this.toast.exito('Usuario quitado de la clínica.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al usuario'),
+    });
+  }
+
+  // A un super administrador solo lo gestiona otro (el servidor tambien lo rechaza).
+  puedeTocar(u: Usuario): boolean { return this.auth.esSuperAdmin() || !u.es_super_admin; }
+
+  // ---------- Bloqueo ----------
+  readonly duraciones = [
+    { minutos: 60, texto: '1 hora' },
+    { minutos: 60 * 24, texto: '1 día' },
+    { minutos: 60 * 24 * 7, texto: '7 días' },
+    { minutos: 60 * 24 * 30, texto: '30 días' },
+    { minutos: null, texto: 'Hasta que alguien lo desbloquee' },
+  ];
+  bloqueando = signal<Usuario | null>(null);
+  minutosBloqueo: number | null = 60;
+  enviandoBloqueo = signal(false);
+
+  abrirBloqueo(u: Usuario): void {
+    this.minutosBloqueo = 60;
+    this.bloqueando.set(u);
+  }
+
+  bloquear(): void {
+    const u = this.bloqueando()!;
+    this.enviandoBloqueo.set(true);
+    this.srv.bloquear(u.id, this.minutosBloqueo).subscribe({
+      next: () => { this.enviandoBloqueo.set(false); this.bloqueando.set(null); this.toast.exito(`${u.nombre} ya no puede entrar.`); this.cargar(); },
+      error: (err) => { this.enviandoBloqueo.set(false); this.toast.errorHttp(err, 'No se pudo bloquear al usuario'); },
+    });
+  }
+
+  async desbloquear(u: Usuario): Promise<void> {
+    if (!(await this.confirm.confirmar({ titulo: `¿Desbloquear a ${u.nombre}?`, mensaje: 'Podrá entrar de nuevo con su contraseña de siempre.', aceptar: 'Desbloquear' }))) return;
+    this.srv.desbloquear(u.id).subscribe({
+      next: () => { this.toast.exito('Usuario desbloqueado.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo desbloquear al usuario'),
     });
   }
 

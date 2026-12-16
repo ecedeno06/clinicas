@@ -3,7 +3,7 @@
     <h1>Especialidades</h1>
     <div class="desc">Especialidades de tu clinica: activadas del catalogo global, mas las que ya tenias creadas</div>
   </div>
-  @if (esAdmin()) {
+  @if (auth.puede('especialidades.crear')) {
     <div class="flex gap-8">
       <button class="btn btn-accent" (click)="abrirActivar()">+ Activar especialidad</button>
       @if (auth.esSuperAdmin()) {

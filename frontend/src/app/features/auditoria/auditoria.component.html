@@ -96,7 +96,7 @@
                   [class.badge-slate]="s.motivo_salida === 'logout_usuario'"
                   [class.badge-amber]="s.motivo_salida === 'inactividad' || s.motivo_salida === 'expirada_sin_cerrar'"
                   [class.badge-violet]="s.motivo_salida === 'reset_password' || s.motivo_salida === 'cambio_email' || s.motivo_salida === 'recuperacion_2fa'"
-                  [class.badge-red]="s.motivo_salida === 'cerrada_por_admin'">
+                  [class.badge-red]="['cerrada_por_admin', 'usuario_bloqueado', 'usuario_desactivado', 'cambio_de_rol', 'acceso_revocado'].includes(s.motivo_salida)">
                   {{ motivoEtiqueta(s.motivo_salida) }}
                 </span>
               </td>

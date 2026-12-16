@@ -27,5 +27,6 @@ router.use('/notificaciones', require('./notificaciones.routes'));
 router.use('/logs', require('./logs.routes'));
 router.use('/legales', require('./legales.routes'));
 router.use('/guia', require('./guia.routes'));
+router.use('/seguridad', require('./seguridad.routes'));
 
 module.exports = router;

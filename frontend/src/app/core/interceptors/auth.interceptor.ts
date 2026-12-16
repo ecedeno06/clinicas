@@ -30,6 +30,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => err);
       }
 
+      // Mismo caso, con la verificacion en dos pasos obligatoria.
+      if (err.status === 403 && (err.error as { requiereActivar2FA?: boolean } | null)?.requiereActivar2FA) {
+        auth.marcarActivar2FAObligatorio();
+        return throwError(() => err);
+      }
+
       // El access token dura poco a proposito (ver JWT_EXPIRES_IN) -- si
       // vencio a mitad de una sesion activa, se intenta renovar una sola
       // vez con el refresh token y se reintenta la peticion original.

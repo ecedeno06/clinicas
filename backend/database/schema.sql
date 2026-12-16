@@ -69,9 +69,81 @@ create table if not exists usuarios (
     -- admin conoce esa contrasena, es temporal); se limpia sola cuando el
     -- usuario la cambia el mismo via /auth/password.
     debe_cambiar_password boolean not null default false,
+    -- Bloqueo: bloqueado_en con bloqueado_hasta nulo = hasta que se desbloquee.
+    bloqueado_en    timestamptz,
+    bloqueado_hasta timestamptz,
+    -- Obliga a activar el 2FA para entrar (tambien puede exigirlo el rol).
+    exige_2fa       boolean not null default false,
     created_at      timestamptz not null default now(),
     updated_at      timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------
+-- Tablas: roles y rol_permisos. Un rol dice que puede hacer la
+-- persona en cada modulo; los edita el super-admin en Seguridad.
+-- ---------------------------------------------------------
+create table if not exists roles (
+    codigo      text primary key check (codigo ~ '^[a-z][a-z0-9_]{1,39}$'),
+    nombre      text not null,
+    -- De sistema: el codigo tiene logica propia para estos, no se borran ni desactivan.
+    es_sistema  boolean not null default false,
+    activo      boolean not null default true,
+    exige_2fa   boolean not null default false,
+    created_at  timestamptz not null default now(),
+    updated_at  timestamptz not null default now()
+);
+create unique index if not exists uq_roles_nombre on roles (lower(nombre));
+
+-- modulo y accion salen del catalogo de src/utils/permisos.js.
+create table if not exists rol_permisos (
+    rol     text not null references roles(codigo) on delete cascade,
+    modulo  text not null,
+    accion  text not null,
+    primary key (rol, modulo, accion)
+);
+
+insert into roles (codigo, nombre, es_sistema) values
+    ('admin', 'Administrador', true),
+    ('doctor', 'Doctor', true),
+    ('recepcionista', 'Recepcionista', true),
+    ('paciente', 'Paciente', true)
+on conflict (codigo) do nothing;
+
+-- Solo la primera vez.
+insert into rol_permisos (rol, modulo, accion)
+select v.rol, v.modulo, unnest(string_to_array(v.acciones, ','))
+from (values
+    ('admin', 'dashboard', 'ver'),
+    ('admin', 'citas', 'ver,crear,editar,eliminar'),
+    ('admin', 'signos_vitales', 'ver,crear,editar'),
+    ('admin', 'historia_clinica', 'ver,crear,editar,eliminar'),
+    ('admin', 'antecedentes', 'ver,crear,editar,eliminar'),
+    ('admin', 'historial', 'ver'),
+    ('admin', 'pacientes', 'ver,crear,editar,eliminar,acceso,datos_acceso'),
+    ('admin', 'doctores', 'ver,crear,editar,eliminar,acceso'),
+    ('admin', 'horarios', 'crear,editar,eliminar'),
+    ('admin', 'especialidades', 'ver,crear,editar,eliminar'),
+    ('admin', 'sucursales', 'ver,crear,editar'),
+    ('admin', 'campanas', 'ver,crear,editar'),
+    ('admin', 'examenes', 'ver,crear,editar,eliminar'),
+    ('admin', 'usuarios', 'ver,crear,editar,eliminar,bloquear'),
+    ('admin', 'reportes', 'ver'),
+    ('recepcionista', 'dashboard', 'ver'),
+    ('recepcionista', 'citas', 'ver,crear,editar'),
+    ('recepcionista', 'signos_vitales', 'ver,crear,editar'),
+    ('recepcionista', 'antecedentes', 'ver,crear,editar,eliminar'),
+    ('recepcionista', 'historial', 'ver'),
+    ('recepcionista', 'pacientes', 'ver,crear,editar'),
+    ('recepcionista', 'doctores', 'ver'),
+    ('recepcionista', 'especialidades', 'ver'),
+    ('doctor', 'citas', 'ver,crear,editar'),
+    ('doctor', 'signos_vitales', 'ver,crear,editar'),
+    ('doctor', 'historia_clinica', 'ver,crear,editar,eliminar'),
+    ('doctor', 'antecedentes', 'ver,crear,editar,eliminar'),
+    ('doctor', 'historial', 'ver'),
+    ('doctor', 'horarios', 'crear,editar,eliminar')
+) as v(rol, modulo, acciones)
+where not exists (select 1 from rol_permisos);
 
 -- ---------------------------------------------------------
 -- Tabla: usuarios_empresas_rol (relacion N:M usuario <-> clinica,
@@ -81,7 +153,7 @@ create table if not exists usuarios_empresas_rol (
     id              uuid primary key default gen_random_uuid(),
     usuario_id      uuid not null references usuarios(id) on delete cascade,
     empresa_id      uuid not null references empresas(id) on delete cascade,
-    rol             text not null check (rol in ('admin', 'doctor', 'recepcionista', 'paciente')) default 'recepcionista',
+    rol             text not null default 'recepcionista' constraint fk_usuarios_empresas_rol_rol references roles(codigo),
     created_at      timestamptz not null default now(),
     updated_at      timestamptz not null default now()
     -- Un mismo usuario puede tener a lo sumo un rol de staff Y a lo sumo
@@ -699,7 +771,7 @@ create table if not exists sesiones (
     empresa_nombre    text,
     sucursal_id       uuid references sucursales(id) on delete set null,
     sucursal_nombre   text,
-    rol               text check (rol is null or rol in ('admin', 'doctor', 'recepcionista', 'paciente')),
+    rol               text,
     token             text not null unique,
     activo            boolean not null default true,
     razon_salida      text,
@@ -982,7 +1054,7 @@ do $$
 declare
     t text;
 begin
-    foreach t in array array['empresas','usuarios','usuarios_empresas_rol','especialidades','pacientes','pacientes_empresas','direcciones_paciente','sucursales','contactos_sucursal','aseguradoras','doctores','doctor_especialidades','doctor_horarios','campanas','campana_doctores','citas','historias_clinicas','signos_vitales','recetas','ordenes_laboratorio','sesiones','parametros_logs','textos_legales']
+    foreach t in array array['empresas','usuarios','roles','usuarios_empresas_rol','especialidades','pacientes','pacientes_empresas','direcciones_paciente','sucursales','contactos_sucursal','aseguradoras','doctores','doctor_especialidades','doctor_horarios','campanas','campana_doctores','citas','historias_clinicas','signos_vitales','recetas','ordenes_laboratorio','sesiones','parametros_logs','textos_legales']
     loop
         execute format('drop trigger if exists trg_set_updated_at on %I', t);
         execute format('create trigger trg_set_updated_at before update on %I for each row execute function set_updated_at()', t);

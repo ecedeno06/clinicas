@@ -740,7 +740,7 @@ export class CitasComponent implements OnInit {
     this.examenesLabCatalogoSrv.listar().subscribe((data) => this.examenesLabCatalogo.set(data));
     this.sucursalesSrv.listar().subscribe((data) => this.sucursales.set(data.filter((s) => s.activo)));
     this.especialidadesSrv.listar().subscribe((data) => this.especialidades.set(data.filter((e) => e.activo)));
-    this.campanasSrv.listar().subscribe((data) => {
+    if (this.auth.puede('campanas.ver')) this.campanasSrv.listar().subscribe((data) => {
       this.campanasElegibles.set(data.filter((c) => c.estado === 'aprobada' || c.estado === 'en_curso'));
     });
 
@@ -1131,15 +1131,11 @@ export class CitasComponent implements OnInit {
   }
 
   puedeVerHistoria(): boolean {
-    const rol = this.auth.usuario()?.rol;
-    return this.auth.esSuperAdmin() || rol === 'admin' || rol === 'doctor';
+    return this.auth.puede('historia_clinica.ver');
   }
 
-  // auth.puedeEditar() (admin/recepcionista/super admin) no incluye
-  // 'doctor' a proposito -- es el gate generico que tambien usan Pacientes
-  // y Catalogo de examenes de laboratorio, donde un doctor no deberia
-  // poder editar. Aca, en Citas, un doctor SI puede editar (y cambiar
-  // estado), pero solo de SUS PROPIAS citas. cargar()/cargarCalendario()
+  // Con el permiso se edita (y se cambia el estado de) cualquier cita; un
+  // doctor, solo de SUS PROPIAS citas. cargar()/cargarCalendario()
   // ya piden al backend solo sus propias citas, asi que en la practica
   // c.doctor_id siempre es el suyo -- este chequeo por fila es la misma
   // regla aplicada donde se decide mostrar el boton, en vez de confiar en
@@ -1147,8 +1143,8 @@ export class CitasComponent implements OnInit {
   // que alguien edite otra cita llamando la API directo, vive en el
   // backend -- ver citas.controller.js#actualizar).
   puedeEditarCita(c: Cita): boolean {
-    if (this.auth.puedeEditar()) return true;
-    return this.auth.usuario()?.rol === 'doctor' && c.doctor_id === this.miDoctorId();
+    if (!this.auth.puede('citas.editar')) return false;
+    return this.auth.usuario()?.rol !== 'doctor' || c.doctor_id === this.miDoctorId();
   }
 
   // Mismo criterio que puedeEditarCita(), pero para el boton "+ Nueva
@@ -1157,7 +1153,7 @@ export class CitasComponent implements OnInit {
   // abrirNuevo()/plantilla), y el backend fuerza doctor_id al propio de
   // todos modos (crear()).
   puedeCrearCita(): boolean {
-    return this.auth.puedeEditar() || this.auth.usuario()?.rol === 'doctor';
+    return this.auth.puede('citas.crear');
   }
 
   // La cita no se llego a atender: no tiene sentido esperar que aparezca
@@ -1168,8 +1164,7 @@ export class CitasComponent implements OnInit {
   }
 
   puedeRegistrarSignos(): boolean {
-    const rol = this.auth.usuario()?.rol;
-    return this.auth.esSuperAdmin() || rol === 'admin' || rol === 'doctor' || rol === 'recepcionista';
+    return this.auth.puede('signos_vitales.ver');
   }
 
   // Solo quien creo la receta puede editarla/eliminarla. Las recetas de

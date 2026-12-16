@@ -13,7 +13,8 @@ export class GuiaService {
   private readonly auth = inject(AuthService);
 
   readonly rol = computed(() => rolGuia(this.auth.usuario()));
-  readonly secciones = computed(() => guiaPara(this.rol()));
+  // De los pasos de su rol, los que sus permisos le dejan hacer.
+  readonly secciones = computed(() => guiaPara(this.rol(), (permiso) => this.auth.puede(permiso)));
   readonly pasos = computed(() => this.secciones().flatMap((s) => s.pasos));
 
   readonly progreso = signal<ProgresoGuia>({});

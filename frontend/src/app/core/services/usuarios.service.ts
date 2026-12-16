@@ -22,6 +22,10 @@ export class UsuariosService {
     return this.http.get<{ existe: boolean; nombre?: string }>(`${this.base}/buscar`, { params: { email } });
   }
 
+  // minutos null = hasta que alguien lo desbloquee.
+  bloquear(id: string, minutos: number | null): Observable<Usuario> { return this.http.put<Usuario>(`${this.base}/${id}/bloqueo`, { bloquear: true, minutos }); }
+  desbloquear(id: string): Observable<Usuario> { return this.http.put<Usuario>(`${this.base}/${id}/bloqueo`, { bloquear: false }); }
+
   resetearPassword(id: string): Observable<{ mensaje: string }> {
     return this.http.post<{ mensaje: string }>(`${this.base}/${id}/resetear-password`, {});
   }

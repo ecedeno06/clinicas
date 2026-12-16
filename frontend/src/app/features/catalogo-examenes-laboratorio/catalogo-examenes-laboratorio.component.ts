@@ -159,8 +159,8 @@ export class CatalogoExamenesLaboratorioComponent implements OnInit {
   // la clinica activa la gestiona cualquier admin de esa clinica (o un
   // super admin); una fila de otra clinica no deberia ni llegar en el
   // listado, pero por si acaso tambien se oculta aqui.
-  puedeGestionar(fila: { empresa_id?: string | null }): boolean {
-    if (!this.auth.puedeEliminar()) return false;
+  puedeGestionar(fila: { empresa_id?: string | null }, accion: 'editar' | 'eliminar'): boolean {
+    if (!this.auth.puede(`examenes.${accion}`)) return false;
     if (!fila.empresa_id) return this.auth.esSuperAdmin();
     return fila.empresa_id === this.auth.empresaActiva()?.empresa_id;
   }
