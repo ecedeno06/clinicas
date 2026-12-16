@@ -1,4 +1,5 @@
 const { pool } = require('../config/db');
+const { ZONA_HORARIA_DEFAULT } = require('../utils/zonaHoraria');
 
 // GET /api/auditoria/sesiones?desde=&hasta=&usuario_id= (solo super-admin,
 // ver requireSuperAdmin en las rutas). La tabla sesiones es global (no
@@ -18,8 +19,11 @@ async function listarSesiones(req, res, next) {
     const { desde, hasta, usuario_id } = req.query;
     const condiciones = [];
     const valores = [];
-    if (desde) { valores.push(desde); condiciones.push(`s.created_at::date >= $${valores.length}`); }
-    if (hasta) { valores.push(hasta); condiciones.push(`s.created_at::date <= $${valores.length}`); }
+    // El dia es el de Panama, no el de la base (UTC): si no, lo iniciado
+    // despues de las 7pm cae en la fecha de manana y no sale al buscar hoy.
+    const dia = `(s.created_at at time zone '${ZONA_HORARIA_DEFAULT}')::date`;
+    if (desde) { valores.push(desde); condiciones.push(`${dia} >= $${valores.length}`); }
+    if (hasta) { valores.push(hasta); condiciones.push(`${dia} <= $${valores.length}`); }
     if (usuario_id) { valores.push(usuario_id); condiciones.push(`s.usuario_id = $${valores.length}`); }
     const where = condiciones.length ? `where ${condiciones.join(' and ')}` : '';
 

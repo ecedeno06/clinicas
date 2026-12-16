@@ -1,0 +1,78 @@
+<section aria-label="Indicadores de las sesiones mostradas">
+  <div class="pastillas">
+    <div class="stat-card">
+      <div class="label">Sesiones</div>
+      <div class="value">{{ sesiones().length }}</div>
+      <div class="sub">{{ enCurso() }} en curso</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Tiempo total</div>
+      <div class="value">{{ duracion(total()) }}</div>
+      <div class="sub">Suma de las sesiones</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Duración promedio</div>
+      <div class="value">{{ duracion(promedio()) }}</div>
+      <div class="sub">La más larga: {{ duracion(masLarga()?.duracion_segundos ?? null) }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Usuario con más tiempo</div>
+      <div class="value nombre" [title]="porUsuario().at(0)?.nombre ?? ''">{{ porUsuario().at(0)?.nombre ?? '-' }}</div>
+      @if (porUsuario().at(0); as u) { <div class="sub">{{ u.etiqueta }} · {{ parte(u.valor, total()) }} del total</div> }
+    </div>
+    <div class="stat-card">
+      <div class="label">Clínica con más tiempo</div>
+      <div class="value nombre" [title]="porClinica().at(0)?.nombre ?? ''">{{ porClinica().at(0)?.nombre ?? '-' }}</div>
+      @if (porClinica().at(0); as c) { <div class="sub">{{ c.etiqueta }} · {{ parte(c.valor, total()) }} del total</div> }
+    </div>
+    <div class="stat-card">
+      <div class="label">Cierre por inactividad</div>
+      <div class="value">{{ cerradas() ? parte(inactivas(), cerradas()) : '-' }}</div>
+      <div class="sub">{{ inactivas() }} de {{ cerradas() }} terminadas</div>
+    </div>
+  </div>
+
+  <div class="graficos">
+    @for (g of [
+      { titulo: 'Tiempo por usuario', filas: porUsuario() },
+      { titulo: 'Tiempo por clínica', filas: porClinica() },
+      { titulo: 'Motivo de salida', filas: porMotivo() }
+    ]; track g.titulo) {
+      <div class="card">
+        <h3>{{ g.titulo }}</h3>
+        <ul class="barras">
+          @for (b of g.filas; track $index) {
+            <li tabindex="0" [attr.data-detalle]="b.detalle" [attr.aria-label]="b.nombre + ': ' + b.etiqueta + ', ' + b.detalle">
+              <span class="nom">{{ b.nombre }}</span>
+              <span class="val">{{ b.etiqueta }}</span>
+              <span class="pista"><span class="barra" [style.width.%]="b.pct"></span></span>
+            </li>
+          } @empty {
+            <li class="text-muted text-sm">Sin tiempo medible.</li>
+          }
+        </ul>
+      </div>
+    }
+
+    <div class="card">
+      <h3>Sesiones por {{ porFecha().unidad }}</h3>
+      <ul class="columnas">
+        @for (c of porFecha().columnas; track c.clave) {
+          <li tabindex="0" [attr.data-detalle]="c.detalle" [attr.aria-label]="c.detalle">
+            <span class="plot">
+              @if (c.rotulo) { <span class="num">{{ c.n }}</span> }
+              <span class="col" [style.height.%]="c.alto"></span>
+            </span>
+            <span class="eje">{{ c.eje }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+
+  @if (sinMedir() > 0) {
+    <p class="text-muted text-sm nota">
+      {{ plural(sinMedir()) }} sin cerrar {{ sinMedir() === 1 ? 'no suma' : 'no suman' }} tiempo: no se sabe cuánto duró el uso real.
+    </p>
+  }
+</section>

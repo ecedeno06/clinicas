@@ -3,12 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuditoriaService } from '../../core/services/auditoria.service';
 import { EmpresasService } from '../../core/services/empresas.service';
+import { ETIQUETAS_MOTIVO, formatoDuracion } from './auditoria.util';
 import { MotivoSalidaSesion, SesionAuditoria, UsuarioGlobal } from '../../core/models/models';
 import { hoyISO, haceDiasISO } from '../../core/utils/fecha.util';
 import { generarPdf, formatoFechaCorta } from '../../core/utils/pdf.util';
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { AuditoriaIndicadoresComponent } from './indicadores/auditoria-indicadores.component';
 
 // login_en/logout_en son timestamptz reales (no un "date" plano como
 // fecha.util.ts): formatoFechaCorta() asume el string ya representa el
@@ -32,21 +34,10 @@ function soloFechaLocal(iso: string): string {
   return `${dia}/${mes}/${d.getFullYear()}`;
 }
 
-const ETIQUETAS_MOTIVO: Record<MotivoSalidaSesion, string> = {
-  logout_usuario: 'Cierre de sesion',
-  inactividad: 'Inactividad',
-  reset_password: 'Reseteo de contrasena',
-  cambio_email: 'Cambio de correo',
-  recuperacion_2fa: 'Recuperacion 2FA',
-  cerrada_por_admin: 'Cerrada por administrador',
-  en_curso: 'En curso',
-  expirada_sin_cerrar: 'Expirada (sin cerrar)',
-};
-
 @Component({
   selector: 'app-auditoria',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AuditoriaIndicadoresComponent],
   templateUrl: './auditoria.component.html',
   styleUrl: './auditoria.component.css',
 })
@@ -65,6 +56,9 @@ export class AuditoriaComponent implements OnInit {
   // se revisa hacia atras en el tiempo.
   desde = signal(haceDiasISO(7));
   hasta = signal(hoyISO());
+  // Rango de la ultima busqueda: el grafico por dia no debe moverse
+  // mientras se cambian las fechas sin haber dado a Buscar.
+  rangoBuscado = signal({ desde: '', hasta: '' });
 
   // "Matar sesion" solo tiene sentido para una sesion realmente EN CURSO
   // (token todavia valido) -- una ya cerrada o expirada no se puede ni
@@ -137,16 +131,7 @@ export class AuditoriaComponent implements OnInit {
     return ETIQUETAS_MOTIVO[motivo] ?? motivo;
   }
 
-  // "2h 15m" / "15m" / "< 1m" -- nunca segundos sueltos, no aporta nada
-  // en una auditoria de sesiones que suelen durar minutos u horas.
-  formatoDuracion(segundos: number | null): string {
-    if (segundos === null || segundos === undefined) return '-';
-    const horas = Math.floor(segundos / 3600);
-    const minutos = Math.floor((segundos % 3600) / 60);
-    if (horas > 0) return `${horas}h ${minutos}m`;
-    if (minutos > 0) return `${minutos}m`;
-    return '< 1m';
-  }
+  readonly formatoDuracion = formatoDuracion;
 
   buscar(): void {
     this.cargando.set(true);
@@ -154,8 +139,9 @@ export class AuditoriaComponent implements OnInit {
     this.limpiarFiltrosColumna();
     const filtros: Record<string, string> = { desde: this.desde(), hasta: this.hasta() };
     if (this.usuarioId()) filtros['usuario_id'] = this.usuarioId();
+    const rango = { desde: this.desde(), hasta: this.hasta() };
     this.srv.listarSesiones(filtros).subscribe({
-      next: (data) => { this.sesiones.set(data); this.cargando.set(false); this.buscado.set(true); },
+      next: (data) => { this.rangoBuscado.set(rango); this.sesiones.set(data); this.cargando.set(false); this.buscado.set(true); },
       error: () => { this.sesiones.set([]); this.cargando.set(false); this.buscado.set(true); },
     });
   }

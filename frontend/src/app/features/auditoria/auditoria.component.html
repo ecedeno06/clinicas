@@ -44,6 +44,10 @@
     </div>
   </div>
 
+  @if (!cargando() && sesionesFiltradas().length > 0) {
+    <app-auditoria-indicadores [sesiones]="sesionesFiltradas()" [desde]="rangoBuscado().desde" [hasta]="rangoBuscado().hasta" />
+  }
+
   <div class="table-wrap table-wrap-scroll-viewport" style="--table-scroll-offset: 290px;">
     <table class="data-table">
       <thead>
