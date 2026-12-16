@@ -26,6 +26,8 @@ import { BuscadorAntecedenteComponent } from '../../core/components/buscador-ant
 import { direccionPrincipal } from '../../core/utils/direccion.util';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { TITULO_LEGAL } from '../../core/services/legales.service';
+import { TIPOS_SANGRE } from '../../core/utils/fichaMedica.util';
 
 @Component({
   selector: 'app-pacientes',
@@ -43,7 +45,9 @@ export class PacientesComponent implements OnInit {
   editando = signal<Paciente | null>(null);
   pacienteExistente = signal<Paciente | null>(null);
 
-  private readonly camposIdentidad = ['nombre', 'fecha_nacimiento', 'sexo', 'telefono', 'email', 'direcciones', 'alergias'];
+  private readonly camposIdentidad = ['nombre', 'fecha_nacimiento', 'sexo', 'telefono', 'email', 'direcciones', 'alergias', 'tipo_sangre', 'medicacion_actual'];
+  readonly tiposSangre = TIPOS_SANGRE;
+  readonly titulosLegales = TITULO_LEGAL;
 
   pacienteHistorial = signal<Paciente | null>(null);
   antecedenteHistorialSeleccionado = signal<PacienteAntecedente | null>(null);
@@ -181,6 +185,8 @@ export class PacientesComponent implements OnInit {
     email: [''],
     direcciones: this.fb.array([this.crearDireccionGroup()]),
     alergias: [''],
+    tipo_sangre: [''],
+    medicacion_actual: [''],
     activo: [true],
   });
 
@@ -282,13 +288,23 @@ export class PacientesComponent implements OnInit {
     this.panelAbierto.set(true);
   }
 
-  abrirEditar(p: Paciente): void {
-    this.tokenBusquedaIdentificacion++;
+  // Se pide la ficha en vez de usar la fila de la lista: llega al dia, con sus
+  // autorizaciones, y queda registrado quien la abrio (Consultas a fichas).
+  abrirEditar(fila: Paciente): void {
+    const token = ++this.tokenBusquedaIdentificacion;
+    this.srv.obtener(fila.id).subscribe({
+      next: (p) => { if (token === this.tokenBusquedaIdentificacion) this.mostrarFicha(p); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo abrir la ficha'),
+    });
+  }
+
+  private mostrarFicha(p: Paciente): void {
     this.editando.set(p);
     this.pacienteExistente.set(null);
     this.tabFormulario.set('generales');
     this.form.reset({
       ...p,
+      tipo_sangre: p.tipo_sangre ?? '',
       direcciones: undefined,
       fecha_nacimiento: p.fecha_nacimiento?.substring(0, 10) ?? '',
     });
@@ -779,6 +795,8 @@ export class PacientesComponent implements OnInit {
             acepta_whatsapp: res.paciente.acepta_whatsapp ?? false,
             email: res.paciente.email ?? '',
             alergias: res.paciente.alergias ?? '',
+            tipo_sangre: res.paciente.tipo_sangre ?? '',
+            medicacion_actual: res.paciente.medicacion_actual ?? '',
           });
           this.direccionesArray.clear();
           (res.paciente.direcciones?.length ? res.paciente.direcciones : [undefined]).forEach((d) => this.direccionesArray.push(this.crearDireccionGroup(d)));

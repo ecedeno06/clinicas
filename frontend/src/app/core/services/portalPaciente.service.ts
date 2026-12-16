@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ClinicaConsentimiento, HistoriaClinica, OrdenLaboratorio, Paciente, Receta, SignosVitales } from '../models/models';
+import { ClinicaConsentimiento, ConsentimientoPaciente, HistoriaClinica, OrdenLaboratorio, Paciente, Receta, SignosVitales } from '../models/models';
 
 // Portal del rol 'paciente': solo ve (y puede editar su propia ficha) su
 // propia informacion, resuelta server-side a partir del usuario
@@ -26,6 +26,14 @@ export class PortalPacienteService {
   }
   laboratorioDeCita(citaId: string): Observable<OrdenLaboratorio[]> {
     return this.http.get<OrdenLaboratorio[]>(`${this.base}/citas/${citaId}/laboratorio`);
+  }
+
+  consentimientos(): Observable<ConsentimientoPaciente[]> {
+    return this.http.get<ConsentimientoPaciente[]>(`${this.base}/consentimientos`);
+  }
+  // Autoriza el texto que se tuvo a la vista, o retira la autorizacion.
+  cambiarConsentimiento(c: ConsentimientoPaciente, autoriza: boolean): Observable<ConsentimientoPaciente[]> {
+    return this.http.post<ConsentimientoPaciente[]>(`${this.base}/consentimientos/${c.documento}`, { autoriza, version: c.version });
   }
 
   misClinicas(): Observable<ClinicaConsentimiento[]> {

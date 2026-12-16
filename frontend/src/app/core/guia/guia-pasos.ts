@@ -189,6 +189,18 @@ const GUIA: SeccionGuia[] = [
         ruta: '/usuarios', menu: 'Usuarios',
       },
       {
+        id: 'accesos', permiso: 'accesos.ver', roles: GESTION, titulo: 'Revisa quién consulta las fichas', opcional: true,
+        resumen: 'Queda anotado quién vio los datos de cada paciente y cuándo.',
+        pasos: [
+          'Entra a «Consultas a fichas».',
+          'Elige las fechas o escribe el nombre de un paciente o de alguien de tu equipo, y pulsa «Buscar».',
+          'Pulsa «Exportar CSV» si necesitas entregar el registro.',
+        ],
+        consejos: ['Si un paciente pregunta quién ha visto su información, aquí tienes la respuesta.'],
+        imagenes: [img('accesos', 'Quién vio cada ficha.')],
+        ruta: '/accesos-ficha', menu: 'Consultas a fichas',
+      },
+      {
         id: 'examenes', permiso: 'examenes.crear', roles: GESTION, titulo: 'Revisa los exámenes de laboratorio', opcional: true,
         resumen: 'Ya viene un catálogo general. Agrega solo los exámenes que falten.',
         pasos: [
@@ -232,7 +244,7 @@ const GUIA: SeccionGuia[] = [
           'Paso 2: teléfono y correo. Marca «Recibe WhatsApp» si lo usa.',
           'Paso 3: dirección. Con «Elegir en el mapa» marcas el punto exacto.',
           'Pulsa «Guardar paciente».',
-          'Vuelve a abrir la ficha y, en la pestaña «Antecedentes», anota las alergias y enfermedades.',
+          'Vuelve a abrir la ficha y, en la pestaña «Antecedentes», anota el tipo de sangre, las alergias, la medicación actual y las enfermedades.',
         ],
         consejos: ['Antes de crear a alguien, búscalo por cédula en la lista para no duplicarlo.'],
         imagenes: [img('paciente-nuevo', 'Ficha de un paciente nuevo.')],
@@ -320,7 +332,7 @@ const GUIA: SeccionGuia[] = [
         resumen: 'Diagnóstico y tratamiento, con el historial del paciente a la mano.',
         pasos: [
           'En la fila de la cita, pulsa el botón «Consulta» (el de la tabla con papel).',
-          'Revisa la pestaña «Antecedentes» y las alergias.',
+          'Revisa la pestaña «Antecedentes»: alergias, tipo de sangre y medicación actual. Si algo cambió, pulsa «Editar datos médicos».',
           'En la pestaña «Consulta», escribe el motivo, el diagnóstico, el tratamiento y tus notas.',
           'Pulsa «Registrar consulta».',
           'Al terminar, pulsa «Finalizar consulta». Con «Imprimir resumen» obtienes el PDF para el paciente.',
@@ -437,7 +449,10 @@ const GUIA: SeccionGuia[] = [
           'En «Términos y privacidad», mira quién aceptó cada documento.',
           'Para cambiar un texto, abre la pestaña «Textos», edítalo, guarda el borrador y pulsa «Publicar...».',
         ],
-        consejos: ['Al publicar un texto nuevo, todos los usuarios tienen que aceptarlo otra vez al entrar.'],
+        consejos: [
+          'Al publicar los términos o la privacidad, todos los usuarios tienen que aceptarlos otra vez al entrar.',
+          '«Consulta a distancia» y «Grabación de la consulta» son voluntarias: el paciente las ve en su portal cuando las publicas.',
+        ],
         imagenes: [img('legales', 'Quién aceptó los términos y la privacidad.')],
         ruta: '/legales', menu: 'Términos y privacidad',
       },
@@ -453,7 +468,7 @@ const GUIA: SeccionGuia[] = [
         pasos: [
           'Entra a «Mi Perfil» y revisa tu nombre, fecha de nacimiento y teléfono.',
           'Marca «Recibe WhatsApp» si lo usas.',
-          'Escribe tus alergias y agrega tu dirección.',
+          'Escribe tu tipo de sangre, tus alergias y los medicamentos que tomas, y agrega tu dirección.',
           'Guarda los cambios.',
         ],
         consejos: ['La cédula solo la puede corregir la clínica.'],
@@ -491,7 +506,10 @@ const GUIA: SeccionGuia[] = [
           'Pulsa el botón de la clínica para pedir el cambio.',
           'Confírmalo desde el correo que te llega.',
         ],
-        consejos: ['Puedes dejar de compartir cuando quieras, desde la misma pantalla.'],
+        consejos: [
+          'Puedes dejar de compartir cuando quieras, desde la misma pantalla.',
+          'Si aparece «Mis autorizaciones», ahí decides si aceptas consultas a distancia y que se graben.',
+        ],
         imagenes: [img('mis-clinicas', 'Clínicas donde tienes expediente.')],
         ruta: '/portal/clinicas', menu: 'Mis Clinicas',
       },

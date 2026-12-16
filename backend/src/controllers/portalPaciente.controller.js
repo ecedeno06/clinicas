@@ -1,5 +1,9 @@
 const { pool } = require('../config/db');
 const { enviarSolicitudConsentimiento, enviarSolicitudRevocacion } = require('../utils/solicitudConsentimiento');
+const { estadoConsentimientos } = require('../utils/consentimientosPaciente');
+const { CONSENTIMIENTOS } = require('../utils/textosLegales');
+const { tipoSangreInvalido } = require('../utils/fichaMedica');
+const { ipDe } = require('../utils/intentosLogin');
 
 // Portal del rol 'paciente': a diferencia de pacientes.controller.js (uso
 // de staff), aqui el paciente_id NUNCA viene de un parametro/query del
@@ -124,8 +128,10 @@ async function actualizar(req, res, next) {
     const {
       nombre, fecha_nacimiento, sexo, telefono, acepta_whatsapp, email,
       estado_civil, estado_laboral, tipo_trabajo, lugar_trabajo,
-      direcciones, familiares, alergias, foto,
+      direcciones, familiares, alergias, foto, tipo_sangre, medicacion_actual,
     } = req.body;
+
+    if (tipoSangreInvalido(tipo_sangre)) return res.status(400).json({ mensaje: 'El tipo de sangre no es válido' });
 
     const errorDirecciones = validarDirecciones(direcciones);
     if (errorDirecciones) return res.status(400).json({ mensaje: errorDirecciones });
@@ -151,13 +157,15 @@ async function actualizar(req, res, next) {
          estado_civil = coalesce($9, estado_civil),
          estado_laboral = coalesce($10, estado_laboral),
          tipo_trabajo = $11,
-         lugar_trabajo = $12
+         lugar_trabajo = $12,
+         tipo_sangre = case when $14::text is null then tipo_sangre else nullif($14, '') end,
+         medicacion_actual = coalesce($15, medicacion_actual)
        where id = $13`,
       [
         nombre, fecha_nacimiento || null, sexo || null, telefono, acepta_whatsapp, email,
         alergias, foto,
         estado_civil || null, estado_laboral || null, tipoTrabajo, lugarTrabajo,
-        pacienteId,
+        pacienteId, tipo_sangre, medicacion_actual,
       ]
     );
 
@@ -387,4 +395,48 @@ async function solicitarConsentimiento(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { perfil, actualizar, citas, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };
+// ---------- Autorizaciones (telemedicina y grabacion) ----------
+
+async function miPacienteId(usuarioId) {
+  const { rows } = await pool.query('select id from pacientes where usuario_id = $1', [usuarioId]);
+  return rows[0]?.id ?? null;
+}
+
+// GET /api/portal-paciente/consentimientos -- con el texto vigente de cada una.
+async function consentimientos(req, res, next) {
+  try {
+    const pacienteId = await miPacienteId(req.usuario.id);
+    if (!pacienteId) return res.status(404).json({ mensaje: 'No se encontro tu ficha de paciente' });
+    res.json(await estadoConsentimientos(pacienteId, true));
+  } catch (err) { next(err); }
+}
+
+// POST /api/portal-paciente/consentimientos/:documento { autoriza, version }
+// version: la que el paciente tuvo a la vista al autorizar. Retirarla es
+// inmediato y deja la fila como prueba.
+async function cambiarConsentimiento(req, res, next) {
+  try {
+    const { documento } = req.params;
+    const { autoriza, version } = req.body || {};
+    if (!CONSENTIMIENTOS.includes(documento)) return res.status(404).json({ mensaje: 'Esa autorización no existe' });
+    if (typeof autoriza !== 'boolean') return res.status(400).json({ mensaje: 'Indica si autorizas o no' });
+    const pacienteId = await miPacienteId(req.usuario.id);
+    if (!pacienteId) return res.status(404).json({ mensaje: 'No se encontro tu ficha de paciente' });
+
+    if (!autoriza) {
+      await pool.query('update consentimientos_paciente set revocado_en = now() where paciente_id = $1 and documento = $2 and revocado_en is null', [pacienteId, documento]);
+    } else {
+      const actual = (await estadoConsentimientos(pacienteId)).find((c) => c.documento === documento);
+      if (!actual) return res.status(404).json({ mensaje: 'Esa autorización todavía no está disponible' });
+      if (actual.version !== version) return res.status(409).json({ mensaje: 'El texto cambió mientras lo leías: revísalo y autoriza de nuevo' });
+      await pool.query(
+        `insert into consentimientos_paciente (paciente_id, usuario_id, documento, version, ip, navegador) values ($1,$2,$3,$4,$5,$6)
+         on conflict (paciente_id, documento, version) where revocado_en is null do nothing`,
+        [pacienteId, req.usuario.id, documento, version, ipDe(req) || null, String(req.get('user-agent') || '').slice(0, 300) || null]
+      );
+    }
+    res.json(await estadoConsentimientos(pacienteId, true));
+  } catch (err) { next(err); }
+}
+
+module.exports = { consentimientos, cambiarConsentimiento, perfil, actualizar, citas, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };

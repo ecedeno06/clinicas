@@ -297,6 +297,10 @@ export interface Paciente {
   familiares?: FamiliarPaciente[];
   antecedentes?: PacienteAntecedente[];
   alergias?: string;
+  tipo_sangre?: string | null;
+  medicacion_actual?: string | null;
+  // Solo al abrir una ficha, y solo los que ya tienen texto publicado.
+  consentimientos?: ConsentimientoPaciente[];
   foto?: string | null;
   // Cuenta con la que este paciente puede loguearse (rol 'paciente'), si
   // fue invitado desde ALGUNA clinica -- ver PacientesService.invitar().
@@ -773,6 +777,37 @@ export interface ReporteMapaCalorRespuesta {
 // Terminos y condiciones + politica de privacidad (pantalla "Términos y
 // privacidad", paginas publicas y ventana de aceptacion).
 export type DocumentoLegal = 'terminos' | 'privacidad';
+// Autorizaciones voluntarias del paciente: se editan igual que los documentos.
+export type DocumentoConsentimiento = 'telemedicina' | 'grabacion';
+export type DocumentoEditable = DocumentoLegal | DocumentoConsentimiento;
+
+export interface ConsentimientoPaciente {
+  documento: DocumentoConsentimiento;
+  version: string;
+  // version_anterior: autorizo un texto que ya cambio.
+  estado: 'autorizado' | 'sin_autorizar' | 'version_anterior';
+  aceptado_en: string | null;
+  // Solo en el portal del paciente.
+  contenido?: string;
+}
+
+// Una fila por dia, persona y paciente.
+export interface AccesoFicha {
+  dia: string;
+  usuario_id: string | null;
+  usuario_nombre: string;
+  rol: string | null;
+  rol_nombre: string | null;
+  // null: vio la lista de pacientes (total = cuantos).
+  paciente_id: string | null;
+  paciente_nombre: string | null;
+  paciente_identificacion: string | null;
+  recursos: string[];
+  total: number | null;
+  conexiones: string[];
+  primera: string;
+  ultima: string;
+}
 
 export interface PendienteLegal {
   documento: DocumentoLegal;
@@ -787,7 +822,8 @@ export interface TextoLegal {
 }
 
 export interface TextosLegales {
-  vigente: TextoLegal;
+  // Sin version: autorizacion que todavia no se ha publicado.
+  vigente: Omit<TextoLegal, 'version'> & { version: string | null };
   borrador: { contenido: string; editado_por: string | null; updated_at: string } | null;
   publicadas: { id: string; version: string; publicado_por: string | null; publicado_en: string }[];
 }

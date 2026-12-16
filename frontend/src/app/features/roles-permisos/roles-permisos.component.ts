@@ -26,6 +26,7 @@ const MENU: OpcionMenu[] = [
   { nombre: 'Sucursales', modulo: 'sucursales' },
   { nombre: 'Campañas', modulo: 'campanas' },
   { nombre: 'Usuarios', modulo: 'usuarios' },
+  { nombre: 'Consultas a fichas', modulo: 'accesos' },
   { nombre: 'Exámenes Lab.', modulo: 'examenes' },
   { nombre: 'Clínicas', fijo: [] },
   { nombre: 'Antecedentes', fijo: [], nota: 'El catálogo' },

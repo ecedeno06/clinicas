@@ -1,0 +1,5 @@
+:host { display: block; }
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.filtros .form-group { margin: 0; }
+.crece { flex: 1 1 260px; }
+.nowrap { white-space: nowrap; }

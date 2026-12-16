@@ -54,3 +54,43 @@
     </table>
   </div>
 </div>
+
+@if (autorizaciones().length) {
+  <div class="card mt-16">
+    <h2 class="titulo-autorizaciones">Mis autorizaciones</h2>
+    <p class="text-muted text-sm">Son voluntarias y valen para todas tus clínicas. Puedes cambiarlas cuando quieras.</p>
+    @for (c of autorizaciones(); track c.documento) {
+      <div class="autorizacion">
+        <div class="autorizacion-fila">
+          <div>
+            <strong>{{ titulos[c.documento] }}</strong>
+            <div class="text-muted text-sm">
+              @switch (c.estado) {
+                @case ('autorizado') { Autorizada el {{ c.aceptado_en | date: 'dd/MM/yyyy' }} }
+                @case ('version_anterior') { El texto cambió: léelo y autoriza de nuevo si estás de acuerdo }
+                @default { Todavía no la has autorizado }
+              }
+            </div>
+          </div>
+          <span class="badge" [class.badge-green]="c.estado === 'autorizado'" [class.badge-amber]="c.estado === 'version_anterior'" [class.badge-slate]="c.estado === 'sin_autorizar'">
+            {{ c.estado === 'autorizado' ? 'Autorizada' : c.estado === 'version_anterior' ? 'Por renovar' : 'Sin autorizar' }}
+          </span>
+          <button type="button" class="btn btn-outline btn-sm" [attr.aria-expanded]="leyendo() === c.documento" (click)="leyendo.set(leyendo() === c.documento ? null : c.documento)">
+            {{ leyendo() === c.documento ? 'Cerrar' : c.estado === 'autorizado' ? 'Ver el texto' : 'Leer y autorizar' }}
+          </button>
+        </div>
+        @if (leyendo() === c.documento) {
+          <article class="texto-legal autorizacion-texto" tabindex="0" [attr.aria-label]="titulos[c.documento]" [innerHTML]="c.contenido"></article>
+          <div class="form-actions">
+            @if (c.estado !== 'autorizado') {
+              <button type="button" class="btn btn-accent" [disabled]="cambiando() === c.documento" (click)="cambiarAutorizacion(c, true)">Autorizo</button>
+            }
+            @if (c.estado !== 'sin_autorizar') {
+              <button type="button" class="btn btn-danger" [disabled]="cambiando() === c.documento" (click)="cambiarAutorizacion(c, false)">Retirar autorización</button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

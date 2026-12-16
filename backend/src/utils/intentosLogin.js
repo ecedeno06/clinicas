@@ -123,4 +123,4 @@ async function olvidarIntentos(usuarioId) {
   );
 }
 
-module.exports = { VIGENTES, INTENTOS, iniciarIntento, olvidarIntentos };
+module.exports = { VIGENTES, INTENTOS, ipDe, iniciarIntento, olvidarIntentos };

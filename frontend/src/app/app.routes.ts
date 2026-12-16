@@ -69,6 +69,7 @@ export const routes: Routes = [
       { path: 'legales', canActivate: [superAdminGuard], loadComponent: () => import('./features/legales/legales.component').then((m) => m.LegalesComponent) },
       { path: 'roles-permisos', canActivate: [superAdminGuard], canDeactivate: [(c: { puedeSalir(): Promise<boolean> }) => c.puedeSalir()], loadComponent: () => import('./features/roles-permisos/roles-permisos.component').then((m) => m.RolesPermisosComponent) },
       { path: 'intentos-ingreso', canActivate: [superAdminGuard], loadComponent: () => import('./features/intentos-ingreso/intentos-ingreso.component').then((m) => m.IntentosIngresoComponent) },
+      { path: 'accesos-ficha', canActivate: [permisoGuard], data: { permiso: 'accesos.ver' }, loadComponent: () => import('./features/accesos-ficha/accesos-ficha.component').then((m) => m.AccesosFichaComponent) },
       { path: 'guia', loadComponent: () => import('./features/guia/guia.component').then((m) => m.GuiaComponent) },
       { path: 'catalogo-examenes-laboratorio', component: CatalogoExamenesLaboratorioComponent, canActivate: [permisoGuard], data: { permiso: 'examenes.ver' } },
       { path: 'portal/perfil', component: PerfilPacienteComponent },

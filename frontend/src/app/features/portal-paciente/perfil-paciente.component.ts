@@ -9,6 +9,7 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { ToastService } from '../../core/services/toast.service';
+import { TIPOS_SANGRE } from '../../core/utils/fichaMedica.util';
 import { TarjetaGuiaComponent } from '../../core/guia/tarjeta-guia.component';
 
 // El paciente puede editar toda su informacion personal (contacto,
@@ -25,6 +26,7 @@ import { TarjetaGuiaComponent } from '../../core/guia/tarjeta-guia.component';
 export class PerfilPacienteComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
+  readonly tiposSangre = TIPOS_SANGRE;
   tabPerfil = signal<'perfil' | 'antecedentes'>('perfil');
   antecedenteSeleccionado = signal<PacienteAntecedente | null>(null);
   paciente = signal<Paciente | null>(null);
@@ -47,6 +49,8 @@ export class PerfilPacienteComponent implements OnInit {
     email: [''],
     direcciones: this.fb.array([this.crearDireccionGroup()]),
     alergias: [''],
+    tipo_sangre: [''],
+    medicacion_actual: [''],
   });
 
   familiares = signal<FamiliarPaciente[]>([]);
@@ -87,6 +91,8 @@ export class PerfilPacienteComponent implements OnInit {
       acepta_whatsapp: p.acepta_whatsapp ?? false,
       email: p.email ?? '',
       alergias: p.alergias ?? '',
+      tipo_sangre: p.tipo_sangre ?? '',
+      medicacion_actual: p.medicacion_actual ?? '',
     });
     this.direccionesArray.clear();
     (p.direcciones?.length ? p.direcciones : [undefined]).forEach((d) => this.direccionesArray.push(this.crearDireccionGroup(d)));

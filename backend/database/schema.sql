@@ -128,6 +128,7 @@ from (values
     ('admin', 'examenes', 'ver,crear,editar,eliminar'),
     ('admin', 'usuarios', 'ver,crear,editar,eliminar,bloquear'),
     ('admin', 'reportes', 'ver'),
+    ('admin', 'accesos', 'ver'),
     ('recepcionista', 'dashboard', 'ver'),
     ('recepcionista', 'citas', 'ver,crear,editar'),
     ('recepcionista', 'signos_vitales', 'ver,crear,editar'),
@@ -322,6 +323,8 @@ create table if not exists pacientes (
     acepta_whatsapp     boolean not null default false,
     email               text,
     alergias            text,
+    tipo_sangre         text check (tipo_sangre in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')),
+    medicacion_actual   text,
     -- Foto del paciente en base64 (data URI), igual que usuarios.avatar
     foto                text,
     -- Cuenta con la que este paciente puede loguearse (rol 'paciente' en
@@ -1002,7 +1005,7 @@ alter table especialidades add constraint uq_especialidades_empresa_nombre uniqu
 -- publique ninguna rige el texto inicial de src/legales/*.html.
 create table if not exists textos_legales (
     id             uuid primary key default gen_random_uuid(),
-    documento      text not null check (documento in ('privacidad', 'terminos')),
+    documento      text not null check (documento in ('privacidad', 'terminos', 'telemedicina', 'grabacion')),
     estado         text not null check (estado in ('borrador', 'publicada')),
     version        text,
     contenido      text not null,
@@ -1038,6 +1041,43 @@ create table if not exists aceptaciones_legales (
 );
 
 create unique index if not exists uq_aceptaciones_legales_vigente on aceptaciones_legales (usuario_id, documento, version) where anulada_en is null;
+
+-- Autorizaciones voluntarias del paciente (migracion 067). Los da y los retira
+-- en su portal. No se borran: son la prueba.
+create table if not exists consentimientos_paciente (
+    id           uuid primary key default gen_random_uuid(),
+    paciente_id  uuid not null references pacientes(id) on delete restrict,
+    usuario_id   uuid references usuarios(id) on delete set null,
+    documento    text not null check (documento in ('telemedicina', 'grabacion')),
+    version      text not null,
+    ip           text,
+    navegador    text,
+    aceptado_en  timestamptz not null default now(),
+    revocado_en  timestamptz
+);
+create unique index if not exists uq_consentimientos_paciente_vigente on consentimientos_paciente (paciente_id, documento, version) where revocado_en is null;
+
+-- ---------------------------------------------------------
+-- Quien consulto la ficha de que paciente (migracion 067)
+-- ---------------------------------------------------------
+-- empresa_id es la clinica desde la que se miro. paciente_id nulo: se vio la
+-- lista de pacientes (total = cuantos traia). El nombre del usuario queda
+-- copiado para que el registro valga aunque la cuenta se borre.
+create table if not exists accesos_ficha (
+    id              uuid primary key default gen_random_uuid(),
+    empresa_id      uuid not null references empresas(id) on delete cascade,
+    usuario_id      uuid references usuarios(id) on delete set null,
+    usuario_nombre  text not null,
+    rol             text,
+    paciente_id     uuid references pacientes(id) on delete set null,
+    recurso         text not null,
+    total           integer,
+    ip              text,
+    created_at      timestamptz not null default now()
+);
+create index if not exists idx_accesos_ficha_empresa on accesos_ficha (empresa_id, created_at desc);
+create index if not exists idx_accesos_ficha_usuario on accesos_ficha (usuario_id, created_at desc);
+create index if not exists idx_accesos_ficha_paciente on accesos_ficha (paciente_id, created_at desc);
 
 -- ---------------------------------------------------------
 -- Intentos fallidos al iniciar sesion (migracion 065)

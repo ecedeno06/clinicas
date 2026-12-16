@@ -6,7 +6,7 @@
   </div>
   @if (textos(); as t) {
     <span class="text-muted text-sm">
-      Vigente: versión {{ t.vigente.version }}.
+      @if (t.vigente.version) { Vigente: versión {{ t.vigente.version }}. } @else { Sin publicar: los pacientes todavía no lo ven. }
       @if (cambios()) { Tienes cambios sin guardar. }
       @else if (t.borrador) { Estás viendo el borrador del {{ fecha(t.borrador.updated_at) }}. }
     </span>
@@ -24,10 +24,10 @@
 </div>
 
 <div class="acciones">
-  <button type="button" class="btn btn-accent" [disabled]="guardando() || (!cambios() && !hayBorrador())" (click)="abrirPublicar()">Publicar...</button>
+  <button type="button" class="btn btn-accent" [disabled]="guardando() || (!cambios() && !hayBorrador() && !sinPublicar())" (click)="abrirPublicar()">Publicar...</button>
   <button type="button" class="btn btn-outline" [disabled]="guardando() || !cambios()" (click)="guardar()">Guardar borrador</button>
   @if (hayBorrador()) { <button type="button" class="btn btn-danger" [disabled]="guardando()" (click)="descartar()">Descartar borrador</button> }
-  <a class="btn btn-outline" [href]="'/' + documento()" target="_blank" rel="noopener">Ver página pública</a>
+  @if (!voluntario()) { <a class="btn btn-outline" [href]="'/' + documento()" target="_blank" rel="noopener">Ver página pública</a> }
 </div>
 
 @if (textos()?.publicadas?.length) {
@@ -52,7 +52,11 @@
         <h2>Publicar {{ titulos[documento()] }}</h2>
         <button type="button" class="close" aria-label="Cerrar" (click)="cerrarPublicar()">&times;</button>
       </div>
-      <p>El borrador pasa a ser el texto vigente y <strong>todos los usuarios tendrán que aceptarlo</strong> la próxima vez que entren. Revisa que la fecha dentro del texto esté al día.</p>
+      @if (voluntario()) {
+        <p>Los pacientes podrán leerlo y autorizarlo en su portal, en «Mis Clinicas». <strong>Quienes autorizaron un texto anterior tendrán que hacerlo de nuevo.</strong> Publícalo solo si ya lo revisó tu abogado.</p>
+      } @else {
+        <p>El borrador pasa a ser el texto vigente y <strong>todos los usuarios tendrán que aceptarlo</strong> la próxima vez que entren. Revisa que la fecha dentro del texto esté al día.</p>
+      }
       <div class="form-group mt-16">
         <label for="ed-password">Tu contraseña</label>
         <input id="ed-password" name="password" class="input" type="password" autocomplete="current-password" [ngModel]="password()" (ngModelChange)="password.set($event)" />

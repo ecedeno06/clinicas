@@ -1,13 +1,14 @@
 const { pool } = require('../config/db');
-const { DOCUMENTOS, vigente, versionesVigentes, versionNueva, sanitizar } = require('../utils/textosLegales');
+const { DOCUMENTOS, CONSENTIMIENTOS, vigente, versionesVigentes, versionNueva, sanitizar } = require('../utils/textosLegales');
 const { ipCliente } = require('../utils/logs');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CONTENIDO = 300000;
 const quien = (req) => `${req.usuario.nombre || ''} <${req.usuario.email || ''}>`.slice(0, 200);
 
-const documentoValido = (req, res) => {
-  if (DOCUMENTOS.includes(req.params.documento)) return true;
+const EDITABLES = [...DOCUMENTOS, ...CONSENTIMIENTOS];
+const documentoValido = (req, res, validos = EDITABLES) => {
+  if (validos.includes(req.params.documento)) return true;
   res.status(404).json({ mensaje: 'Ese documento no existe' });
   return false;
 };
@@ -27,7 +28,7 @@ async function pendientesDe(usuarioId) {
 // GET /api/legales/publico/:documento (sin sesion) -- paginas /terminos y /privacidad.
 async function publico(req, res, next) {
   try {
-    if (!documentoValido(req, res)) return;
+    if (!documentoValido(req, res, DOCUMENTOS)) return;
     res.json(await vigente(req.params.documento));
   } catch (err) { next(err); }
 }
@@ -172,7 +173,8 @@ async function descartarBorrador(req, res, next) {
 }
 
 // POST /api/legales/textos/:documento/publicar { password } (super-admin)
-// El borrador pasa a ser la version vigente: todos deben volver a aceptarla.
+// El borrador pasa a ser la version vigente: todos deben volver a aceptarla (en
+// telemedicina y grabacion, solo el paciente que quiera autorizarla).
 async function publicar(req, res, next) {
   try {
     if (!documentoValido(req, res)) return;

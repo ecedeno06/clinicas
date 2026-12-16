@@ -1,9 +1,10 @@
 import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
-import { ClinicaConsentimiento } from '../../core/models/models';
+import { ClinicaConsentimiento, ConsentimientoPaciente } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { TITULO_LEGAL } from '../../core/services/legales.service';
 
 // "Mis Clinicas": todas las clinicas donde el paciente tiene expediente
 // (pacientes_empresas), independiente de si tiene acceso a su portal
@@ -33,6 +34,45 @@ export class MisClinicasComponent implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    this.cargarAutorizaciones();
+  }
+
+  // ---------- Autorizaciones (consulta a distancia y grabacion) ----------
+  // La seccion solo aparece si la plataforma ya publico algun texto.
+  readonly titulos = TITULO_LEGAL;
+  autorizaciones = signal<ConsentimientoPaciente[]>([]);
+  leyendo = signal<string | null>(null);
+  cambiando = signal<string | null>(null);
+
+  private cargarAutorizaciones(): void {
+    this.srv.consentimientos().subscribe({
+      next: (data) => this.autorizaciones.set(data),
+      error: (err) => this.toast.errorHttp(err, 'No se pudieron cargar tus autorizaciones'),
+    });
+  }
+
+  async cambiarAutorizacion(c: ConsentimientoPaciente, autoriza: boolean): Promise<void> {
+    if (!autoriza && !(await this.confirm.confirmar({
+      titulo: '¿Retirar tu autorización?',
+      mensaje: `«${this.titulos[c.documento]}» deja de estar autorizada desde ahora. Lo que ya se hizo no se borra.`,
+      aceptar: 'Retirar',
+      peligroso: true,
+    }))) return;
+
+    this.cambiando.set(c.documento);
+    this.srv.cambiarConsentimiento(c, autoriza).subscribe({
+      next: (data) => {
+        this.cambiando.set(null);
+        this.leyendo.set(null);
+        this.autorizaciones.set(data);
+        this.toast.exito(autoriza ? 'Autorización guardada.' : 'Autorización retirada.');
+      },
+      error: (err) => {
+        this.cambiando.set(null);
+        this.toast.errorHttp(err, 'No se pudo guardar el cambio');
+        if (err?.status === 409) this.cargarAutorizaciones(); // se publico otro texto
+      },
+    });
   }
 
   cargar(): void {

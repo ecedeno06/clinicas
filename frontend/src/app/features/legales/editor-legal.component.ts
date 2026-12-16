@@ -2,7 +2,7 @@ import { Component, ElementRef, OnInit, SecurityContext, computed, inject, outpu
 import { formatDate } from '@angular/common';
 import { DomSanitizer } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
-import { DocumentoLegal, TextosLegales } from '../../core/models/models';
+import { DocumentoEditable, TextosLegales } from '../../core/models/models';
 import { LegalesService, TITULO_LEGAL } from '../../core/services/legales.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
@@ -25,7 +25,7 @@ export class EditorLegalComponent implements OnInit {
 
   readonly publicado = output<void>();
   readonly titulos = TITULO_LEGAL;
-  readonly documentos: DocumentoLegal[] = ['terminos', 'privacidad'];
+  readonly documentos: DocumentoEditable[] = ['terminos', 'privacidad', 'telemedicina', 'grabacion'];
   // execCommand esta marcado como obsoleto, pero lo traen todos los
   // navegadores y evita cargar un editor entero para esta pantalla.
   readonly botones: { texto: string; titulo: string; comando: string; valor?: string }[] = [
@@ -39,11 +39,14 @@ export class EditorLegalComponent implements OnInit {
     { texto: 'Deshacer', titulo: 'Deshacer (Ctrl+Z)', comando: 'undo' },
   ];
 
-  documento = signal<DocumentoLegal>('terminos');
+  documento = signal<DocumentoEditable>('terminos');
   textos = signal<TextosLegales | null>(null);
   cambios = signal(false);
   guardando = signal(false);
   hayBorrador = computed(() => !!this.textos()?.borrador);
+  // Autorizacion que cada paciente da o no en su portal, sin pagina publica.
+  voluntario = computed(() => this.documento() === 'telemedicina' || this.documento() === 'grabacion');
+  sinPublicar = computed(() => !!this.textos() && !this.textos()!.vigente.version);
 
   ngOnInit(): void { this.cargar(); }
 
@@ -70,7 +73,7 @@ export class EditorLegalComponent implements OnInit {
     return !this.cambios() || this.confirm.confirmar({ titulo: '¿Seguir sin guardar?', mensaje: 'Perderás los cambios que no guardaste en el borrador.', aceptar: 'Seguir sin guardar', peligroso: true });
   }
 
-  async elegir(d: DocumentoLegal): Promise<void> {
+  async elegir(d: DocumentoEditable): Promise<void> {
     if (d === this.documento() || !(await this.perderCambios())) return;
     this.documento.set(d);
     this.textos.set(null);
@@ -146,7 +149,7 @@ export class EditorLegalComponent implements OnInit {
 
   abrirPublicar(): void {
     const abrir = () => { this.password.set(''); this.errorPanel.set(null); this.panel.set(true); };
-    if (this.cambios()) this.guardar(abrir);
+    if (this.cambios() || !this.hayBorrador()) this.guardar(abrir);
     else abrir();
   }
 
@@ -158,7 +161,7 @@ export class EditorLegalComponent implements OnInit {
       next: (r) => {
         this.guardando.set(false);
         this.panel.set(false);
-        this.toast.exito(`Versión ${r.version} publicada. Todos deberán aceptarla al entrar.`);
+        this.toast.exito(`Versión ${r.version} publicada. ${this.voluntario() ? 'Los pacientes ya pueden autorizarla en su portal.' : 'Todos deberán aceptarla al entrar.'}`);
         this.cargar();
         this.publicado.emit();
       },

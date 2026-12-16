@@ -22,6 +22,7 @@ import { clasificarPresion } from '../../core/utils/presion.util';
 import { clasificarGlucosa } from '../../core/utils/glucosa.util';
 import { clasificarTemperatura } from '../../core/utils/temperatura.util';
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
+import { TIPOS_SANGRE } from '../../core/utils/fichaMedica.util';
 import { hoyISO } from '../../core/utils/fecha.util';
 import { BuscadorAntecedenteComponent } from '../../core/components/buscador-antecedente/buscador-antecedente.component';
 import { BuscadorPacienteComponent } from '../../core/components/buscador-paciente/buscador-paciente.component';
@@ -129,6 +130,12 @@ export class CitasComponent implements OnInit {
   tabHistoria = signal<'consulta' | 'signos' | 'antecedentes' | 'recetas' | 'laboratorios' | 'familiares'>('consulta');
   pacienteDeHistoria = signal<Paciente | null>(null);
   antecedenteSeleccionado = signal<PacienteAntecedente | null>(null);
+
+  // ---------- Alergias, tipo de sangre y medicacion desde la consulta ----------
+  readonly tiposSangre = TIPOS_SANGRE;
+  editandoFichaMedica = signal(false);
+  guardandoFichaMedica = signal(false);
+  fichaMedicaForm = this.fb.nonNullable.group({ alergias: [''], tipo_sangre: [''], medicacion_actual: [''] });
 
   // ---------- Agregar antecedente patologico desde la consulta ----------
   categoriasCatalogo = signal<CategoriaAntecedente[]>([]);
@@ -1194,6 +1201,37 @@ export class CitasComponent implements OnInit {
     return !a.creado_por || a.creado_por === this.auth.usuario()?.id;
   }
 
+  editarFichaMedica(): void {
+    const p = this.pacienteDeHistoria();
+    if (!p) return;
+    this.fichaMedicaForm.reset({
+      alergias: p.alergias ?? '',
+      tipo_sangre: p.tipo_sangre ?? '',
+      medicacion_actual: p.medicacion_actual ?? '',
+    });
+    this.editandoFichaMedica.set(true);
+  }
+
+  guardarFichaMedica(): void {
+    const p = this.pacienteDeHistoria();
+    if (!p || this.guardandoFichaMedica()) return;
+    this.guardandoFichaMedica.set(true);
+    this.pacientesSrv.actualizarFichaMedica(p.id, this.fichaMedicaForm.getRawValue()).subscribe({
+      next: (ficha) => {
+        this.guardandoFichaMedica.set(false);
+        this.toast.exito('Datos médicos actualizados.');
+        // Si mientras tanto se abrio la consulta de otro paciente, no se toca.
+        if (this.pacienteDeHistoria()?.id !== p.id) return;
+        this.pacienteDeHistoria.update((actual) => actual && { ...actual, ...ficha });
+        this.editandoFichaMedica.set(false);
+      },
+      error: (err) => {
+        this.guardandoFichaMedica.set(false);
+        this.toast.errorHttp(err, 'No se pudieron guardar los datos médicos');
+      },
+    });
+  }
+
   abrirFormAntecedenteConsulta(): void {
     this.antecedenteConsultaForm.reset({ antecedente_id: '', fecha_inicio: hoyISO(), tratamiento: '', observacion: '' });
     this.mostrarFormAntecedenteConsulta.set(true);
@@ -1443,6 +1481,7 @@ export class CitasComponent implements OnInit {
     this.pacienteDeHistoria.set(null);
     this.antecedenteSeleccionado.set(null);
     this.mostrarFormAntecedenteConsulta.set(false);
+    this.editandoFichaMedica.set(false);
     this.pacientesSrv.obtener(c.paciente_id).subscribe({
       next: (data) => this.pacienteDeHistoria.set(data),
       error: () => this.pacienteDeHistoria.set(null),
@@ -1520,6 +1559,11 @@ export class CitasComponent implements OnInit {
     if (this.mostrarFormularioReceta() && this.recetaForm.dirty) {
       this.tabHistoria.set('recetas');
       this.toast.advertencia('Hay una receta sin guardar. Guárdala o cancélala antes de finalizar.');
+      return;
+    }
+    if (this.editandoFichaMedica() && this.fichaMedicaForm.dirty) {
+      this.tabHistoria.set('antecedentes');
+      this.toast.advertencia('Hay datos médicos sin guardar. Guárdalos o cancélalos antes de finalizar.');
       return;
     }
     const sinDiagnostico = !this.historiaForm.value.diagnostico?.trim();

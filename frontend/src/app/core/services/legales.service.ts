@@ -2,11 +2,13 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { DocumentoLegal, PendienteLegal, TextoLegal, TextosLegales, UsuarioAceptaciones } from '../models/models';
+import { DocumentoEditable, DocumentoLegal, PendienteLegal, TextoLegal, TextosLegales, UsuarioAceptaciones } from '../models/models';
 
-export const TITULO_LEGAL: Record<DocumentoLegal, string> = {
+export const TITULO_LEGAL: Record<DocumentoEditable, string> = {
   terminos: 'Términos y condiciones',
   privacidad: 'Política de privacidad',
+  telemedicina: 'Consulta a distancia',
+  grabacion: 'Grabación de la consulta',
 };
 
 @Injectable({ providedIn: 'root' })
@@ -42,7 +44,7 @@ export class LegalesService {
     return this.http.post<{ anuladas: number }>(`${this.base}/aceptaciones/pendiente`, { usuario_ids, password });
   }
 
-  textos(documento: DocumentoLegal): Observable<TextosLegales> {
+  textos(documento: DocumentoEditable): Observable<TextosLegales> {
     return this.http.get<TextosLegales>(`${this.base}/textos/${documento}`);
   }
 
@@ -50,15 +52,15 @@ export class LegalesService {
     return this.http.get<TextoLegal>(`${this.base}/versiones/${id}`);
   }
 
-  guardarBorrador(documento: DocumentoLegal, contenido: string): Observable<{ contenido: string }> {
+  guardarBorrador(documento: DocumentoEditable, contenido: string): Observable<{ contenido: string }> {
     return this.http.put<{ contenido: string }>(`${this.base}/textos/${documento}`, { contenido });
   }
 
-  descartarBorrador(documento: DocumentoLegal): Observable<void> {
+  descartarBorrador(documento: DocumentoEditable): Observable<void> {
     return this.http.delete<void>(`${this.base}/textos/${documento}`);
   }
 
-  publicar(documento: DocumentoLegal, password: string): Observable<{ version: string }> {
+  publicar(documento: DocumentoEditable, password: string): Observable<{ version: string }> {
     return this.http.post<{ version: string }>(`${this.base}/textos/${documento}/publicar`, { password });
   }
 }

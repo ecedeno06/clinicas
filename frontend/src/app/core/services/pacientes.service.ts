@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { HistoriaClinica, OrdenLaboratorio, Paciente, Receta, SignosVitales } from '../models/models';
 
+export type FichaMedica = Pick<Paciente, 'tipo_sangre' | 'alergias' | 'medicacion_actual'>;
+
 @Injectable({ providedIn: 'root' })
 export class PacientesService {
   private base = `${environment.apiUrl}/pacientes`;
@@ -13,6 +15,13 @@ export class PacientesService {
   obtener(id: string): Observable<Paciente> { return this.http.get<Paciente>(`${this.base}/${id}`); }
   crear(data: any): Observable<Paciente> { return this.http.post<Paciente>(this.base, data); }
   actualizar(id: string, data: any): Observable<Paciente> { return this.http.put<Paciente>(`${this.base}/${id}`, data); }
+
+  // Solo los datos medicos que se corrigen desde la consulta; funciona aunque
+  // el paciente ya tenga acceso al portal.
+  actualizarFichaMedica(id: string, data: Partial<FichaMedica>): Observable<FichaMedica> {
+    return this.http.put<FichaMedica>(`${this.base}/${id}/ficha-medica`, data);
+  }
+
   eliminar(id: string): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
   historial(id: string): Observable<HistoriaClinica[]> { return this.http.get<HistoriaClinica[]>(`${this.base}/${id}/historial`); }
 

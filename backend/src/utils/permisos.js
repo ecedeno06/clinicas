@@ -30,6 +30,7 @@ const MODULOS = [
   { codigo: 'examenes', nombre: 'Exámenes de laboratorio', grupo: 'Clínica', acciones: CRUD, nota: 'El catálogo, no las órdenes' },
   { codigo: 'campanas', nombre: 'Campañas', grupo: 'Gestión', acciones: ['ver', 'crear', 'editar'] },
   { codigo: 'reportes', nombre: 'Reportes', grupo: 'Gestión', acciones: ['ver'] },
+  { codigo: 'accesos', nombre: 'Consultas a fichas', grupo: 'Gestión', acciones: ['ver'], nota: 'Quién vio los datos de cada paciente' },
   { codigo: 'usuarios', nombre: 'Usuarios', grupo: 'Gestión', acciones: [...CRUD, 'bloquear'] },
 ];
 const TODOS = new Set(MODULOS.flatMap((m) => m.acciones.map((a) => `${m.codigo}.${a}`)));

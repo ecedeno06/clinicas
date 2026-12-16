@@ -1,0 +1,7 @@
+
+.titulo-autorizaciones { margin: 0 0 4px; font-size: 17px; }
+.autorizacion { padding: 16px 0; border-top: 1px solid var(--slate-200); }
+.autorizacion:first-of-type { margin-top: 16px; }
+.autorizacion-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.autorizacion-fila > div { flex: 1 1 240px; }
+.autorizacion-texto { max-height: 340px; margin-top: 16px; padding: 4px 18px 12px; overflow-y: auto; border: 1px solid var(--slate-200); border-radius: 10px; }

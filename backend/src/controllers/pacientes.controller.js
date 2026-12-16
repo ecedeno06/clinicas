@@ -7,6 +7,8 @@ const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = requi
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
 const { notificarRevocacionStaff } = require('../utils/notificacionConsentimiento');
 const { enviarSolicitudConsentimiento } = require('../utils/solicitudConsentimiento');
+const { estadoConsentimientos } = require('../utils/consentimientosPaciente');
+const { tipoSangreInvalido } = require('../utils/fichaMedica');
 
 // tipo_trabajo/lugar_trabajo solo tienen sentido si estado_laboral es
 // 'trabaja' -- si no, se limpian para no dejar datos laborales viejos
@@ -148,6 +150,7 @@ async function listar(req, res, next) {
        order by p.nombre asc`,
       [req.empresaId]
     );
+    res.locals.accesoFicha = rows.length ? { total: rows.length } : false;
     res.json(rows);
   } catch (err) { next(err); }
 }
@@ -162,7 +165,7 @@ async function obtener(req, res, next) {
       [req.params.id, req.empresaId]
     );
     if (!rows[0]) return res.status(404).json({ mensaje: 'Paciente no encontrado' });
-    res.json(rows[0]);
+    res.json({ ...rows[0], consentimientos: await estadoConsentimientos(req.params.id) });
   } catch (err) { next(err); }
 }
 
@@ -220,6 +223,7 @@ async function buscarPorIdentificacion(req, res, next) {
        from pacientes p where p.identificacion = $1`,
       [identificacion]
     );
+    res.locals.accesoFicha = rows[0] ? { pacienteId: rows[0].id } : false;
     if (!rows[0]) return res.json({ existe: false });
     res.json({ existe: true, paciente: rows[0] });
   } catch (err) { next(err); }
@@ -235,8 +239,10 @@ async function crear(req, res, next) {
     const {
       nombre, identificacion, fecha_nacimiento, sexo, telefono, acepta_whatsapp, email,
       estado_civil, estado_laboral, tipo_trabajo, lugar_trabajo,
-      direcciones, familiares, alergias, activo, foto,
+      direcciones, familiares, alergias, activo, foto, tipo_sangre, medicacion_actual,
     } = req.body;
+
+    if (tipoSangreInvalido(tipo_sangre)) return res.status(400).json({ mensaje: 'El tipo de sangre no es válido' });
 
     const errorDirecciones = validarDirecciones(direcciones);
     if (errorDirecciones) return res.status(400).json({ mensaje: errorDirecciones });
@@ -266,12 +272,13 @@ async function crear(req, res, next) {
         return res.status(400).json({ mensaje: 'nombre es requerido para un paciente nuevo' });
       }
       const ins = await client.query(
-        `insert into pacientes (nombre, identificacion, fecha_nacimiento, sexo, telefono, acepta_whatsapp, email, alergias, foto, estado_civil, estado_laboral, tipo_trabajo, lugar_trabajo)
-         values ($1,$2,$3,$4,$5, coalesce($6, false),$7,$8,$9,$10,$11,$12,$13) returning *`,
+        `insert into pacientes (nombre, identificacion, fecha_nacimiento, sexo, telefono, acepta_whatsapp, email, alergias, foto, estado_civil, estado_laboral, tipo_trabajo, lugar_trabajo, tipo_sangre, medicacion_actual)
+         values ($1,$2,$3,$4,$5, coalesce($6, false),$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
         [
           nombre, identificacion || null, fecha_nacimiento || null, sexo || null, telefono, acepta_whatsapp, email,
           alergias, foto || null,
           estado_civil || null, estado_laboral || null, tipoTrabajo, lugarTrabajo,
+          tipo_sangre || null, medicacion_actual || null,
         ]
       );
       paciente = ins.rows[0];
@@ -316,8 +323,10 @@ async function actualizar(req, res, next) {
     const {
       nombre, identificacion, fecha_nacimiento, sexo, telefono, acepta_whatsapp, email,
       estado_civil, estado_laboral, tipo_trabajo, lugar_trabajo,
-      direcciones, familiares, alergias, activo, foto,
+      direcciones, familiares, alergias, activo, foto, tipo_sangre, medicacion_actual,
     } = req.body;
+
+    if (tipoSangreInvalido(tipo_sangre)) return res.status(400).json({ mensaje: 'El tipo de sangre no es válido' });
 
     const errorDirecciones = validarDirecciones(direcciones);
     if (errorDirecciones) return res.status(400).json({ mensaje: errorDirecciones });
@@ -354,6 +363,8 @@ async function actualizar(req, res, next) {
          acepta_whatsapp = coalesce($6, acepta_whatsapp),
          email = coalesce($7, email),
          alergias = coalesce($8, alergias),
+         tipo_sangre = case when $16::text is null then tipo_sangre else nullif($16, '') end,
+         medicacion_actual = coalesce($17, medicacion_actual),
          foto = coalesce($9, foto),
          estado_civil = coalesce($10, estado_civil),
          estado_laboral = coalesce($11, estado_laboral),
@@ -369,6 +380,7 @@ async function actualizar(req, res, next) {
         // clinico): si no viene estado_laboral, tipo/lugar de trabajo se
         // dejan como estan en vez de quedar en null.
         estado_laboral !== undefined,
+        tipo_sangre, medicacion_actual,
       ]
     );
 
@@ -403,6 +415,34 @@ async function actualizar(req, res, next) {
   } finally {
     client.release();
   }
+}
+
+// PUT /api/pacientes/:id/ficha-medica
+// Los tres datos medicos que el doctor actualiza durante la consulta. A
+// diferencia de actualizar(), vale tambien cuando el paciente ya tiene
+// acceso al portal: son datos clinicos, no personales. Cualquier otro campo
+// del body se ignora.
+async function actualizarFichaMedica(req, res, next) {
+  try {
+    const { tipo_sangre, alergias, medicacion_actual } = req.body;
+    if (tipoSangreInvalido(tipo_sangre)) return res.status(400).json({ mensaje: 'El tipo de sangre no es válido' });
+    if ([alergias, medicacion_actual].some((v) => v !== undefined && v !== null && typeof v !== 'string')) {
+      return res.status(400).json({ mensaje: 'Las alergias y la medicación deben ser texto' });
+    }
+
+    const { rows } = await pool.query(
+      `update pacientes p set
+         tipo_sangre = case when $3::text is null then p.tipo_sangre else nullif($3, '') end,
+         alergias = coalesce($4, p.alergias),
+         medicacion_actual = coalesce($5, p.medicacion_actual)
+       from pacientes_empresas pe
+       where p.id = $1 and pe.paciente_id = p.id and pe.empresa_id = $2
+       returning p.id, p.tipo_sangre, p.alergias, p.medicacion_actual`,
+      [req.params.id, req.empresaId, tipo_sangre, alergias?.trim(), medicacion_actual?.trim()]
+    );
+    if (!rows[0]) return res.status(404).json({ mensaje: 'Paciente no encontrado' });
+    res.json(rows[0]);
+  } catch (err) { next(err); }
 }
 
 // DELETE /api/pacientes/:id
@@ -944,4 +984,4 @@ async function resetearPassword(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listar, obtener, crear, actualizar, eliminar, historial, buscarPorIdentificacion, signosVitalesHistorial, laboratorioHistorial, recetasHistorial, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, solicitarConsentimientoDatos, rechazarConsentimientoDatos };
+module.exports = { listar, obtener, crear, actualizar, actualizarFichaMedica, eliminar, historial, buscarPorIdentificacion, signosVitalesHistorial, laboratorioHistorial, recetasHistorial, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, solicitarConsentimientoDatos, rechazarConsentimientoDatos };

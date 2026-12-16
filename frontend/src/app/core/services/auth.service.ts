@@ -51,6 +51,7 @@ export const PERMISO_DE_RUTA: Record<string, string> = {
   '/sucursales': 'sucursales.ver',
   '/campanas': 'campanas.ver',
   '/usuarios': 'usuarios.ver',
+  '/accesos-ficha': 'accesos.ver',
   '/catalogo-examenes-laboratorio': 'examenes.ver',
 };
 

@@ -7,6 +7,10 @@ const { pool } = require('../config/db');
 // desde la pantalla "Terminos y privacidad"; mientras no haya ninguna, rige el
 // texto inicial de src/legales/*.html con la version VERSION_INICIAL.
 const DOCUMENTOS = ['terminos', 'privacidad'];
+// Autorizaciones voluntarias del paciente (ver consentimientosPaciente.js). Se
+// editan igual, pero nadie esta obligado a darlas y no rigen hasta publicarlas:
+// src/legales trae solo un borrador para empezar.
+const CONSENTIMIENTOS = ['telemedicina', 'grabacion'];
 const VERSION_INICIAL = '2026-12-16';
 
 const textoInicial = (documento) => fs.readFileSync(path.join(__dirname, '..', 'legales', `${documento}.html`), 'utf8');
@@ -17,7 +21,7 @@ async function vigente(documento) {
      where documento = $1 and estado = 'publicada' order by publicado_en desc limit 1`,
     [documento]
   );
-  return rows[0] || { version: VERSION_INICIAL, contenido: textoInicial(documento), publicado_en: null };
+  return rows[0] || { version: CONSENTIMIENTOS.includes(documento) ? null : VERSION_INICIAL, contenido: textoInicial(documento), publicado_en: null };
 }
 
 // { terminos: '2026-12-16', privacidad: '...' }
@@ -54,4 +58,4 @@ function sanitizar(html) {
   }).trim();
 }
 
-module.exports = { DOCUMENTOS, vigente, versionesVigentes, versionNueva, sanitizar, textoInicial };
+module.exports = { DOCUMENTOS, CONSENTIMIENTOS, vigente, versionesVigentes, versionNueva, sanitizar, textoInicial };

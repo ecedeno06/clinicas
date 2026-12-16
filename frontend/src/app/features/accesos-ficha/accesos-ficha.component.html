@@ -1,0 +1,45 @@
+<div class="page-header">
+  <div>
+    <h1>Consultas a fichas</h1>
+    <div class="desc">Quién vio los datos de cada paciente en esta clínica, y cuándo</div>
+  </div>
+  @if (accesos().length) { <button type="button" class="btn btn-outline" (click)="exportar()">Exportar CSV</button> }
+</div>
+
+<form class="filtros" (ngSubmit)="cargar()">
+  <div class="form-group crece">
+    <label for="acc-buscar">Paciente, cédula o quién lo vio</label>
+    <input id="acc-buscar" name="buscar" class="input" type="search" maxlength="100" [(ngModel)]="buscar" />
+  </div>
+  <div class="form-group">
+    <label for="acc-desde">Desde</label>
+    <input id="acc-desde" name="desde" class="input" type="date" [max]="hasta || hoy" [(ngModel)]="desde" />
+  </div>
+  <div class="form-group">
+    <label for="acc-hasta">Hasta</label>
+    <input id="acc-hasta" name="hasta" class="input" type="date" [min]="desde" [max]="hoy" [(ngModel)]="hasta" />
+  </div>
+  <button type="submit" class="btn btn-accent" [disabled]="cargando()">{{ cargando() ? 'Buscando...' : 'Buscar' }}</button>
+</form>
+
+@if (hayMas()) {
+  <p class="text-muted text-sm mt-16" role="status">Se muestran los {{ accesos().length }} registros más recientes. Acota las fechas o busca un nombre para ver los demás.</p>
+}
+
+<div class="table-wrap mt-16">
+  <table class="data-table">
+    <thead><tr><th>Fecha</th><th>Quién</th><th>Paciente</th><th>Qué vio</th><th>Conexión</th></tr></thead>
+    <tbody>
+      @for (a of accesos(); track $index) {
+        <tr>
+          <td class="nowrap">{{ fecha(a) }}<div class="text-muted text-sm">{{ hora(a) }}</div></td>
+          <td>{{ a.usuario_nombre }}<div class="text-muted text-sm">{{ a.rol_nombre }}</div></td>
+          <td>{{ paciente(a) }}<div class="text-muted text-sm">{{ a.paciente_identificacion }}</div></td>
+          <td class="text-sm">{{ que(a) }}</td>
+          <td class="text-sm">{{ a.conexiones.length > 2 ? a.conexiones.length + ' conexiones' : a.conexiones.join(', ') || '-' }}</td>
+        </tr>
+      } @empty { <tr><td colspan="5"><div class="empty-state">{{ cargando() ? 'Cargando...' : error() || 'No hay consultas con esos filtros.' }}</div></td></tr> }
+    </tbody>
+  </table>
+</div>
+<p class="text-muted text-sm mt-16">Se anota una fila por día, persona y paciente. No incluye la agenda de citas, los reportes ni lo que cada paciente mira en su propio portal.</p>
