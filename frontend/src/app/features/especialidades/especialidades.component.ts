@@ -5,6 +5,7 @@ import { EspecialidadesService } from '../../core/services/especialidades.servic
 import { AuthService } from '../../core/services/auth.service';
 import { Especialidad } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-especialidades',
@@ -15,6 +16,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class EspecialidadesComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   especialidades = signal<Especialidad[]>([]);
   // Catalogo global completo, para el selector de "activar especialidad"
@@ -141,8 +143,12 @@ export class EspecialidadesComponent implements OnInit {
   // borra mi activacion (especialidades_empresas), el catalogo global
   // sigue intacto para las demas clinicas. Ver eliminarCatalogoGlobal()
   // para el borrado de raiz (accion aparte, solo super admin).
-  eliminar(e: Especialidad): void {
-    if (!confirm(`Quitar "${e.nombre}" de tu clinica?`)) return;
+  async eliminar(e: Especialidad): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar ${e.nombre} de tu clínica?`,
+      aceptar: 'Quitar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(e.id).subscribe({
       next: () => { this.toast.exito('Especialidad quitada de la clínica.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar la especialidad'),
@@ -152,8 +158,13 @@ export class EspecialidadesComponent implements OnInit {
   // Solo super admin, solo para una especialidad global: la borra del
   // catalogo de raiz, afectando a TODA la red (todas las clinicas que la
   // tenian activada, y a los doctores con esa especialidad asignada).
-  eliminarCatalogoGlobal(e: Especialidad): void {
-    if (!confirm(`"${e.nombre}" es una especialidad global -- esto la eliminara para TODA la red (todas las clinicas y doctores que la usan), no solo la tuya. Continuar?`)) return;
+  async eliminarCatalogoGlobal(e: Especialidad): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar ${e.nombre} de toda la red?`,
+      mensaje: 'Es una especialidad global: se elimina para todas las clínicas y doctores que la usan, no solo para la tuya.',
+      aceptar: 'Eliminar para todos',
+      peligroso: true,
+    }))) return;
     this.srv.eliminarGlobal(e.id).subscribe({
       next: () => { this.toast.exito('Especialidad eliminada del catálogo global.'); this.cargar(); this.srv.listarCatalogoGlobal().subscribe((d) => this.catalogoGlobal.set(d)); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la especialidad del catalogo global'),

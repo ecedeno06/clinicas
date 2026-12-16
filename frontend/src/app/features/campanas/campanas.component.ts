@@ -11,6 +11,7 @@ import { HORAS_12, MINUTOS_60, combinar12, combinarHoraFin12, formatoAmPm, parte
 import { hoyISO } from '../../core/utils/fecha.util';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 // Mismo grafo de transiciones que el backend (campanas.controller.js) --
 // duplicado a proposito en el cliente solo para decidir que botones
@@ -54,6 +55,7 @@ const ETIQUETAS_TRANSICION: Record<string, string> = {
 })
 export class CampanasComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   campanas = signal<Campana[]>([]);
   sucursales = signal<Sucursal[]>([]);
@@ -302,15 +304,27 @@ export class CampanasComponent implements OnInit {
     });
   }
 
-  cambiarEstado(estado: EstadoCampana): void {
+  async cambiarEstado(estado: EstadoCampana): Promise<void> {
     const c = this.editando();
     if (!c) return;
     let motivo: string | undefined;
     if (estado === 'rechazada') {
-      motivo = prompt('Motivo del rechazo:') || '';
-      if (!motivo) return;
+      const texto = await this.confirm.pedirTexto({
+        titulo: '¿Rechazar esta campaña?',
+        mensaje: 'Quien la creó verá el motivo y podrá corregirla.',
+        campo: 'Motivo del rechazo',
+        aceptar: 'Rechazar',
+        peligroso: true,
+      });
+      if (texto === null) return;
+      motivo = texto;
     }
-    if (estado === 'cancelada' && !confirm('Cancelar esta campana?')) return;
+    if (estado === 'cancelada' && !(await this.confirm.confirmar({
+      titulo: '¿Cancelar esta campaña?',
+      mensaje: 'Una campaña cancelada no se puede reactivar.',
+      aceptar: 'Cancelar campaña',
+      peligroso: true,
+    }))) return;
 
     this.srv.cambiarEstado(c.id, estado, motivo).subscribe({
       next: (campana) => {
@@ -358,10 +372,14 @@ export class CampanasComponent implements OnInit {
     return [...(c.log ?? [])].reverse();
   }
 
-  quitarDoctor(cd: CampanaDoctor): void {
+  async quitarDoctor(cd: CampanaDoctor): Promise<void> {
     const c = this.editando();
     if (!c) return;
-    if (!confirm(`Quitar a "${cd.doctor_nombre}" de esta campana?`)) return;
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar a ${cd.doctor_nombre} de esta campaña?`,
+      aceptar: 'Quitar',
+      peligroso: true,
+    }))) return;
     this.srv.quitarDoctor(c.id, cd.doctor_id).subscribe({
       next: () => { this.toast.exito('Doctor quitado de la campaña.'); this.cargarDoctoresDeCampana(c.id); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al doctor'),

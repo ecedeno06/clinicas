@@ -9,6 +9,7 @@ import { TelefonoInputComponent } from '../../core/components/telefono-input/tel
 import { PasswordChecklistComponent } from '../../core/components/password-checklist/password-checklist.component';
 import { construirValidadorPolitica, generarPasswordSegunPolitica } from '../../core/utils/password.util';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-usuarios',
@@ -19,6 +20,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class UsuariosComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   usuarios = signal<Usuario[]>([]);
   panelAbierto = signal(false);
@@ -168,8 +170,12 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
-  eliminar(u: Usuario): void {
-    if (!confirm(`Quitar a "${u.nombre}" de esta clinica?`)) return;
+  async eliminar(u: Usuario): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar a ${u.nombre} de esta clínica?`,
+      aceptar: 'Quitar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(u.id, u.rol ?? undefined).subscribe({
       next: () => { this.toast.exito('Usuario quitado de la clínica.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al usuario'),
@@ -178,8 +184,12 @@ export class UsuariosComponent implements OnInit {
 
   reseteandoPassword = signal<string | null>(null);
 
-  resetearPassword(u: Usuario): void {
-    if (!confirm(`Se generara una nueva contrasena para "${u.nombre}" y se enviara a ${u.email}. Continuar?`)) return;
+  async resetearPassword(u: Usuario): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Restablecer la contraseña de ${u.nombre}?`,
+      mensaje: `Se generará una contraseña nueva y se enviará a ${u.email}.`,
+      aceptar: 'Enviar contraseña',
+    }))) return;
     this.reseteandoPassword.set(u.id);
     this.srv.resetearPassword(u.id).subscribe({
       next: (res) => {

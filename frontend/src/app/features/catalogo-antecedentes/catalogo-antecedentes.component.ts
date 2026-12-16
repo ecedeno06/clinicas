@@ -5,6 +5,7 @@ import { CategoriasAntecedentesService } from '../../core/services/categoriasAnt
 import { AntecedentesPatologicosService } from '../../core/services/antecedentesPatologicos.service';
 import { CategoriaAntecedente, AntecedentePatologico } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-catalogo-antecedentes',
@@ -15,6 +16,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class CatalogoAntecedentesComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   categorias = signal<CategoriaAntecedente[]>([]);
   antecedentes = signal<AntecedentePatologico[]>([]);
@@ -186,8 +188,12 @@ export class CatalogoAntecedentesComponent implements OnInit {
     });
   }
 
-  eliminarCategoria(c: CategoriaAntecedente): void {
-    if (!confirm(`Eliminar la categoria "${c.nombre}"?`)) return;
+  async eliminarCategoria(c: CategoriaAntecedente): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar la categoría ${c.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.categoriasSrv.eliminar(c.id).subscribe({
       next: () => { this.toast.exito('Categoría eliminada.'); this.cargarCategorias(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la categoria'),
@@ -223,8 +229,12 @@ export class CatalogoAntecedentesComponent implements OnInit {
     });
   }
 
-  eliminarAntecedente(a: AntecedentePatologico): void {
-    if (!confirm(`Eliminar el antecedente "${a.nombre}"?`)) return;
+  async eliminarAntecedente(a: AntecedentePatologico): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar el antecedente ${a.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.antecedentesSrv.eliminar(a.id).subscribe({
       next: () => { this.toast.exito('Antecedente eliminado.'); this.cargarAntecedentes(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el antecedente'),

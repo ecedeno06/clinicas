@@ -1,0 +1,21 @@
+@if (srv.estado(); as c) {
+  <dialog #dialogo aria-labelledby="confirm-titulo" aria-describedby="confirm-mensaje" (cancel)="$event.preventDefault(); responder(null)">
+    <h2 id="confirm-titulo">{{ c.titulo }}</h2>
+    <p id="confirm-mensaje">{{ c.mensaje }}</p>
+    @if (c.campo) {
+      <div class="form-group">
+        <label for="confirm-campo">{{ c.campo }}</label>
+        <textarea #campo id="confirm-campo" class="input" rows="3" maxlength="500" autofocus></textarea>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" (click)="responder(null)">Cancelar</button>
+        <button type="button" class="btn" [class]="c.peligroso ? 'peligro' : 'btn-accent'" (click)="aceptar(campo)">{{ c.aceptar }}</button>
+      </div>
+    } @else {
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" [attr.autofocus]="c.peligroso ? '' : null" (click)="responder(null)">Cancelar</button>
+        <button type="button" class="btn" [class]="c.peligroso ? 'peligro' : 'btn-accent'" [attr.autofocus]="c.peligroso ? null : ''" (click)="aceptar()">{{ c.aceptar }}</button>
+      </div>
+    }
+  </dialog>
+}

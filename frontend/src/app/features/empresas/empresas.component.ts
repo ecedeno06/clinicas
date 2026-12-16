@@ -7,6 +7,7 @@ import { Empresa, UsuarioGlobal, UsuarioDeEmpresa, Rol } from '../../core/models
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-empresas',
@@ -17,6 +18,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class EmpresasComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   empresas = signal<Empresa[]>([]);
   panelAbierto = signal(false);
@@ -110,8 +112,12 @@ export class EmpresasComponent implements OnInit {
     });
   }
 
-  desasociarUsuario(empresaId: string, u: UsuarioDeEmpresa): void {
-    if (!confirm(`Quitar a "${u.nombre}" de esta clinica?`)) return;
+  async desasociarUsuario(empresaId: string, u: UsuarioDeEmpresa): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar a ${u.nombre} de esta clínica?`,
+      aceptar: 'Quitar',
+      peligroso: true,
+    }))) return;
     this.srv.desasociarUsuario(empresaId, u.id, u.rol).subscribe({
       next: () => { this.toast.exito('Usuario quitado de la clínica.'); this.cargarUsuariosDeEmpresa(empresaId); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar al usuario'),
@@ -144,8 +150,12 @@ export class EmpresasComponent implements OnInit {
     });
   }
 
-  eliminar(e: Empresa): void {
-    if (!confirm(`Eliminar la clinica "${e.nombre}"?`)) return;
+  async eliminar(e: Empresa): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar la clínica ${e.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(e.id).subscribe({
       next: () => { this.toast.exito('Clínica eliminada.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la clinica'),

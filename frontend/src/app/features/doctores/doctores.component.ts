@@ -10,6 +10,7 @@ import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, parte
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-doctores',
@@ -20,6 +21,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class DoctoresComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   doctores = signal<Doctor[]>([]);
   especialidades = signal<Especialidad[]>([]);
@@ -113,17 +115,25 @@ export class DoctoresComponent implements OnInit {
     return this.esAdmin();
   }
 
-  invitarAcceso(d: Doctor, confirmarVincularExistente = false): void {
-    if (!confirmarVincularExistente && !confirm(`Se enviara un correo a ${d.email} con sus credenciales de acceso al sistema. Continuar?`)) return;
+  async invitarAcceso(d: Doctor, confirmarVincularExistente = false): Promise<void> {
+    if (!confirmarVincularExistente && !(await this.confirm.confirmar({
+      titulo: '¿Enviar invitación?',
+      mensaje: `Se enviará un correo a ${d.email} con sus credenciales de acceso al sistema.`,
+      aceptar: 'Enviar correo',
+    }))) return;
     this.srv.invitar(d.id, confirmarVincularExistente).subscribe({
       next: () => { this.toast.exito('Invitacion enviada.'); this.cargar(); },
-      error: (err) => {
+      error: async (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
         // rechaza con 409 y pide confirmar explicitamente (ver
         // resolverUsuarioPortal()) en vez de vincularla en silencio.
         if (err?.status === 409 && err?.error?.requiereConfirmacion) {
           const nombreExistente = err.error.cuenta_existente_nombre;
-          if (confirm(`Ya existe una cuenta con ese correo, a nombre de "${nombreExistente}". ¿Es la misma persona? Confirma solo si estas seguro -- si no, cancela y corrige el correo primero.`)) {
+          if (await this.confirm.confirmar({
+            titulo: `¿Es la misma persona que ${nombreExistente}?`,
+            mensaje: 'Ya existe una cuenta con ese correo a su nombre. Vincúlala solo si estás seguro; si no, cancela y corrige el correo primero.',
+            aceptar: 'Sí, vincular',
+          })) {
             this.invitarAcceso(d, true);
           }
           return;
@@ -135,8 +145,13 @@ export class DoctoresComponent implements OnInit {
 
   // Revoca el acceso de doctor en ESTA clinica -- no borra su cuenta ni su
   // acceso en otras clinicas donde tambien trabaje.
-  desinvitarAcceso(d: Doctor): void {
-    if (!confirm(`Quitar el acceso al sistema de "${d.nombre}" en esta clinica? Podras volver a invitarlo cuando quieras.`)) return;
+  async desinvitarAcceso(d: Doctor): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar el acceso de ${d.nombre}?`,
+      mensaje: 'Dejará de entrar al sistema en esta clínica. Podrás volver a invitarlo cuando quieras.',
+      aceptar: 'Quitar acceso',
+      peligroso: true,
+    }))) return;
     this.srv.desinvitar(d.id).subscribe({
       next: () => { this.toast.exito('Acceso al portal retirado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar el acceso'),
@@ -385,8 +400,12 @@ export class DoctoresComponent implements OnInit {
     });
   }
 
-  eliminar(d: Doctor): void {
-    if (!confirm(`Eliminar al doctor "${d.nombre}"?`)) return;
+  async eliminar(d: Doctor): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar al doctor ${d.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(d.id).subscribe({
       next: () => { this.toast.exito('Doctor eliminado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el doctor'),
@@ -670,10 +689,15 @@ export class DoctoresComponent implements OnInit {
     });
   }
 
-  eliminarHorario(h: DoctorHorario): void {
+  async eliminarHorario(h: DoctorHorario): Promise<void> {
     const doctor = this.horarioDoctor();
     if (!doctor) return;
-    if (!confirm('Eliminar este bloque de horario?')) return;
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar este bloque de horario?',
+      mensaje: 'Las citas que queden sin disponibilidad pasarán a «Por reagendar».',
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminarHorario(h.id).subscribe({
       next: (res) => {
         if (this.horarioEditando()?.id === h.id) this.cancelarEdicionBloque();

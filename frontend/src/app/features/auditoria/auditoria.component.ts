@@ -8,6 +8,7 @@ import { hoyISO, haceDiasISO } from '../../core/utils/fecha.util';
 import { generarPdf, formatoFechaCorta } from '../../core/utils/pdf.util';
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 // login_en/logout_en son timestamptz reales (no un "date" plano como
 // fecha.util.ts): formatoFechaCorta() asume el string ya representa el
@@ -51,6 +52,7 @@ const ETIQUETAS_MOTIVO: Record<MotivoSalidaSesion, string> = {
 })
 export class AuditoriaComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   usuarios = signal<UsuarioGlobal[]>([]);
   sesiones = signal<SesionAuditoria[]>([]);
@@ -187,17 +189,27 @@ export class AuditoriaComponent implements OnInit {
     }
   }
 
-  cerrarSeleccionadas(): void {
+  async cerrarSeleccionadas(): Promise<void> {
     const ids = [...this.seleccionadas()];
     if (!ids.length) return;
-    if (!confirm(`Se cerrara${ids.length > 1 ? 'n' : ''} ${ids.length} sesion${ids.length > 1 ? 'es' : ''} de inmediato. La persona debera iniciar sesion de nuevo. Continuar?`)) return;
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Terminar ${ids.length === 1 ? 'la sesión seleccionada' : ids.length + ' sesiones'}?`,
+      mensaje: 'Se cierran de inmediato y cada persona deberá iniciar sesión de nuevo.',
+      aceptar: 'Terminar',
+      peligroso: true,
+    }))) return;
     this.ejecutarCierre(ids);
   }
 
   // Boton de accion individual por fila -- atajo para no tener que marcar
   // el checkbox de una sola sesion antes de terminarla.
-  cerrarSesionUnica(s: SesionAuditoria): void {
-    if (!confirm(`Se cerrara de inmediato la sesion de "${s.usuario_nombre}". Debera iniciar sesion de nuevo. Continuar?`)) return;
+  async cerrarSesionUnica(s: SesionAuditoria): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Terminar la sesión de ${s.usuario_nombre}?`,
+      mensaje: 'Se cierra de inmediato y deberá iniciar sesión de nuevo.',
+      aceptar: 'Terminar',
+      peligroso: true,
+    }))) return;
     this.ejecutarCierre([s.id]);
   }
 

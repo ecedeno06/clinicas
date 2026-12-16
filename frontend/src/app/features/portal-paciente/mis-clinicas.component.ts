@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
 import { ClinicaConsentimiento } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 // "Mis Clinicas": todas las clinicas donde el paciente tiene expediente
 // (pacientes_empresas), independiente de si tiene acceso a su portal
@@ -20,6 +21,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class MisClinicasComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   clinicas = signal<ClinicaConsentimiento[]>([]);
   cargando = signal(true);
@@ -42,8 +44,12 @@ export class MisClinicasComponent implements OnInit {
     });
   }
 
-  revocar(c: ClinicaConsentimiento): void {
-    if (!confirm(`Te vamos a enviar un correo para confirmar que quieres dejar de compartir tu informacion de ${c.empresa_nombre} con las demas clinicas de la red. Continuar?`)) return;
+  async revocar(c: ClinicaConsentimiento): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Dejar de compartir tu información?',
+      mensaje: `Te enviaremos un correo para confirmar que las demás clínicas de la red ya no vean tu información de ${c.empresa_nombre}.`,
+      aceptar: 'Enviar correo',
+    }))) return;
 
     this.revocando.set(c.empresa_id);
     this.srv.solicitarRevocacion(c.empresa_id).subscribe({
@@ -52,8 +58,12 @@ export class MisClinicasComponent implements OnInit {
     });
   }
 
-  solicitar(c: ClinicaConsentimiento): void {
-    if (!confirm(`Te vamos a enviar un correo para confirmar que quieres compartir tu informacion de ${c.empresa_nombre} con las demas clinicas de la red. Continuar?`)) return;
+  async solicitar(c: ClinicaConsentimiento): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Compartir tu información?',
+      mensaje: `Te enviaremos un correo para confirmar que las demás clínicas de la red puedan ver tu información de ${c.empresa_nombre}.`,
+      aceptar: 'Enviar correo',
+    }))) return;
 
     this.solicitando.set(c.empresa_id);
     this.srv.solicitarConsentimiento(c.empresa_id).subscribe({

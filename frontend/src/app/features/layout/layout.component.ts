@@ -17,6 +17,7 @@ import { passwordsCoincidenValidator, construirValidadorPolitica, construirValid
 import { PoliticaPasswordService } from '../../core/services/politicaPassword.service';
 import { PoliticaPassword } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 const SIDEBAR_STORAGE_KEY = 'clinica_sidebar_colapsado';
 
@@ -29,6 +30,7 @@ const SIDEBAR_STORAGE_KEY = 'clinica_sidebar_colapsado';
 })
 export class LayoutComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly notificaciones = inject(NotificacionesService);
 
   anioActual = new Date().getFullYear();
@@ -163,9 +165,13 @@ export class LayoutComponent implements OnInit, OnDestroy {
     });
   }
 
-  eliminarFotoPerfil(): void {
+  async eliminarFotoPerfil(): Promise<void> {
     this.menuAbierto.set(false);
-    if (!confirm('Eliminar tu foto de perfil?')) return;
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar tu foto de perfil?',
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.auth.actualizarAvatar(null).subscribe({
       next: () => this.toast.exito('Foto de perfil eliminada.'),
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la foto de perfil'),

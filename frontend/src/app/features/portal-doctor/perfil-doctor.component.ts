@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DoctorHorario, PerfilDoctor, Sucursal } from '../../core/models/models';
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 // Portal del doctor: sus propios datos, en que clinicas tiene rol
 // 'doctor', y gestionar sus propios bloques de horario en cualquiera de
@@ -26,6 +27,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class PerfilDoctorComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   perfil = signal<PerfilDoctor | null>(null);
   horarios = signal<DoctorHorario[]>([]);
@@ -119,10 +121,15 @@ export class PerfilDoctorComponent implements OnInit {
     });
   }
 
-  eliminarHorario(h: DoctorHorario): void {
+  async eliminarHorario(h: DoctorHorario): Promise<void> {
     const doctor = this.perfil()?.doctor;
     if (!doctor) return;
-    if (!confirm('Eliminar este bloque de horario?')) return;
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar este bloque de horario?',
+      mensaje: 'Las citas que queden sin disponibilidad pasarán a «Por reagendar».',
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminarHorario(h.id).subscribe({
       next: (res) => {
         this.cargarHorarios(doctor.id);

@@ -6,6 +6,7 @@ import { ExamenesLaboratorioCatalogoService } from '../../core/services/examenes
 import { AuthService } from '../../core/services/auth.service';
 import { CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-catalogo-examenes-laboratorio',
@@ -16,6 +17,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class CatalogoExamenesLaboratorioComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   categorias = signal<CategoriaExamenLaboratorio[]>([]);
   examenes = signal<ExamenLaboratorioCatalogo[]>([]);
@@ -207,8 +209,12 @@ export class CatalogoExamenesLaboratorioComponent implements OnInit {
     });
   }
 
-  eliminarCategoria(c: CategoriaExamenLaboratorio): void {
-    if (!confirm(`Eliminar la categoria "${c.nombre}"?`)) return;
+  async eliminarCategoria(c: CategoriaExamenLaboratorio): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar la categoría ${c.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.categoriasSrv.eliminar(c.id).subscribe({
       next: () => { this.toast.exito('Categoría eliminada.'); this.cargarCategorias(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la categoria'),
@@ -246,8 +252,12 @@ export class CatalogoExamenesLaboratorioComponent implements OnInit {
     });
   }
 
-  eliminarExamen(e: ExamenLaboratorioCatalogo): void {
-    if (!confirm(`Eliminar el examen "${e.nombre}"?`)) return;
+  async eliminarExamen(e: ExamenLaboratorioCatalogo): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar el examen ${e.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.examenesSrv.eliminar(e.id).subscribe({
       next: () => { this.toast.exito('Examen eliminado.'); this.cargarExamenes(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el examen'),

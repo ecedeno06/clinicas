@@ -37,6 +37,7 @@ import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calend
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-citas',
@@ -59,6 +60,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly destroyRef = inject(DestroyRef);
 
   citas = signal<Cita[]>([]);
@@ -1272,8 +1274,13 @@ export class CitasComponent implements OnInit {
     });
   }
 
-  eliminar(c: Cita): void {
-    if (!confirm('Eliminar esta cita?')) return;
+  async eliminar(c: Cita): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar esta cita?',
+      mensaje: `${c.paciente_nombre || 'Paciente'}, ${formatoFechaCorta(c.fecha)} a las ${this.formatoAmPm(c.hora_inicio)} No se puede deshacer.`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(c.id).subscribe({
       next: () => { this.toast.exito('Cita eliminada.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar la cita'),
@@ -1559,8 +1566,13 @@ export class CitasComponent implements OnInit {
     });
   }
 
-  eliminarReceta(r: Receta): void {
-    if (!confirm('Eliminar esta receta?')) return;
+  async eliminarReceta(r: Receta): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar esta receta?',
+      mensaje: 'No se puede deshacer.',
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminarReceta(r.id).subscribe({
       next: () => {
         this.toast.exito('Receta eliminada.');
@@ -1817,8 +1829,13 @@ export class CitasComponent implements OnInit {
     });
   }
 
-  eliminarOrdenLaboratorio(o: OrdenLaboratorio): void {
-    if (!confirm('Eliminar esta orden de laboratorio?')) return;
+  async eliminarOrdenLaboratorio(o: OrdenLaboratorio): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Eliminar esta orden de laboratorio?',
+      mensaje: 'Se eliminan también sus exámenes y resultados. No se puede deshacer.',
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminarLaboratorio(o.id).subscribe({
       next: () => {
         this.toast.exito('Orden de laboratorio eliminada.');

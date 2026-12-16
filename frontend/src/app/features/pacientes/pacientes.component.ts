@@ -25,6 +25,7 @@ import { TelefonoInputComponent } from '../../core/components/telefono-input/tel
 import { BuscadorAntecedenteComponent } from '../../core/components/buscador-antecedente/buscador-antecedente.component';
 import { direccionPrincipal } from '../../core/utils/direccion.util';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 @Component({
   selector: 'app-pacientes',
@@ -35,6 +36,7 @@ import { ToastService } from '../../core/services/toast.service';
 })
 export class PacientesComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   pacientes = signal<Paciente[]>([]);
   panelAbierto = signal(false);
@@ -405,9 +407,13 @@ export class PacientesComponent implements OnInit {
     this.familiarForm.reset({ nombre: '', telefono: '', parentesco: '', acepta_whatsapp: false });
   }
 
-  eliminarFamiliar(i: number): void {
+  async eliminarFamiliar(i: number): Promise<void> {
     const f = this.familiares()[i];
-    if (!f || !confirm(`Eliminar al familiar "${f.nombre}"?`)) return;
+    if (!f || !(await this.confirm.confirmar({
+      titulo: `¿Eliminar al familiar ${f.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.persistirFamiliares(this.familiares().filter((_, idx) => idx !== i));
   }
 
@@ -821,8 +827,12 @@ export class PacientesComponent implements OnInit {
     });
   }
 
-  eliminar(p: Paciente): void {
-    if (!confirm(`Eliminar al paciente "${p.nombre}"?`)) return;
+  async eliminar(p: Paciente): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Eliminar al paciente ${p.nombre}?`,
+      aceptar: 'Eliminar',
+      peligroso: true,
+    }))) return;
     this.srv.eliminar(p.id).subscribe({
       next: () => { this.toast.exito('Paciente eliminado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el paciente'),
@@ -834,11 +844,15 @@ export class PacientesComponent implements OnInit {
     return this.auth.esSuperAdmin() || rol === 'admin' || rol === 'doctor';
   }
 
-  invitarAcceso(p: Paciente, confirmarVincularExistente = false): void {
-    if (!confirmarVincularExistente && !confirm(`Se enviara un correo a ${p.email} con sus credenciales de acceso. Continuar?`)) return;
+  async invitarAcceso(p: Paciente, confirmarVincularExistente = false): Promise<void> {
+    if (!confirmarVincularExistente && !(await this.confirm.confirmar({
+      titulo: '¿Enviar invitación?',
+      mensaje: `Se enviará un correo a ${p.email} con sus credenciales de acceso.`,
+      aceptar: 'Enviar correo',
+    }))) return;
     this.srv.invitar(p.id, confirmarVincularExistente).subscribe({
       next: () => { this.toast.exito('Invitacion enviada.'); this.cargar(); },
-      error: (err) => {
+      error: async (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
         // rechaza con 409 y pide confirmar explicitamente (ver
         // resolverUsuarioPortal()) en vez de vincularla en silencio -- se
@@ -846,7 +860,11 @@ export class PacientesComponent implements OnInit {
         // de verdad es la misma persona antes de reintentar.
         if (err?.status === 409 && err?.error?.requiereConfirmacion) {
           const nombreExistente = err.error.cuenta_existente_nombre;
-          if (confirm(`Ya existe una cuenta con ese correo, a nombre de "${nombreExistente}". ¿Es la misma persona? Confirma solo si estas seguro -- si no, cancela y corrige el correo primero.`)) {
+          if (await this.confirm.confirmar({
+            titulo: `¿Es la misma persona que ${nombreExistente}?`,
+            mensaje: 'Ya existe una cuenta con ese correo a su nombre. Vincúlala solo si estás seguro; si no, cancela y corrige el correo primero.',
+            aceptar: 'Sí, vincular',
+          })) {
             this.invitarAcceso(p, true);
           }
           return;
@@ -858,8 +876,13 @@ export class PacientesComponent implements OnInit {
 
   // Revoca el acceso de paciente en ESTA clinica -- no borra su cuenta ni
   // su acceso de paciente en otras clinicas donde tambien lo tenga.
-  desinvitarAcceso(p: Paciente): void {
-    if (!confirm(`Quitar el acceso de paciente de "${p.nombre}" a esta clinica? Podras volver a invitarlo cuando quieras.`)) return;
+  async desinvitarAcceso(p: Paciente): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Quitar el acceso de ${p.nombre}?`,
+      mensaje: 'Dejará de entrar al portal de esta clínica. Podrás volver a invitarlo cuando quieras.',
+      aceptar: 'Quitar acceso',
+      peligroso: true,
+    }))) return;
     this.srv.desinvitar(p.id).subscribe({
       next: () => { this.toast.exito('Acceso al portal retirado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo quitar el acceso'),
@@ -888,9 +911,13 @@ export class PacientesComponent implements OnInit {
   // con las demas clinicas del ecosistema a las que tambien este
   // vinculado -- es por clinica, no afecta lo que otras clinicas hayan
   // decidido. Ver pacientes.controller.js#solicitarConsentimientoDatos.
-  private solicitarConsentimientoDatos(p: Paciente): void {
+  private async solicitarConsentimientoDatos(p: Paciente): Promise<void> {
     if (!p.email) { this.toast.advertencia('Este paciente no tiene correo registrado.'); return; }
-    if (!confirm(`Se enviara un correo a ${p.email} pidiendo autorizacion para compartir su historial clinico de esta clinica con las demas clinicas del ecosistema. Continuar?`)) return;
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Pedir autorización al paciente?',
+      mensaje: `Se enviará un correo a ${p.email} para que autorice compartir su historial clínico de esta clínica con las demás clínicas de la red.`,
+      aceptar: 'Enviar correo',
+    }))) return;
 
     this.solicitandoConsentimientoDatos.set(p.id);
     this.srv.solicitarConsentimientoDatos(p.id).subscribe({
@@ -903,8 +930,13 @@ export class PacientesComponent implements OnInit {
   // comentario de rechazarConsentimientoDatos() en el backend). Dispara
   // la misma notificacion de rechazo (a super-admin + esta clinica, con
   // copia al paciente).
-  private rechazarConsentimientoDatos(p: Paciente): void {
-    if (!confirm(`Vas a dejar de compartir la informacion de "${p.nombre}" con las demas clinicas de la red. Continuar?`)) return;
+  private async rechazarConsentimientoDatos(p: Paciente): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Dejar de compartir la información?',
+      mensaje: `Las demás clínicas de la red ya no verán la información de ${p.nombre} generada aquí. Se le avisará por correo.`,
+      aceptar: 'Dejar de compartir',
+      peligroso: true,
+    }))) return;
 
     this.solicitandoConsentimientoDatos.set(p.id);
     this.srv.rechazarConsentimientoDatos(p.id).subscribe({

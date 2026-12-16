@@ -7,6 +7,7 @@ import { Sucursal } from '../../core/models/models';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 // Catalogo acotado de zonas horarias frecuentes en la region -- se guarda
 // como identificador IANA (America/Panama, etc.), no como offset fijo.
@@ -37,6 +38,7 @@ export const ZONAS_HORARIAS = [
 })
 export class SucursalesComponent implements OnInit {
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
   sucursales = signal<Sucursal[]>([]);
   panelAbierto = signal(false);
@@ -123,8 +125,13 @@ export class SucursalesComponent implements OnInit {
     });
   }
 
-  desactivar(s: Sucursal): void {
-    if (!confirm(`Desactivar la sucursal "${s.nombre}"? Los doctores y citas que le pertenecen no se ven afectados.`)) return;
+  async desactivar(s: Sucursal): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Desactivar la sucursal ${s.nombre}?`,
+      mensaje: 'Sus doctores y citas no se ven afectados.',
+      aceptar: 'Desactivar',
+      peligroso: true,
+    }))) return;
     this.srv.actualizar(s.id, { activo: false }).subscribe({
       next: () => { this.toast.exito('Sucursal desactivada.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo desactivar la sucursal'),
