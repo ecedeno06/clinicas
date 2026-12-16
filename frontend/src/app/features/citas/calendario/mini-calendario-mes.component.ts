@@ -22,6 +22,8 @@ export class MiniCalendarioMesComponent implements OnChanges {
   // Formulario de cita: fecha fijada por una campana (se puede mirar otros
   // meses, pero no elegir dia).
   @Input() deshabilitado = false;
+  // Celdas bajas y sin las semanas finales que son enteras del mes siguiente.
+  @Input() compacto = false;
   @Output() fechaElegida = new EventEmitter<string>();
 
   readonly nombresDia = NOMBRES_DIA_CORTO;
@@ -53,7 +55,9 @@ export class MiniCalendarioMesComponent implements OnChanges {
   }
 
   private recalcular(): void {
-    this.grilla.set(generarGrillaMes(this.anioVisible, this.mesVisible));
+    const dias = generarGrillaMes(this.anioVisible, this.mesVisible);
+    while (this.compacto && dias.slice(-7).every((d) => !d.enMes)) dias.splice(-7);
+    this.grilla.set(dias);
     this.tituloMes.set(`${NOMBRES_MES[this.mesVisible]} ${this.anioVisible}`);
   }
 

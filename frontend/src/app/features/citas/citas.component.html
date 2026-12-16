@@ -415,6 +415,7 @@
                 <span class="cita-calendario-label">Fecha *</span>
                 <app-mini-calendario-mes
                   [fechaSeleccionada]="fechaFormulario()"
+                  [compacto]="true"
                   [deshabilitado]="!!form.get('fecha')?.disabled"
                   (fechaElegida)="elegirFecha($event)"
                 ></app-mini-calendario-mes>
