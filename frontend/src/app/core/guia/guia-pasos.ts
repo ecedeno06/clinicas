@@ -1,0 +1,485 @@
+import { Usuario } from '../models/models';
+
+// Contenido de la Guia de usuario (pantalla /guia y su PDF). Cada paso dice a
+// que roles les sirve; las imagenes estan en assets/guia (datos ficticios).
+// Al cambiar una pantalla, revisar aqui su paso y su imagen.
+
+export type RolGuia = 'super' | 'admin' | 'recepcionista' | 'doctor' | 'paciente';
+
+// Claves que devuelve GET /api/guia/progreso.
+export type ClaveProgreso =
+  | 'foto' | 'dos_pasos' | 'sucursal' | 'especialidad' | 'doctor' | 'horario' | 'usuario' | 'paciente' | 'portal'
+  | 'cita' | 'signos' | 'consulta' | 'receta' | 'laboratorio' | 'campana' | 'mi_perfil' | 'mi_familiar';
+
+export interface ImagenGuia { src: string; pie: string }
+
+export interface PasoGuia {
+  id: string;
+  roles: RolGuia[];
+  titulo: string;
+  resumen: string;
+  pasos: string[];
+  consejos?: string[];
+  imagenes: ImagenGuia[];
+  // Pantalla del boton "Ir a esta pantalla" y como se llama en el menu.
+  ruta?: string;
+  menu?: string;
+  hecho?: ClaveProgreso;
+  // No cuenta para el avance.
+  opcional?: boolean;
+}
+
+export interface SeccionGuia { titulo: string; descripcion: string; pasos: PasoGuia[] }
+
+const img = (nombre: string, pie: string): ImagenGuia => ({ src: `assets/guia/${nombre}.jpg`, pie });
+
+const TODOS: RolGuia[] = ['super', 'admin', 'recepcionista', 'doctor', 'paciente'];
+const GESTION: RolGuia[] = ['super', 'admin'];
+const RECEPCION: RolGuia[] = ['super', 'admin', 'recepcionista'];
+const CLINICO: RolGuia[] = ['super', 'admin', 'doctor'];
+
+const GUIA: SeccionGuia[] = [
+  {
+    titulo: 'Primeros pasos',
+    descripcion: 'Entra al sistema y deja tu cuenta en orden.',
+    pasos: [
+      {
+        id: 'ingreso', roles: TODOS, titulo: 'Entra al sistema',
+        resumen: 'Tu clínica crea la cuenta y te llega por correo una contraseña temporal.',
+        pasos: [
+          'Escribe tu correo y tu contraseña, y pulsa «Ingresar».',
+          'Si tienes acceso a más de una clínica, elige con cuál vas a trabajar.',
+          'La primera vez, cambia la contraseña temporal por una tuya.',
+          'Lee los términos y condiciones y la política de privacidad, marca las casillas y pulsa «Aceptar y continuar».',
+        ],
+        consejos: [
+          'Si olvidaste la contraseña, usa «¿Olvidaste tu contraseña?» en la misma pantalla.',
+          'La sesión se cierra sola tras un rato sin actividad. Antes sale un aviso para seguir conectado.',
+        ],
+        imagenes: [img('login', 'Pantalla de ingreso.'), img('aceptar', 'Aceptación de los términos y la política de privacidad.')],
+      },
+      {
+        id: 'inicio', roles: RECEPCION, titulo: 'Conoce la pantalla de inicio',
+        resumen: '«Resumen» muestra cómo va el día en la clínica.',
+        pasos: [
+          'Mira las tarjetas: pacientes y doctores activos, citas de hoy y citas pendientes.',
+          'Si hay «Citas por reagendar», pulsa la tarjeta para ver cuáles son.',
+          'Si la clínica tiene varias sucursales, usa el filtro «Sucursal».',
+          'El menú de la izquierda lleva a cada pantalla. «Contraer menu» lo deja solo con iconos.',
+        ],
+        imagenes: [img('resumen', 'Resumen general de la clínica.')],
+        ruta: '/dashboard', menu: 'Resumen',
+      },
+      {
+        id: 'cuenta', roles: TODOS, titulo: 'Ajusta tu cuenta', opcional: true, hecho: 'foto',
+        resumen: 'Foto, contraseña, correo de acceso, avisos y tema claro u oscuro.',
+        pasos: [
+          'Pulsa tu nombre, arriba a la derecha, para abrir el menú de tu cuenta.',
+          'Elige «Cambiar foto de perfil», «Cambiar contrasena» o «Cambiar correo de acceso».',
+          'La campana muestra tus avisos. El botón de la luna o el sol cambia el tema.',
+          'Para cerrar la sesión, pulsa «Salir».',
+        ],
+        consejos: ['El correo nuevo no se aplica hasta que lo confirmas con el enlace que te llega.'],
+        imagenes: [img('cuenta', 'Menú de tu cuenta.')],
+      },
+      {
+        id: 'dos-pasos', roles: TODOS, titulo: 'Activa la verificación en dos pasos', opcional: true, hecho: 'dos_pasos',
+        resumen: 'Además de la contraseña, el sistema te pide un código de tu teléfono. Es la mejor protección para tu cuenta.',
+        pasos: [
+          'Instala una app autenticadora, como Google Authenticator.',
+          'Pulsa tu nombre, elige «Seguridad (2FA)» y luego «Activar 2FA».',
+          'Escanea el código con la app.',
+          'Escribe una frase-reto que solo tú sepas y el código de 6 dígitos, y pulsa «Confirmar y activar».',
+        ],
+        consejos: ['Guarda bien la frase-reto: la necesitas si pierdes el teléfono y no se puede recuperar.'],
+        imagenes: [img('seguridad', 'Activar la verificación en dos pasos.')],
+      },
+    ],
+  },
+  {
+    titulo: 'Prepara la clínica',
+    descripcion: 'Lo que debe estar listo antes de dar la primera cita. Sigue este orden.',
+    pasos: [
+      {
+        id: 'clinicas', roles: ['super'], titulo: 'Registra la clínica',
+        resumen: 'Cada clínica tiene sus propios doctores, pacientes y citas.',
+        pasos: [
+          'Entra a «Clinicas» y pulsa «+ Nueva clinica».',
+          'Escribe el nombre, la identificación y los datos de contacto, y agrega el logo.',
+          'Pulsa «Guardar».',
+          'Vuelve a abrirla con el lápiz para asociar usuarios que ya existen.',
+        ],
+        consejos: ['El logo sale en la parte superior del sistema y en los documentos.'],
+        imagenes: [img('clinicas', 'Clínicas que usan el sistema.')],
+        ruta: '/empresas', menu: 'Clinicas',
+      },
+      {
+        id: 'sucursales', roles: GESTION, titulo: 'Crea las sucursales', hecho: 'sucursal',
+        resumen: 'Toda cita y todo horario pertenecen a una sucursal. Crea al menos una.',
+        pasos: [
+          'Entra a «Sucursales» y pulsa «+ Nueva sucursal».',
+          'Escribe el nombre, la dirección y el teléfono.',
+          'Pulsa «Elegir en el mapa» y marca el punto exacto.',
+          'Revisa la zona horaria y, si quieres, las horas de apertura y cierre.',
+          'Pulsa «Guardar».',
+        ],
+        consejos: ['Con la ubicación guardada puedes enviársela al paciente por WhatsApp.'],
+        imagenes: [img('sucursales', 'Sucursales de la clínica.')],
+        ruta: '/sucursales', menu: 'Sucursales',
+      },
+      {
+        id: 'especialidades', roles: GESTION, titulo: 'Activa las especialidades', hecho: 'especialidad',
+        resumen: 'Elige del catálogo general las que ofrece tu clínica.',
+        pasos: [
+          'Entra a «Especialidades» y pulsa «+ Activar especialidad».',
+          'Elige la especialidad y pulsa «Activar».',
+          'Repite con cada una que ofrezcas.',
+        ],
+        imagenes: [img('especialidades', 'Especialidades activas en la clínica.')],
+        ruta: '/especialidades', menu: 'Especialidades',
+      },
+      {
+        id: 'doctores', roles: GESTION, titulo: 'Registra a los doctores', hecho: 'doctor',
+        resumen: 'Ficha de cada especialista y, si lo necesita, su acceso al sistema.',
+        pasos: [
+          'Entra a «Doctores» y pulsa «+ Nuevo doctor».',
+          'Escribe primero la cédula: si el doctor ya está en otra clínica de la red, se usan sus datos.',
+          'Completa el nombre, la especialidad, el número de colegiado y el contacto, y guarda.',
+          'Para que entre al sistema, pulsa en su fila el botón de la persona con el signo +. Le llega un correo.',
+        ],
+        consejos: ['Un doctor puede tener varias especialidades: usa «+ Agregar especialidad».'],
+        imagenes: [img('doctores', 'Catálogo de doctores.')],
+        ruta: '/doctores', menu: 'Doctores',
+      },
+      {
+        id: 'horario', roles: GESTION, titulo: 'Define el horario de cada doctor', hecho: 'horario',
+        resumen: 'Sin horario, el doctor sale en gris y no se le pueden dar citas.',
+        pasos: [
+          'En «Doctores», pulsa el botón del calendario en la fila del doctor.',
+          'Elige la sucursal.',
+          'Arrastra sobre un día para marcar las horas, o escribe el día y las horas en el formulario.',
+          'Pulsa «+ Agregar bloque» para guardarlo.',
+          'Para corregir un bloque, púlsalo, cámbialo y pulsa «Guardar cambios».',
+        ],
+        consejos: ['Si un doctor falta por un tiempo, deshabilita el bloque en vez de borrarlo.'],
+        imagenes: [img('horario', 'Horario semanal de un doctor.')],
+        ruta: '/doctores', menu: 'Doctores',
+      },
+      {
+        id: 'usuarios', roles: GESTION, titulo: 'Da acceso a tu equipo', hecho: 'usuario',
+        resumen: 'Cada persona entra con su propia cuenta y ve solo lo que le corresponde.',
+        pasos: [
+          'Entra a «Usuarios» y pulsa «+ Nuevo usuario».',
+          'Escribe el correo. Si la persona ya tiene cuenta, no hace falta nombre ni contraseña.',
+          'Elige el rol: «Recepcionista», «Doctor» o «Administrador».',
+          'Pulsa «Guardar».',
+        ],
+        consejos: [
+          'Recepcionista: agenda, pacientes y signos vitales. Doctor: sus citas y consultas. Administrador: toda la clínica.',
+          'Cuando alguien deje de trabajar en la clínica, quítale el acceso ese mismo día.',
+        ],
+        imagenes: [img('usuarios', 'Usuarios de la clínica.')],
+        ruta: '/usuarios', menu: 'Usuarios',
+      },
+      {
+        id: 'examenes', roles: GESTION, titulo: 'Revisa los exámenes de laboratorio', opcional: true,
+        resumen: 'Ya viene un catálogo general. Agrega solo los exámenes que falten.',
+        pasos: [
+          'Entra a «Examenes Lab.».',
+          'Pulsa una categoría para ver sus exámenes.',
+          'Usa «+ Agregar categoria» o «+ Agregar examen» para añadir los tuyos.',
+        ],
+        imagenes: [img('examenes', 'Catálogo de exámenes de laboratorio.')],
+        ruta: '/catalogo-examenes-laboratorio', menu: 'Examenes Lab.',
+      },
+    ],
+  },
+  {
+    titulo: 'Tu perfil de doctor',
+    descripcion: 'Comprueba tus datos y tu horario antes de atender.',
+    pasos: [
+      {
+        id: 'mi-horario', roles: ['doctor'], titulo: 'Revisa tu horario', hecho: 'horario',
+        resumen: 'Solo te pueden dar citas en las horas que aparecen aquí.',
+        pasos: [
+          'Entra a «Mi Perfil» y revisa tus datos y las clínicas donde atiendes.',
+          'En «Mi horario semanal» están tus bloques de todas las clínicas.',
+          'Para añadir uno, elige la sucursal, el día y las horas, y pulsa «+ Agregar bloque».',
+        ],
+        consejos: ['Si tu especialidad o tu teléfono están mal, pide a tu clínica que los corrija.'],
+        imagenes: [img('perfil-doctor', 'Tus datos y tu horario semanal.')],
+        ruta: '/portal-doctor/perfil', menu: 'Mi Perfil',
+      },
+    ],
+  },
+  {
+    titulo: 'Pacientes',
+    descripcion: 'La ficha con los datos, los antecedentes y el historial de cada persona.',
+    pasos: [
+      {
+        id: 'paciente-nuevo', roles: RECEPCION, titulo: 'Registra un paciente', hecho: 'paciente',
+        resumen: 'Solo el nombre es obligatorio. Completa el resto cuando puedas.',
+        pasos: [
+          'Entra a «Pacientes» y pulsa «+ Nuevo paciente».',
+          'Paso 1: nombre, cédula, fecha de nacimiento y sexo.',
+          'Paso 2: teléfono y correo. Marca «Recibe WhatsApp» si lo usa.',
+          'Paso 3: dirección. Con «Elegir en el mapa» marcas el punto exacto.',
+          'Pulsa «Guardar paciente».',
+          'Vuelve a abrir la ficha y, en la pestaña «Antecedentes», anota las alergias y enfermedades.',
+        ],
+        consejos: ['Antes de crear a alguien, búscalo por cédula en la lista para no duplicarlo.'],
+        imagenes: [img('paciente-nuevo', 'Ficha de un paciente nuevo.')],
+        ruta: '/pacientes', menu: 'Pacientes',
+      },
+      {
+        id: 'pacientes', roles: RECEPCION, titulo: 'Busca y contacta a un paciente', opcional: true,
+        resumen: 'La lista tiene filtros por columna y las acciones de cada paciente.',
+        pasos: [
+          'Escribe en los filtros de la tabla: nombre, cédula o teléfono.',
+          'Pulsa «Historial» para ver sus consultas anteriores.',
+          'Pulsa el botón de WhatsApp para escribirle.',
+          'En los tres puntos («Más acciones») puedes llamarlo, ver su dirección en el mapa o ver a sus familiares.',
+        ],
+        imagenes: [img('pacientes', 'Lista de pacientes con sus acciones.')],
+        ruta: '/pacientes', menu: 'Pacientes',
+      },
+      {
+        id: 'portal', roles: GESTION, titulo: 'Invita al paciente a su portal', opcional: true, hecho: 'portal',
+        resumen: 'El paciente podrá ver sus citas, recetas y resultados por su cuenta.',
+        pasos: [
+          'Comprueba que la ficha tenga su correo.',
+          'En «Pacientes», abre «Más acciones» en su fila.',
+          'Pulsa «Invitar al portal». Le llega un correo con sus datos de acceso.',
+        ],
+        imagenes: [],
+        ruta: '/pacientes', menu: 'Pacientes',
+      },
+    ],
+  },
+  {
+    titulo: 'Citas',
+    descripcion: 'La agenda: dar, buscar y cambiar citas.',
+    pasos: [
+      {
+        id: 'cita-nueva', roles: [...RECEPCION, 'doctor'], titulo: 'Agenda una cita', hecho: 'cita',
+        resumen: 'En tres pasos, y el sistema solo ofrece las horas libres.',
+        pasos: [
+          'Entra a «Citas» y pulsa «+ Nueva cita».',
+          'Paso 1: elige la fecha en el calendario y busca al paciente.',
+          'Paso 2: elige la sucursal y el doctor. Los que salen en gris no atienden ese día.',
+          'Paso 3: elige la hora y escribe el motivo.',
+          'Revisa el resumen y pulsa «Confirmar y guardar cita».',
+        ],
+        consejos: [
+          'Si es una urgencia, marca «Es una urgencia»: así puedes elegir a un doctor fuera de su horario.',
+          'Para una visita a la casa del paciente, marca «Visita a domicilio del paciente».',
+        ],
+        imagenes: [img('cita-nueva', 'Nueva cita: fecha, paciente y especialista.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+      {
+        id: 'agenda', roles: [...RECEPCION, 'doctor'], titulo: 'Consulta y cambia la agenda',
+        resumen: 'La misma agenda en dos vistas: «Lista» y «Calendario».',
+        pasos: [
+          'En «Lista», filtra por fecha, sucursal, doctor o estado.',
+          'En «Calendario», cambia entre «Día» y «Semana», y pulsa una cita para ver su detalle.',
+          'Para cambiar la fecha, la hora o el estado, pulsa el lápiz.',
+          'Para enviar la ubicación de la sucursal al paciente, usa el botón de WhatsApp.',
+        ],
+        consejos: ['Una cita «Vencida» ya pasó y sigue pendiente: ponle «Atendida», «No asistió» o una fecha nueva.'],
+        imagenes: [img('agenda', 'Vista Lista.'), img('calendario', 'Vista Calendario.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+    ],
+  },
+  {
+    titulo: 'Atiende al paciente',
+    descripcion: 'Todo se registra desde la cita. Deja el cursor sobre un botón para ver su nombre.',
+    pasos: [
+      {
+        id: 'signos', roles: [...CLINICO, 'recepcionista'], titulo: 'Anota los signos vitales', hecho: 'signos',
+        resumen: 'Se toman antes de pasar a consulta.',
+        pasos: [
+          'En la lista de «Citas», pulsa «Signos vitales» en la fila del paciente. Si no ves el botón, está en los tres puntos («Más acciones»).',
+          'Escribe la temperatura, el peso, la talla, la presión y la glucosa. Llena solo lo que midas.',
+          'Pulsa «Registrar».',
+        ],
+        consejos: ['El sistema señala los valores fuera de lo normal. Es una ayuda: la valoración es siempre del médico.'],
+        imagenes: [img('signos', 'Signos vitales de la cita.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+      {
+        id: 'consulta', roles: CLINICO, titulo: 'Registra la consulta', hecho: 'consulta',
+        resumen: 'Diagnóstico y tratamiento, con el historial del paciente a la mano.',
+        pasos: [
+          'En la fila de la cita, pulsa el botón «Consulta» (el de la tabla con papel).',
+          'Revisa la pestaña «Antecedentes» y las alergias.',
+          'En la pestaña «Consulta», escribe el motivo, el diagnóstico, el tratamiento y tus notas.',
+          'Pulsa «Registrar consulta».',
+          'Al terminar, pulsa «Finalizar consulta». Con «Imprimir resumen» obtienes el PDF para el paciente.',
+        ],
+        imagenes: [img('consulta', 'Consulta médica.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+      {
+        id: 'receta', roles: CLINICO, titulo: 'Haz una receta', opcional: true, hecho: 'receta',
+        resumen: 'El paciente también la ve en su portal.',
+        pasos: [
+          'En la consulta, abre la pestaña «Recetas» y pulsa «+ Nueva receta».',
+          'Escribe el medicamento, la dosis, la frecuencia y la duración.',
+          'Usa «+ Agregar medicamento» si son varios.',
+          'Pulsa «Registrar receta».',
+        ],
+        imagenes: [img('receta', 'Receta con sus medicamentos.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+      {
+        id: 'laboratorio', roles: CLINICO, titulo: 'Pide exámenes de laboratorio', opcional: true, hecho: 'laboratorio',
+        resumen: 'Se crea la orden y después se anotan los resultados en ella.',
+        pasos: [
+          'En la fila de la cita, abre los tres puntos («Más acciones»), elige «Exámenes de laboratorio» y pulsa «+ Nueva orden».',
+          'Elige los exámenes y pulsa «Registrar orden».',
+          'Cuando lleguen los resultados, edita la orden, escríbelos y cambia el estado.',
+        ],
+        imagenes: [img('laboratorio', 'Orden de laboratorio.')],
+        ruta: '/citas', menu: 'Citas',
+      },
+    ],
+  },
+  {
+    titulo: 'Campañas y reportes',
+    descripcion: 'Jornadas fuera de la clínica y números para decidir.',
+    pasos: [
+      {
+        id: 'campanas', roles: GESTION, titulo: 'Organiza una campaña médica', opcional: true, hecho: 'campana',
+        resumen: 'Visitas a oficinas, escuelas o eventos, con sus propios doctores y citas.',
+        pasos: [
+          'Entra a «Campañas» y pulsa «+ Nueva campaña».',
+          'Escribe el nombre, el lugar y las fechas, y guarda.',
+          'Invita a los doctores y marca quién confirma.',
+          'Envíala a revisión. Cuando esté aprobada, se le pueden dar citas.',
+          'Márcala en curso al empezar y finalízala al terminar.',
+        ],
+        imagenes: [img('campanas', 'Campañas y su estado.')],
+        ruta: '/campanas', menu: 'Campañas',
+      },
+      {
+        id: 'reportes', roles: GESTION, titulo: 'Consulta los reportes', opcional: true,
+        resumen: 'Citas, campañas, diagnósticos, medicamentos, laboratorios y mapa de calor.',
+        pasos: [
+          'Abre «Reportes» en el menú y elige uno.',
+          'Define la sucursal y las fechas, y pulsa «Buscar».',
+          'Según el reporte, pulsa «Ver PDF» o exporta a Excel.',
+        ],
+        imagenes: [img('reportes', 'Reporte de citas por sucursal y fechas.')],
+        ruta: '/reportes/citas', menu: 'Reportes > Citas',
+      },
+    ],
+  },
+  {
+    titulo: 'Administra la plataforma',
+    descripcion: 'Solo para el super administrador.',
+    pasos: [
+      {
+        id: 'auditoria', roles: ['super'], titulo: 'Revisa accesos y errores', opcional: true,
+        resumen: '«Auditoria» dice quién entró y cuánto tiempo estuvo. «Logs» guarda errores y operaciones rechazadas.',
+        pasos: [
+          'En «Auditoria», elige el usuario y las fechas, y pulsa «Buscar».',
+          'Si ves una sesión que no debería estar abierta, selecciónala y ciérrala.',
+          'En «Logs», busca por fecha, tipo o mensaje, y pulsa un registro para ver el detalle.',
+          'Con «Retención» decides cuántos días se guardan.',
+        ],
+        imagenes: [img('auditoria', 'Auditoría de sesiones.')],
+        ruta: '/auditoria', menu: 'Auditoria',
+      },
+      {
+        id: 'politicas', roles: ['super'], titulo: 'Define contraseñas y textos legales', opcional: true,
+        resumen: 'Reglas que se aplican a los usuarios de todas las clínicas.',
+        pasos: [
+          'En «Politica de password», fija la longitud y los caracteres obligatorios.',
+          'En «Términos y privacidad», mira quién aceptó cada documento.',
+          'Para cambiar un texto, abre la pestaña «Textos», edítalo, guarda el borrador y pulsa «Publicar...».',
+        ],
+        consejos: ['Al publicar un texto nuevo, todos los usuarios tienen que aceptarlo otra vez al entrar.'],
+        imagenes: [img('legales', 'Quién aceptó los términos y la privacidad.')],
+        ruta: '/legales', menu: 'Términos y privacidad',
+      },
+    ],
+  },
+  {
+    titulo: 'Tu portal de paciente',
+    descripcion: 'Tus datos, tus consultas y quién puede ver tu historial.',
+    pasos: [
+      {
+        id: 'mi-perfil', roles: ['paciente'], titulo: 'Completa tus datos', hecho: 'mi_perfil',
+        resumen: 'Con tu teléfono y tu dirección al día, la clínica puede avisarte de tus citas.',
+        pasos: [
+          'Entra a «Mi Perfil» y revisa tu nombre, fecha de nacimiento y teléfono.',
+          'Marca «Recibe WhatsApp» si lo usas.',
+          'Escribe tus alergias y agrega tu dirección.',
+          'Guarda los cambios.',
+        ],
+        consejos: ['La cédula solo la puede corregir la clínica.'],
+        imagenes: [img('mi-perfil', 'Tus datos personales.')],
+        ruta: '/portal/perfil', menu: 'Mi Perfil',
+      },
+      {
+        id: 'mi-familiar', roles: ['paciente'], titulo: 'Agrega a un familiar', hecho: 'mi_familiar',
+        resumen: 'Es la persona a la que llamará la clínica si no puede hablar contigo.',
+        pasos: [
+          'En «Mi Perfil», baja hasta «Familiares».',
+          'Pulsa «+ Agregar familiar» y escribe su nombre, teléfono y parentesco.',
+          'Pulsa «Guardar familiar» y, al final de la página, «Guardar cambios».',
+        ],
+        imagenes: [],
+        ruta: '/portal/perfil', menu: 'Mi Perfil',
+      },
+      {
+        id: 'mis-citas', roles: ['paciente'], titulo: 'Mira tus citas y resultados',
+        resumen: 'Tus consultas de todas las clínicas donde te atiendes.',
+        pasos: [
+          'Entra a «Mis Citas».',
+          'Pulsa una consulta de la lista para ver su detalle.',
+          'Abajo, cambia de pestaña: signos vitales, recetas, laboratorio y evaluación.',
+        ],
+        consejos: ['Para pedir, cambiar o cancelar una cita, comunícate con tu clínica.'],
+        imagenes: [img('mis-citas', 'Tus consultas y su detalle.')],
+        ruta: '/portal/citas', menu: 'Mis Citas',
+      },
+      {
+        id: 'mis-clinicas', roles: ['paciente'], titulo: 'Decide si compartes tu historial', opcional: true,
+        resumen: 'Si te atiendes en varias clínicas, tú decides cuáles comparten tu información.',
+        pasos: [
+          'Entra a «Mis Clinicas».',
+          'Pulsa el botón de la clínica para pedir el cambio.',
+          'Confírmalo desde el correo que te llega.',
+        ],
+        consejos: ['Puedes dejar de compartir cuando quieras, desde la misma pantalla.'],
+        imagenes: [img('mis-clinicas', 'Clínicas donde tienes expediente.')],
+        ruta: '/portal/clinicas', menu: 'Mis Clinicas',
+      },
+    ],
+  },
+];
+
+export const NOMBRE_ROL: Record<RolGuia, string> = {
+  super: 'super administrador',
+  admin: 'administrador',
+  recepcionista: 'recepcionista',
+  doctor: 'doctor',
+  paciente: 'paciente',
+};
+
+// El mismo criterio que el menu: el portal de paciente o doctor manda sobre
+// ser super administrador.
+export function rolGuia(u: Usuario | null): RolGuia {
+  if (u?.rol === 'paciente' || u?.rol === 'doctor') return u.rol;
+  if (u?.es_super_admin) return 'super';
+  return u?.rol === 'admin' ? 'admin' : 'recepcionista';
+}
+
+export function guiaPara(rol: RolGuia): SeccionGuia[] {
+  return GUIA
+    .map((s) => ({ ...s, pasos: s.pasos.filter((p) => p.roles.includes(rol)) }))
+    .filter((s) => s.pasos.length);
+}

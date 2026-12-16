@@ -101,3 +101,7 @@
 @media (prefers-reduced-motion: reduce) {
   .login-hero, .auth-card { animation: none; }
 }
+
+.login-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 22px; font-size: 12.5px; }
+.login-legal a { color: var(--slate-500); text-decoration: none; }
+.login-legal a:hover { color: var(--text-on-tint-teal); text-decoration: underline; }

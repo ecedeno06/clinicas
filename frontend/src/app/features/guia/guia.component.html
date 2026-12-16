@@ -1,0 +1,70 @@
+<div class="page-header">
+  <div>
+    <h1>Guía de usuario</h1>
+    <div class="desc">Lo que puedes hacer como {{ rol() }}, paso a paso y en el orden recomendado</div>
+  </div>
+  <button type="button" class="btn btn-accent" [disabled]="generando()" (click)="descargar()">{{ generando() ? 'Generando PDF...' : 'Descargar PDF' }}</button>
+</div>
+
+@if (svc.cargado()) {
+  <section class="card avance" aria-label="Tu avance">
+    <div>
+      <strong>{{ svc.avance().hechos }} de {{ svc.avance().total }} pasos principales</strong>
+      <span class="text-muted text-sm">{{ svc.avance().pct === 100 ? 'Ya tienes lo básico listo.' : 'Se marcan solos según lo que ya registraste.' }}</span>
+    </div>
+    <div class="barra" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="svc.avance().pct"><div [style.width.%]="svc.avance().pct"></div></div>
+  </section>
+}
+
+<div class="cuerpo">
+  <nav class="card indice" aria-label="Contenido de la guía">
+    @for (s of svc.secciones(); track s.titulo) {
+      <h2>{{ s.titulo }}</h2>
+      @for (p of s.pasos; track p.id) {
+        <button type="button" [class.hecho]="svc.esHecho(p)" (click)="irA(p.id)"><span>{{ numeros().get(p.id) }}</span>{{ p.titulo }}</button>
+      }
+    }
+  </nav>
+
+  <div>
+    @for (s of svc.secciones(); track s.titulo) {
+      <header class="seccion"><h2>{{ s.titulo }}</h2><p>{{ s.descripcion }}</p></header>
+      @for (p of s.pasos; track p.id) {
+        <article class="card paso" [id]="'paso-' + p.id" [class.hecho]="svc.esHecho(p)">
+          <div class="paso-cabecera">
+            <span class="numero">{{ numeros().get(p.id) }}</span>
+            <h3>{{ p.titulo }}</h3>
+            @if (svc.esHecho(p)) { <span class="badge badge-green">Hecho</span> }
+            @else if (p.opcional) { <span class="badge badge-slate">Opcional</span> }
+          </div>
+          <p class="text-muted">{{ p.resumen }}</p>
+          <div class="contenido" [class.sin-imagen]="!p.imagenes.length">
+            <div>
+              <ol>@for (t of p.pasos; track $index) { <li>{{ t }}</li> }</ol>
+              @for (c of p.consejos; track $index) { <p class="consejo">{{ c }}</p> }
+              @if (p.ruta) { <a class="btn btn-outline btn-sm" [routerLink]="p.ruta">Ir a esta pantalla</a> }
+            </div>
+            @if (p.imagenes.length) {
+              <div class="imagenes">
+                @for (i of p.imagenes; track i.src) {
+                  <figure>
+                    <button type="button" (click)="ampliar(i)" [attr.aria-label]="'Ampliar: ' + i.pie"><img [src]="i.src" alt="" loading="lazy" width="1100" height="660" /></button>
+                    <figcaption>{{ i.pie }}</figcaption>
+                  </figure>
+                }
+              </div>
+            }
+          </div>
+        </article>
+      }
+    }
+    <p class="text-muted text-sm fin">Las imágenes usan datos inventados. Tu menú puede variar según tus permisos.</p>
+  </div>
+</div>
+
+<dialog #visor (click)="visor.close()" (close)="ampliada.set(null)" aria-label="Imagen ampliada">
+  @if (ampliada(); as i) {
+    <img [src]="i.src" [alt]="i.pie" />
+    <div class="visor-pie"><span>{{ i.pie }}</span><button type="button" class="btn btn-outline btn-sm">Cerrar</button></div>
+  }
+</dialog>

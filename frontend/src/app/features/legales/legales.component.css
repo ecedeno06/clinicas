@@ -1,0 +1,10 @@
+:host { display: block; }
+.value small { font-size: 14px; color: var(--slate-500); }
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.filtros .form-group { min-width: 170px; margin-bottom: 0; }
+.crece { flex: 1; }
+.check { width: 32px; }
+.nowrap { white-space: nowrap; }
+.navegador { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.angosto { width: 460px; }
+app-editor-legal:not([hidden]) { display: block; }

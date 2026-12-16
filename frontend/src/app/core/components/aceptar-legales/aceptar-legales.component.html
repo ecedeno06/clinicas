@@ -1,0 +1,34 @@
+@if (pendientes().length) {
+  <dialog #dialogo aria-labelledby="legal-titulo" (cancel)="$event.preventDefault()" (close)="abrir()">
+    <form (submit)="$event.preventDefault(); aceptar()">
+      <div class="icono" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h2 id="legal-titulo">Antes de continuar</h2>
+      <p>Lee y acepta lo siguiente para usar Gestor Clínico. Solo te lo pedimos una vez por cada versión.</p>
+
+      @if (pideTerminos()) {
+        <label>
+          <input type="checkbox" [checked]="terminos()" (change)="terminos.set(!terminos())" />
+          <span>Leí y acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a>.</span>
+        </label>
+      }
+      @if (pidePrivacidad()) {
+        <label>
+          <input type="checkbox" [checked]="privacidad()" (change)="privacidad.set(!privacidad())" />
+          <span>Leí y acepto la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>, incluido que mis datos se guarden en servidores fuera de Panamá.</span>
+        </label>
+        <label>
+          <input type="checkbox" [checked]="sensibles()" (change)="sensibles.set(!sensibles())" />
+          <span>Autorizo de forma expresa el tratamiento de datos sensibles, como los de salud, para los fines que explica la política.</span>
+        </label>
+      }
+
+      @if (error()) { <div class="error-text" role="alert">{{ error() }}</div> }
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" (click)="auth.logout()">No acepto, salir</button>
+        <button type="submit" class="btn btn-accent" [disabled]="!listo() || enviando()">{{ enviando() ? 'Guardando...' : 'Aceptar y continuar' }}</button>
+      </div>
+    </form>
+  </dialog>
+}

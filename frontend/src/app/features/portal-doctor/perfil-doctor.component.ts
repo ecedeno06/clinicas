@@ -8,6 +8,7 @@ import { DoctorHorario, PerfilDoctor, Sucursal } from '../../core/models/models'
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { TarjetaGuiaComponent } from '../../core/guia/tarjeta-guia.component';
 
 // Portal del doctor: sus propios datos, en que clinicas tiene rol
 // 'doctor', y gestionar sus propios bloques de horario en cualquiera de
@@ -21,7 +22,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 @Component({
   selector: 'app-perfil-doctor',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, TarjetaGuiaComponent],
   templateUrl: './perfil-doctor.component.html',
   styleUrl: './perfil-doctor.component.css',
 })

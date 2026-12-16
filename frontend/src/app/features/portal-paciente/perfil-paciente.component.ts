@@ -9,6 +9,7 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { MapaSelectorComponent, UbicacionSeleccionada, extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { ToastService } from '../../core/services/toast.service';
+import { TarjetaGuiaComponent } from '../../core/guia/tarjeta-guia.component';
 
 // El paciente puede editar toda su informacion personal (contacto,
 // direcciones, familiares) EXCEPTO la identificacion (cedula), que solo
@@ -17,7 +18,7 @@ import { ToastService } from '../../core/services/toast.service';
 @Component({
   selector: 'app-perfil-paciente',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, SelectorFotoComponent, TelefonoInputComponent, MapaSelectorComponent],
+  imports: [CommonModule, ReactiveFormsModule, SelectorFotoComponent, TelefonoInputComponent, MapaSelectorComponent, TarjetaGuiaComponent],
   templateUrl: './perfil-paciente.component.html',
   styleUrl: './perfil-paciente.component.css',
 })

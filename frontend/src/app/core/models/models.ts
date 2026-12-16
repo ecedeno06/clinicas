@@ -733,3 +733,46 @@ export interface ReporteMapaCalorRespuesta {
   filas: ReporteMapaCalorFila[];
   detalle: ReporteMapaCalorDetalleFila[];
 }
+
+// Terminos y condiciones + politica de privacidad (pantalla "Términos y
+// privacidad", paginas publicas y ventana de aceptacion).
+export type DocumentoLegal = 'terminos' | 'privacidad';
+
+export interface PendienteLegal {
+  documento: DocumentoLegal;
+  version: string;
+}
+
+export interface TextoLegal {
+  documento?: DocumentoLegal;
+  version: string;
+  contenido: string;
+  publicado_en: string | null;
+}
+
+export interface TextosLegales {
+  vigente: TextoLegal;
+  borrador: { contenido: string; editado_por: string | null; updated_at: string } | null;
+  publicadas: { id: string; version: string; publicado_por: string | null; publicado_en: string }[];
+}
+
+export interface AceptacionLegal {
+  id: string;
+  documento: DocumentoLegal;
+  version: string;
+  created_at: string;
+  ip: string | null;
+  navegador: string | null;
+  anulada_en: string | null;
+  anulada_por: string | null;
+}
+
+export interface UsuarioAceptaciones {
+  id: string;
+  nombre: string;
+  email: string;
+  activo: boolean;
+  es_super_admin: boolean;
+  clinicas: { empresa_nombre: string; rol: string }[];
+  aceptaciones: AceptacionLegal[];
+}

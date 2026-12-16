@@ -98,3 +98,4 @@ confirmado (3 doctores -> 3 filas, 1:1, sin perdida de datos).
 
 Actualizar esta tabla cada vez que se agregue una migracion nueva o se
 aplique una existente a un entorno adicional.
+| `063_terminos_privacidad.sql` | Tablas nuevas `textos_legales` (terminos y politica de privacidad, con borrador y versiones) y `aceptaciones_legales` (quien acepto que version) | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-16 | ✅ Aplicada 2026-12-16 |

@@ -25,5 +25,7 @@ router.use('/consentimiento-datos', require('./consentimientoDatos.routes'));
 router.use('/reportes', require('./reportes.routes'));
 router.use('/notificaciones', require('./notificaciones.routes'));
 router.use('/logs', require('./logs.routes'));
+router.use('/legales', require('./legales.routes'));
+router.use('/guia', require('./guia.routes'));
 
 module.exports = router;

@@ -163,6 +163,6 @@ function iniciarRetencionLogs() {
 }
 
 module.exports = {
-  NIVELES, DIAS_MIN, DIAS_MAX, TABLA_INEXISTENTE, registrarLog, sanitizarBody, sanitizarRuta, sanitizarMensaje,
+  NIVELES, DIAS_MIN, DIAS_MAX, TABLA_INEXISTENTE, registrarLog, ipCliente, sanitizarBody, sanitizarRuta, sanitizarMensaje,
   parametrosGuardados, olvidarNiveles, corteRetencion, barrerLogs, iniciarRetencionLogs,
 };

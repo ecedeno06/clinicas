@@ -16,11 +16,12 @@ import { colorEstadoCita, estadoEfectivo } from '../citas/calendario/calendario.
 import { MiniCalendarioMesComponent } from '../citas/calendario/mini-calendario-mes.component';
 import { extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
 import { puedeCompartirUbicacionCita, whatsappUrlUbicacionCita } from '../../core/utils/compartirUbicacionCita.util';
+import { TarjetaGuiaComponent } from '../../core/guia/tarjeta-guia.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MiniCalendarioMesComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MiniCalendarioMesComponent, TarjetaGuiaComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

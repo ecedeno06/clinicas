@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { LoginIlustracionComponent } from './login-ilustracion/login-ilustracion.component';
 import { EmpresaSeleccionable } from '../../core/models/models';
@@ -9,7 +9,7 @@ import { EmpresaSeleccionable } from '../../core/models/models';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LoginIlustracionComponent],
+  imports: [CommonModule, ReactiveFormsModule, LoginIlustracionComponent, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })

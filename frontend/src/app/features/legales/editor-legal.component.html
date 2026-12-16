@@ -1,0 +1,67 @@
+<div class="cabecera">
+  <div class="documentos" role="group" aria-label="Documento">
+    @for (d of documentos; track d) {
+      <button type="button" class="btn btn-sm" [class.btn-primary]="documento() === d" [class.btn-outline]="documento() !== d" [attr.aria-pressed]="documento() === d" (click)="elegir(d)">{{ titulos[d] }}</button>
+    }
+  </div>
+  @if (textos(); as t) {
+    <span class="text-muted text-sm">
+      Vigente: versión {{ t.vigente.version }}.
+      @if (cambios()) { Tienes cambios sin guardar. }
+      @else if (t.borrador) { Estás viendo el borrador del {{ fecha(t.borrador.updated_at) }}. }
+    </span>
+  }
+</div>
+
+<div class="card editor">
+  <div class="barra" role="toolbar" aria-label="Formato del texto">
+    @for (b of botones; track b.texto) {
+      <button type="button" [title]="b.titulo" (mousedown)="$event.preventDefault()" (click)="formato(b)">{{ b.texto }}</button>
+    }
+    <button type="button" title="Convertir la selección en enlace" (mousedown)="$event.preventDefault()" (click)="enlace()">Enlace</button>
+  </div>
+  <div #hoja class="hoja texto-legal" contenteditable="true" role="textbox" aria-multiline="true" [attr.aria-label]="titulos[documento()]" (input)="cambios.set(true)" (paste)="pegar($event)"></div>
+</div>
+
+<div class="acciones">
+  <button type="button" class="btn btn-accent" [disabled]="guardando() || (!cambios() && !hayBorrador())" (click)="abrirPublicar()">Publicar...</button>
+  <button type="button" class="btn btn-outline" [disabled]="guardando() || !cambios()" (click)="guardar()">Guardar borrador</button>
+  @if (hayBorrador()) { <button type="button" class="btn btn-danger" [disabled]="guardando()" (click)="descartar()">Descartar borrador</button> }
+  <a class="btn btn-outline" [href]="'/' + documento()" target="_blank" rel="noopener">Ver página pública</a>
+</div>
+
+@if (textos()?.publicadas?.length) {
+  <h3>Versiones publicadas</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Versión</th><th>Publicada</th><th>Por</th><th></th></tr></thead>
+      <tbody>
+        @for (v of textos()!.publicadas; track v.id) {
+          <tr><td>{{ v.version }}</td><td>{{ fecha(v.publicado_en) }}</td><td>{{ v.publicado_por }}</td>
+            <td><button type="button" class="btn btn-outline btn-sm" (click)="usarVersion(v.id)">Cargar en el editor</button></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (panel()) {
+  <div class="overlay">
+    <form class="drawer angosto" role="dialog" aria-label="Publicar el documento" (ngSubmit)="publicar()">
+      <div class="drawer-header">
+        <h2>Publicar {{ titulos[documento()] }}</h2>
+        <button type="button" class="close" aria-label="Cerrar" (click)="cerrarPublicar()">&times;</button>
+      </div>
+      <p>El borrador pasa a ser el texto vigente y <strong>todos los usuarios tendrán que aceptarlo</strong> la próxima vez que entren. Revisa que la fecha dentro del texto esté al día.</p>
+      <div class="form-group mt-16">
+        <label for="ed-password">Tu contraseña</label>
+        <input id="ed-password" name="password" class="input" type="password" autocomplete="current-password" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+        @if (errorPanel()) { <span class="error-text" role="alert">{{ errorPanel() }}</span> }
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-accent" [disabled]="guardando() || !password()">{{ guardando() ? 'Publicando...' : 'Publicar' }}</button>
+        <button type="button" class="btn btn-outline" (click)="cerrarPublicar()">Cancelar</button>
+      </div>
+    </form>
+  </div>
+}

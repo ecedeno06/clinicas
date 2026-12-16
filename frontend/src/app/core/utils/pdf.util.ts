@@ -42,6 +42,13 @@ export function generarPdf(docDefinition: TDocumentDefinitions): void {
   pdfMake.createPdf(doc).open();
 }
 
+// Descarga directa: para PDFs que tardan en armarse (cargan imagenes) y cuya
+// pestana nueva bloquearia el navegador.
+export function descargarPdf(docDefinition: TDocumentDefinitions, nombre: string): Promise<void> {
+  asegurarFuentes();
+  return pdfMake.createPdf(docDefinition).download(nombre);
+}
+
 export function encabezadoClinica(logo: string | null | undefined, nombreEmpresa: string | null | undefined, titulo: string): TDocumentDefinitions['content'] {
   const partes: any[] = [];
   if (logo) partes.push({ image: logo, width: 50, height: 50 });

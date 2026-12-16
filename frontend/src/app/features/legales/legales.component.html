@@ -1,0 +1,112 @@
+<div class="page-header">
+  <div>
+    <h1>Términos y privacidad</h1>
+    <div class="desc">Quién aceptó cada documento y el texto que se muestra</div>
+  </div>
+  @if (pestana() !== 'textos' && visibles().length) { <button type="button" class="btn btn-outline" (click)="exportar()">Exportar CSV</button> }
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="label">Usuarios activos</div><div class="value">{{ resumen().total }}</div></div>
+  <div class="stat-card"><div class="label">Aceptaron todo</div><div class="value">{{ resumen().aceptaron }} <small>{{ resumen().pct }}%</small></div></div>
+  <div class="stat-card"><div class="label">Pendientes</div><div class="value">{{ resumen().pendientes }}</div></div>
+</div>
+
+<div class="tabs mt-16">
+  <button type="button" class="tab-btn" [class.active]="pestana() === 'usuarios'" (click)="pestana.set('usuarios')">Por usuario</button>
+  <button type="button" class="tab-btn" [class.active]="pestana() === 'historial'" (click)="pestana.set('historial')">Historial</button>
+  <button type="button" class="tab-btn" [class.active]="pestana() === 'textos'" (click)="pestana.set('textos')">Textos</button>
+</div>
+
+<!-- Oculto, no destruido: cambiar de pestana no pierde lo que se esta editando. -->
+<app-editor-legal class="mt-16" [hidden]="pestana() !== 'textos'" (publicado)="cargar()"></app-editor-legal>
+
+@if (pestana() !== 'textos') {
+  <div class="filtros mt-16">
+    <div class="form-group crece">
+      <label for="leg-buscar">Nombre o correo</label>
+      <input id="leg-buscar" class="input" type="search" [ngModel]="buscar()" (ngModelChange)="filtrar(buscar, $event)" />
+    </div>
+    <div class="form-group">
+      <label for="leg-clinica">Clínica</label>
+      <select id="leg-clinica" class="input" [ngModel]="filtroClinica()" (ngModelChange)="filtrar(filtroClinica, $event)">
+        <option value="">Todas</option>
+        @for (c of clinicas(); track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="leg-estado">Estado</label>
+      <select id="leg-estado" class="input" [ngModel]="filtroEstado()" (ngModelChange)="filtrar(filtroEstado, $event)">
+        <option value="">Todos</option>
+        <option value="aceptado">Aceptaron todo</option>
+        <option value="pendiente">Pendientes</option>
+      </select>
+    </div>
+    @if (pestana() === 'usuarios' && seleccionados().size) {
+      <button type="button" class="btn btn-danger" (click)="abrirPanel()">Pedir de nuevo ({{ seleccionados().size }})</button>
+    }
+  </div>
+
+  <div class="table-wrap mt-16">
+    @if (pestana() === 'usuarios') {
+      <table class="data-table">
+        <thead><tr>
+          <th class="check">@if (elegibles().length) { <input type="checkbox" [checked]="todos()" (change)="alternarTodos()" aria-label="Seleccionar a todos los que aceptaron" /> }</th>
+          <th>Usuario</th><th>Clínicas</th>
+          @for (d of documentos; track d) { <th>{{ titulos[d] }}</th> }
+        </tr></thead>
+        <tbody>
+          @for (u of visibles(); track u.id) {
+            <tr>
+              <td class="check">@if (u.vigentes.terminos || u.vigentes.privacidad) { <input type="checkbox" [checked]="seleccionados().has(u.id)" (change)="alternar(u.id)" [attr.aria-label]="'Seleccionar a ' + u.nombre" /> }</td>
+              <td>{{ u.nombre }} @if (!u.activo) { <span class="badge badge-slate">Inactivo</span> }<div class="text-muted text-sm">{{ u.email }}</div></td>
+              <td class="text-sm">{{ u.clinicasTexto || '-' }}</td>
+              @for (d of documentos; track d) {
+                <td>@if (u.vigentes[d]; as f) { <span class="badge badge-green">Aceptado</span><div class="text-muted text-sm">{{ fecha(f) }}</div> } @else { <span class="badge badge-amber">Pendiente</span> }</td>
+              }
+            </tr>
+          } @empty { <tr><td colspan="5"><div class="empty-state">{{ cargando() ? 'Cargando...' : error() || 'No hay usuarios con esos filtros.' }}</div></td></tr> }
+        </tbody>
+      </table>
+    } @else {
+      <table class="data-table">
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Documento</th><th>Versión</th><th>IP y navegador</th><th>Estado</th></tr></thead>
+        <tbody>
+          @for (a of historial(); track a.id) {
+            <tr>
+              <td class="nowrap">{{ fecha(a.created_at) }}</td>
+              <td>{{ a.nombre }}<div class="text-muted text-sm">{{ a.email }}</div></td>
+              <td>{{ titulos[a.documento] }}</td>
+              <td class="nowrap">{{ a.version }}</td>
+              <td class="text-sm">{{ a.ip || '-' }}<div class="navegador text-muted" [title]="a.navegador || ''">{{ a.navegador }}</div></td>
+              <td>@if (a.anulada_en) { <span class="badge badge-red">Anulada</span><div class="text-muted text-sm">{{ fecha(a.anulada_en) }} por {{ a.anulada_por }}</div> }
+                @else if (a.version === versiones()?.[a.documento]) { <span class="badge badge-green">Vigente</span> }
+                @else { <span class="badge badge-slate">Versión anterior</span> }</td>
+            </tr>
+          } @empty { <tr><td colspan="6"><div class="empty-state">{{ cargando() ? 'Cargando...' : error() || 'Todavía no hay aceptaciones.' }}</div></td></tr> }
+        </tbody>
+      </table>
+    }
+  </div>
+}
+
+@if (panel()) {
+  <div class="overlay">
+    <form class="drawer angosto" role="dialog" aria-label="Pedir la aceptación de nuevo" (ngSubmit)="ponerPendiente()">
+      <div class="drawer-header">
+        <h2>Pedir la aceptación de nuevo</h2>
+        <button type="button" class="close" aria-label="Cerrar" (click)="panel.set(false)">&times;</button>
+      </div>
+      <p>{{ seleccionados().size }} usuario(s) tendrán que volver a aceptar los dos documentos la próxima vez que entren. Su aceptación anterior queda en el historial como anulada.</p>
+      <div class="form-group mt-16">
+        <label for="leg-password">Tu contraseña</label>
+        <input id="leg-password" name="password" class="input" type="password" autocomplete="current-password" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+        @if (errorPanel()) { <span class="error-text" role="alert">{{ errorPanel() }}</span> }
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-accent" [disabled]="guardando() || !password()">{{ guardando() ? 'Un momento...' : 'Pedir de nuevo' }}</button>
+        <button type="button" class="btn btn-outline" (click)="panel.set(false)">Cancelar</button>
+      </div>
+    </form>
+  </div>
+}

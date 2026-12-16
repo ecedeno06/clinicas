@@ -1,0 +1,12 @@
+.cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.documentos { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor { padding: 0; overflow: hidden; }
+.barra { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--slate-100); background: var(--slate-50); }
+.barra button { padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--slate-900); font: inherit; font-size: 13px; cursor: pointer; }
+.barra button:hover { background: var(--slate-100); }
+.hoja { height: 52vh; min-height: 300px; overflow: auto; padding: 18px 24px; outline: none; }
+.editor:focus-within { border-color: var(--teal-500); }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.acciones a { text-decoration: none; }
+.angosto { width: 460px; }
+h3 { margin: 24px 0 10px; font-size: 16px; }

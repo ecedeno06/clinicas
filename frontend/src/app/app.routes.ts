@@ -40,6 +40,8 @@ export const routes: Routes = [
   { path: 'confirmar-cambio-email', component: ConfirmarCambioEmailComponent },
   { path: 'consentimiento-datos', component: ConsentimientoDatosComponent },
   { path: 'recuperar-2fa', component: Recuperar2faComponent },
+  { path: 'terminos', data: { documento: 'terminos' }, loadComponent: () => import('./features/documento-legal/documento-legal.component').then((m) => m.DocumentoLegalComponent) },
+  { path: 'privacidad', data: { documento: 'privacidad' }, loadComponent: () => import('./features/documento-legal/documento-legal.component').then((m) => m.DocumentoLegalComponent) },
   {
     path: '',
     component: LayoutComponent,
@@ -65,6 +67,8 @@ export const routes: Routes = [
       { path: 'politica-password', component: PoliticaPasswordComponent, canActivate: [superAdminGuard] },
       { path: 'auditoria', component: AuditoriaComponent, canActivate: [superAdminGuard] },
       { path: 'logs', component: LogsComponent, canActivate: [superAdminGuard] },
+      { path: 'legales', canActivate: [superAdminGuard], loadComponent: () => import('./features/legales/legales.component').then((m) => m.LegalesComponent) },
+      { path: 'guia', loadComponent: () => import('./features/guia/guia.component').then((m) => m.GuiaComponent) },
       { path: 'catalogo-examenes-laboratorio', component: CatalogoExamenesLaboratorioComponent, canActivate: [staffGuard] },
       { path: 'portal/perfil', component: PerfilPacienteComponent },
       { path: 'portal/citas', component: CitasPacienteComponent },

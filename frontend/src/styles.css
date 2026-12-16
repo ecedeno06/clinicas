@@ -1149,3 +1149,15 @@ table.data-table {
 .text-muted { color: var(--slate-500); }
 .text-sm { font-size: 12.5px; }
 .w-full { width: 100%; }
+
+/* Terminos y privacidad: el texto llega como HTML (paginas publicas y editor) */
+.texto-legal { font-size: 15px; line-height: 1.65; }
+.texto-legal h2 { margin: 30px 0 8px; font-size: 19px; }
+.texto-legal h3 { margin: 20px 0 6px; font-size: 16px; }
+.texto-legal p { margin: 0 0 12px; }
+.texto-legal ul, .texto-legal ol { margin: 0 0 14px; padding-left: 24px; }
+.texto-legal li { margin: 5px 0; }
+.texto-legal a { color: var(--text-on-tint-teal); overflow-wrap: anywhere; }
+.texto-legal table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 14px; }
+.texto-legal th, .texto-legal td { padding: 8px 10px; border: 1px solid var(--slate-300); text-align: left; }
+.texto-legal th { background: var(--slate-50); }
