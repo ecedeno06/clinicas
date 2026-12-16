@@ -138,9 +138,13 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 
 /* ---------- Layout ---------- */
+/* El menu (.sidebar-nav) y el contenido (.main-scroll) se desplazan cada uno
+   por su lado; la pagina en si no se desplaza. */
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* La sidebar es intencionalmente oscura de forma fija (no cambia con el
@@ -201,11 +205,18 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #5b6d9c transparent;
   padding: 12px 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+
+.sidebar-nav > * { flex-shrink: 0; }
 
 .sidebar-nav a {
   display: flex;
@@ -322,8 +333,24 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   flex-direction: column;
 }
 
+.main-scroll {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* Al imprimir sale la pagina entera, no solo lo visible. */
+@media print {
+  .app-shell { height: auto; overflow: visible; }
+  .main-scroll { overflow: visible; }
+}
+
 .topbar {
   height: 60px;
+  flex-shrink: 0;
   background: var(--white);
   border-bottom: 1px solid var(--slate-100);
   display: flex;
@@ -367,6 +394,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     top: 0;
     left: 0;
     height: 100vh;
+    height: 100dvh;
     width: min(280px, 85vw);
     z-index: 100;
     transform: translateX(-100%);
@@ -619,7 +647,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   max-width: 1300px;
   width: 100%;
   margin: 0 auto;
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .page-footer {

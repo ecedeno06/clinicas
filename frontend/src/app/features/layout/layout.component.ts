@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, signal, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, signal, inject, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -33,6 +33,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly notificaciones = inject(NotificacionesService);
+
+  private readonly zonaScroll = viewChild.required<ElementRef<HTMLElement>>('zonaScroll');
+  private pantalla = '';
 
   anioActual = new Date().getFullYear();
   menuAbierto = signal(false);
@@ -100,6 +103,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     // no navega).
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {
       this.sidebarMobileAbierto.set(false);
+      // Cada pantalla empieza arriba (no al cambiar solo filtros de la URL).
+      const pantalla = this.router.url.split(/[?#]/)[0];
+      if (pantalla !== this.pantalla) this.zonaScroll().nativeElement.scrollTop = 0;
+      this.pantalla = pantalla;
     });
 
     const inicio = this.auth.sessionStart ?? Date.now();
