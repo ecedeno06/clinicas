@@ -3,6 +3,7 @@ const { pool } = require('../config/db');
 const { obtenerPolitica, validarPassword, generarPasswordSegunPolitica } = require('../utils/politicaPassword');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { rechazoGestion, rechazoAsignar } = require('../utils/permisos');
+const { olvidarIntentos } = require('../utils/intentosLogin');
 const { BLOQUEADO, cerrarSesionesDe } = require('../utils/accesoSesion');
 
 // Estado de seguridad de la cuenta; bloqueado_hasta nulo = sin fecha.
@@ -341,6 +342,7 @@ async function resetearPassword(req, res, next) {
       'update usuarios set password_hash = $1, debe_cambiar_password = true where id = $2',
       [password_hash, usuario.id]
     );
+    await olvidarIntentos(usuario.id);
 
     res.json({ mensaje: `Se envio una nueva contrasena al correo ${usuario.email}` });
   } catch (err) { next(err); }
@@ -378,6 +380,7 @@ async function cambiarBloqueo(req, res, next) {
       [id, bloquear, minutos]
     );
     if (bloquear) await cerrarSesionesDe(id, 'usuario_bloqueado');
+    else await olvidarIntentos(id);
     res.json(rows[0]);
   } catch (err) { next(err); }
 }

@@ -57,6 +57,7 @@ const GUIA: SeccionGuia[] = [
         ],
         consejos: [
           'Si olvidaste la contraseña, usa «¿Olvidaste tu contraseña?» en la misma pantalla.',
+          'Tras 5 intentos fallidos hay que esperar 15 minutos, o restablecer la contraseña para entrar antes.',
           'La sesión se cierra sola tras un rato sin actividad. Antes sale un aviso para seguir conectado.',
         ],
         imagenes: [img('login', 'Pantalla de ingreso.'), img('aceptar', 'Aceptación de los términos y la política de privacidad.')],

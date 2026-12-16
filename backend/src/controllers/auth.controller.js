@@ -8,6 +8,7 @@ const { encriptar, desencriptar } = require('../utils/cifrado2fa');
 const { obtenerPolitica, validarPassword, validarPista } = require('../utils/politicaPassword');
 const { enviarCorreo } = require('../utils/correo');
 const { nombreInstanciaDb } = require('../utils/instanciaDb');
+const { iniciarIntento, olvidarIntentos } = require('../utils/intentosLogin');
 const { BLOQUEADO, olvidarSesiones, mensajeBloqueo, estado2FA } = require('../utils/accesoSesion');
 
 // Access token: corto (JWT_EXPIRES_IN, recomendado 15-30m) y stateless --
@@ -171,11 +172,15 @@ async function continuarLoginTrasPassword(usuario, res) {
 // frontend debe llamar a /auth/2fa/verify-login con el codigo. Si no,
 // continua el flujo normal (una clinica: JWT final; varias: seleccion).
 async function login(req, res, next) {
+  let intento;
   try {
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({ mensaje: 'Email y password son requeridos' });
     }
+    // Igual para un correo que no existe: no debe notarse la diferencia.
+    intento = iniciarIntento(req, 'clave', email);
+    if (intento.agotado) return intento.rechazar(res);
 
     const { rows } = await pool.query(
       `select id, nombre, email, password_hash, activo, avatar, es_super_admin,
@@ -186,13 +191,15 @@ async function login(req, res, next) {
     const usuario = rows[0];
 
     if (!usuario || !usuario.activo) {
-      return res.status(401).json({ mensaje: 'Credenciales invalidas' });
+      return intento.fallo(res, 'Credenciales invalidas');
     }
 
     const passwordOk = await bcrypt.compare(password, usuario.password_hash);
     if (!passwordOk) {
-      return res.status(401).json({ mensaje: 'Credenciales invalidas' });
+      return intento.fallo(res, 'Credenciales invalidas');
     }
+    intento.exito();
+    intento = null;
 
     // Solo con la contrasena correcta: no se revela a un tercero que la
     // cuenta existe y esta bloqueada.
@@ -205,17 +212,21 @@ async function login(req, res, next) {
 
     await continuarLoginTrasPassword(usuario, res);
   } catch (err) {
+    intento?.cancelar();
     next(err);
   }
 }
 
 // POST /api/auth/2fa/verify-login  { usuarioId, code }
 async function verificar2FA(req, res, next) {
+  let intento;
   try {
     const { usuarioId, code } = req.body;
     if (!usuarioId || !code) {
       return res.status(400).json({ mensaje: 'usuarioId y code son requeridos' });
     }
+    intento = iniciarIntento(req, '2fa', usuarioId);
+    if (intento.agotado) return intento.rechazar(res);
 
     const { rows } = await pool.query(
       `select id, nombre, email, activo, avatar, es_super_admin, two_factor_enabled, two_factor_secret, debe_cambiar_password
@@ -225,19 +236,22 @@ async function verificar2FA(req, res, next) {
     const usuario = rows[0];
 
     if (!usuario || !usuario.activo || !usuario.two_factor_enabled || !usuario.two_factor_secret) {
-      return res.status(401).json({ mensaje: 'Sesion invalida, inicia sesion nuevamente' });
+      return intento.fallo(res, 'Sesion invalida, inicia sesion nuevamente');
     }
 
     const secret = desencriptar(usuario.two_factor_secret);
     const esValido = authenticator.check(String(code).trim(), secret);
     if (!esValido) {
-      return res.status(401).json({ mensaje: 'Codigo invalido' });
+      return intento.fallo(res, 'Codigo invalido');
     }
+    intento.exito();
+    intento = null;
     const bloqueo = await mensajeBloqueo(usuario.id);
     if (bloqueo) return res.status(403).json({ mensaje: bloqueo });
 
     await continuarLoginTrasPassword(usuario, res);
   } catch (err) {
+    intento?.cancelar();
     next(err);
   }
 }
@@ -484,6 +498,7 @@ async function restablecerPassword(req, res, next) {
     const password_hash = await bcrypt.hash(password_nueva, 10);
     await pool.query('update usuarios set password_hash = $1, debe_cambiar_password = false where id = $2', [password_hash, registro.usuario_id]);
     await pool.query('update password_reset_tokens set usado = true where id = $1', [registro.id]);
+    await olvidarIntentos(registro.usuario_id);
     // Cierra todas las sesiones activas de este usuario: si alguien mas
     // tenia acceso (motivo mas comun para pedir esto), queda desconectado
     // de inmediato en cuanto su access token vigente expire/intente refrescar.

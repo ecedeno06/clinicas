@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { rechazoGestion } = require('../utils/permisos');
+const { olvidarIntentos } = require('../utils/intentosLogin');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
@@ -549,6 +550,7 @@ async function resetearPassword(req, res, next) {
       'update usuarios set password_hash = $1, debe_cambiar_password = true where id = $2',
       [password_hash, doctor.usuario_id]
     );
+    await olvidarIntentos(doctor.usuario_id);
 
     res.json({ mensaje: `Se envio una nueva contrasena al correo ${doctor.email}` });
   } catch (err) { next(err); }
