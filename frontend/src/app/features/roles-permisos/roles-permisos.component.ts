@@ -1,12 +1,44 @@
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { concatMap, finalize, forkJoin, from, tap } from 'rxjs';
 import { AccionSeguridad, ModuloSeguridad, RolSeguridad } from '../../core/models/models';
 import { SeguridadService } from '../../core/services/seguridad.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { ToastService } from '../../core/services/toast.service';
 
 const COLUMNAS = ['ver', 'crear', 'editar', 'eliminar'];
+
+interface Borrador { permisos: ReadonlySet<string>; exige_2fa: boolean }
+
+// Una opcion del menu lateral: la da el permiso "ver" de su modulo, o es fija
+// (siempre de esos roles, sin permiso que elegir; [] = solo super-admin).
+interface OpcionMenu { nombre: string; modulo?: string; fijo?: string[] | 'todos'; nota?: string }
+
+// Mantener igual al menu de layout.component.html.
+const MENU: OpcionMenu[] = [
+  { nombre: 'Resumen', modulo: 'dashboard' },
+  { nombre: 'Citas', modulo: 'citas' },
+  { nombre: 'Pacientes', modulo: 'pacientes' },
+  { nombre: 'Doctores', modulo: 'doctores' },
+  { nombre: 'Especialidades', modulo: 'especialidades' },
+  { nombre: 'Reportes', modulo: 'reportes', nota: 'Con todos sus reportes' },
+  { nombre: 'Sucursales', modulo: 'sucursales' },
+  { nombre: 'Campañas', modulo: 'campanas' },
+  { nombre: 'Usuarios', modulo: 'usuarios' },
+  { nombre: 'Exámenes Lab.', modulo: 'examenes' },
+  { nombre: 'Clínicas', fijo: [] },
+  { nombre: 'Antecedentes', fijo: [], nota: 'El catálogo' },
+  { nombre: 'Roles y permisos', fijo: [] },
+  { nombre: 'Política de password', fijo: [] },
+  { nombre: 'Auditoría', fijo: [] },
+  { nombre: 'Logs', fijo: [] },
+  { nombre: 'Términos y privacidad', fijo: [] },
+  { nombre: 'Mi Perfil', fijo: ['doctor', 'paciente'] },
+  { nombre: 'Mis Citas', fijo: ['paciente'] },
+  { nombre: 'Mis Clínicas', fijo: ['paciente'] },
+  { nombre: 'Guía de usuario', fijo: 'todos' },
+];
 
 type Panel = 'nuevo' | 'renombrar' | 'eliminar';
 
@@ -15,7 +47,7 @@ type Panel = 'nuevo' | 'renombrar' | 'eliminar';
 @Component({
   selector: 'app-roles-permisos',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './roles-permisos.component.html',
   styleUrl: './roles-permisos.component.css',
 })
@@ -25,6 +57,7 @@ export class RolesPermisosComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly columnas = COLUMNAS;
+  pestana = signal<'roles' | 'menu'>('roles');
   cargando = signal(true);
   error = signal<string | null>(null);
   roles = signal<RolSeguridad[]>([]);
@@ -52,59 +85,71 @@ export class RolesPermisosComponent implements OnInit {
         this.acciones.set(c.acciones);
         this.roles.set(roles);
         this.cargando.set(false);
-        if (roles.length) this.mostrar(roles.find((r) => r.codigo === 'recepcionista') ?? roles[0]);
+        if (roles.length) this.elegir(roles.find((r) => r.codigo === 'recepcionista') ?? roles[0]);
       },
       error: (err) => { this.error.set(err?.error?.mensaje || 'No se pudieron cargar los roles'); this.cargando.set(false); },
     });
   }
 
-  // ---------- Rol elegido y sus cambios sin guardar ----------
+  // ---------- Cambios sin guardar ----------
+  // Por rol: se puede pasar de uno a otro, o de pestana, sin perderlos.
+  private borradores = signal<Readonly<Record<string, Borrador>>>({});
   private codigo = signal<string | null>(null);
   rol = computed(() => this.roles().find((r) => r.codigo === this.codigo()) ?? null);
-  permisos = signal<ReadonlySet<string>>(new Set());
-  exige2FA = signal(false);
+  permisos = computed(() => this.permisosDe(this.rol()));
+  exige2FA = computed(() => { const r = this.rol(); return r ? this.borradores()[r.codigo]?.exige_2fa ?? r.exige_2fa : false; });
   guardando = signal(false);
 
-  hayCambios = computed(() => {
-    const r = this.rol();
-    if (!r) return false;
-    const p = this.permisos();
-    return r.exige_2fa !== this.exige2FA() || r.permisos.length !== p.size || r.permisos.some((x) => !p.has(x));
-  });
+  cambiados = computed(() => this.roles().filter((r) => {
+    const b = this.borradores()[r.codigo];
+    return !!b && (b.exige_2fa !== r.exige_2fa || b.permisos.size !== r.permisos.length || r.permisos.some((p) => !b.permisos.has(p)));
+  }));
+  textoCambios = computed(() => this.cambiados().length
+    ? `Cambios sin guardar en ${this.cambiados().map((r) => r.nombre).join(', ')}`
+    : 'Sin cambios');
+  cambiado(r: RolSeguridad): boolean { return this.cambiados().includes(r); }
 
-  private mostrar(r: RolSeguridad): void {
-    this.codigo.set(r.codigo);
-    this.permisos.set(new Set(r.permisos));
-    this.exige2FA.set(r.exige_2fa);
+  private permisosDe(r: RolSeguridad | null): ReadonlySet<string> {
+    return r ? this.borradores()[r.codigo]?.permisos ?? new Set(r.permisos) : new Set();
   }
-
-  async elegir(r: RolSeguridad): Promise<void> {
-    if (r.codigo === this.codigo() || !(await this.puedeSalir())) return;
-    this.mostrar(r);
+  private cambiar(r: RolSeguridad, cambio: Partial<Borrador>): void {
+    const actual = { permisos: this.permisosDe(r), exige_2fa: this.borradores()[r.codigo]?.exige_2fa ?? r.exige_2fa };
+    this.borradores.update((b) => ({ ...b, [r.codigo]: { ...actual, ...cambio } }));
   }
+  alternar2FA(): void { this.cambiar(this.rol()!, { exige_2fa: !this.exige2FA() }); }
 
-  descartar(): void { const r = this.rol(); if (r) this.mostrar(r); }
+  elegir(r: RolSeguridad): void { this.codigo.set(r.codigo); }
 
-  // Tambien lo usa la ruta, al ir a otra pantalla.
+  descartar(): void { this.borradores.set({}); }
+
+  // Lo usa la ruta, al ir a otra pantalla.
   async puedeSalir(): Promise<boolean> {
-    if (!this.hayCambios()) return true;
-    return this.confirm.confirmar({
-      titulo: '¿Descartar los cambios?',
-      mensaje: `Cambiaste los permisos de «${this.rol()!.nombre}» y no los has guardado.`,
-      aceptar: 'Descartar',
-      peligroso: true,
-    });
+    if (!this.cambiados().length) return true;
+    return this.confirm.confirmar({ titulo: '¿Salir sin guardar?', mensaje: `${this.textoCambios()}.`, aceptar: 'Salir sin guardar', peligroso: true });
   }
 
   @HostListener('window:beforeunload', ['$event'])
-  alCerrarPestana(e: BeforeUnloadEvent): void { if (this.hayCambios()) e.preventDefault(); }
+  alCerrarPestana(e: BeforeUnloadEvent): void { if (this.cambiados().length) e.preventDefault(); }
 
+  // ---------- Menu por rol ----------
+  readonly menu = MENU;
+  // El paciente no usa el menu del personal.
+  rolesMenu = computed(() => [...this.roles().filter((r) => r.codigo !== 'paciente'), ...this.roles().filter((r) => r.codigo === 'paciente')]);
+  veMenu(r: RolSeguridad, o: OpcionMenu): boolean {
+    return o.modulo ? r.activo && this.permisosDe(r).has(`${o.modulo}.ver`) : o.fijo === 'todos' || !!o.fijo?.includes(r.codigo);
+  }
+  alternarMenu(r: RolSeguridad, o: OpcionMenu): void {
+    this.conAccion(r, this.modulos().find((m) => m.codigo === o.modulo)!, 'ver');
+  }
+
+  // ---------- Permisos de un rol ----------
   tiene(m: ModuloSeguridad, accion: string): boolean { return this.permisos().has(`${m.codigo}.${accion}`); }
 
   // Sin "Ver" no se llega a la pantalla: va incluido en cualquier otra, y
   // quitarlo quita las demas.
-  alternar(m: ModuloSeguridad, accion: string): void {
-    const p = new Set(this.permisos());
+  alternar(m: ModuloSeguridad, accion: string): void { this.conAccion(this.rol()!, m, accion); }
+  private conAccion(r: RolSeguridad, m: ModuloSeguridad, accion: string): void {
+    const p = new Set(this.permisosDe(r));
     const id = `${m.codigo}.${accion}`;
     if (!p.delete(id)) {
       p.add(id);
@@ -112,7 +157,7 @@ export class RolesPermisosComponent implements OnInit {
     } else if (accion === 'ver') {
       m.acciones.forEach((a) => p.delete(`${m.codigo}.${a}`));
     }
-    this.permisos.set(p);
+    this.cambiar(r, { permisos: p });
   }
 
   todo(m: ModuloSeguridad): boolean { return m.acciones.every((a) => this.tiene(m, a)); }
@@ -120,21 +165,25 @@ export class RolesPermisosComponent implements OnInit {
     const p = new Set(this.permisos());
     const quitar = this.todo(m);
     m.acciones.forEach((a) => (quitar ? p.delete(`${m.codigo}.${a}`) : p.add(`${m.codigo}.${a}`)));
-    this.permisos.set(p);
+    this.cambiar(this.rol()!, { permisos: p });
   }
 
   guardar(): void {
-    const r = this.rol();
-    if (!r) return;
+    const roles = this.cambiados();
     this.guardando.set(true);
-    this.srv.guardarPermisos(r.codigo, [...this.permisos()], this.exige2FA()).subscribe({
-      next: (res) => {
-        this.guardando.set(false);
-        this.reemplazar({ ...r, ...res });
-        this.toast.exito(`Permisos de «${r.nombre}» guardados.`);
-      },
-      error: (err) => { this.guardando.set(false); this.toast.errorHttp(err, 'No se pudieron guardar los permisos'); },
+    // Uno tras otro: si alguno falla, los anteriores ya quedaron guardados y
+    // ese y los siguientes siguen como cambios pendientes.
+    from(roles).pipe(
+      concatMap((r) => this.srv.guardarPermisos(r.codigo, [...this.permisosDe(r)], this.borradores()[r.codigo].exige_2fa).pipe(
+        tap((res) => { this.reemplazar({ ...r, ...res }); this.olvidar(r); }))),
+      finalize(() => this.guardando.set(false)),
+    ).subscribe({
+      complete: () => this.toast.exito(roles.length === 1 ? `Permisos de «${roles[0].nombre}» guardados.` : `Permisos de ${roles.length} roles guardados.`),
+      error: (err) => this.toast.errorHttp(err, 'No se pudieron guardar todos los permisos'),
     });
+  }
+  private olvidar(r: RolSeguridad): void {
+    this.borradores.update((b) => { const { [r.codigo]: _, ...resto } = b; return resto; });
   }
 
   private reemplazar(r: RolSeguridad): void { this.roles.update((l) => l.map((x) => (x.codigo === r.codigo ? r : x))); }
@@ -162,10 +211,7 @@ export class RolesPermisosComponent implements OnInit {
   enviando = signal(false);
   errorPanel = signal<string | null>(null);
 
-  async abrir(panel: Panel): Promise<void> {
-    // Al crear se pasa al rol nuevo; al eliminar, se deja este.
-    if (panel !== 'renombrar' && !(await this.puedeSalir())) return;
-    if (panel !== 'renombrar') this.descartar();
+  abrir(panel: Panel): void {
     this.nombre = panel === 'renombrar' ? this.rol()!.nombre : '';
     this.copiarDe = '';
     this.password = '';
@@ -185,7 +231,8 @@ export class RolesPermisosComponent implements OnInit {
         next: (n) => {
           const nuevo = { ...n, usuarios: 0, permisos: [...(origen?.permisos ?? [])] };
           this.roles.update((l) => [...l, nuevo]);
-          this.mostrar(nuevo);
+          this.elegir(nuevo);
+          this.pestana.set('roles');
           fin('Rol creado. Revisa sus permisos.');
         },
         error,
@@ -198,8 +245,9 @@ export class RolesPermisosComponent implements OnInit {
     } else {
       this.srv.eliminarRol(r!.codigo, this.password).subscribe({
         next: () => {
+          this.olvidar(r!);
           this.roles.update((l) => l.filter((x) => x.codigo !== r!.codigo));
-          this.mostrar(this.roles()[0]);
+          this.elegir(this.roles()[0]);
           fin('Rol eliminado.');
         },
         error,

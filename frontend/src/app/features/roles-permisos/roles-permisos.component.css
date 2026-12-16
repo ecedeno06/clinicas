@@ -27,3 +27,6 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--teal-600
   .marco { grid-template-columns: minmax(0, 1fr); }
   .lista { flex-direction: row; flex-wrap: wrap; }
 }
+.si { color: var(--slate-500); vertical-align: middle; }
+.no { color: var(--slate-300); }
+.punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber-500); }

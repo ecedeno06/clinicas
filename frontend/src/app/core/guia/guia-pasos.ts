@@ -404,6 +404,7 @@ const GUIA: SeccionGuia[] = [
           'Entra a «Roles y permisos» y elige un rol de la lista.',
           'Marca lo que puede hacer en cada módulo. Sin «Ver», no entra a esa pantalla.',
           'Si hace falta, marca «Exigir la verificación en dos pasos».',
+          'En la pestaña «Menú por rol» comparas todos los roles a la vez y marcas qué opciones del menú ve cada uno.',
           'Pulsa «Guardar permisos».',
           'Para un puesto nuevo, pulsa «+ Nuevo rol», ponle nombre y copia los permisos del rol que más se parezca.',
         ],
@@ -411,7 +412,7 @@ const GUIA: SeccionGuia[] = [
           'Un rol que ya no se usa se desactiva. Solo se puede eliminar si nadie lo tiene.',
           'En el portal del paciente no hay permisos que elegir: ve solo sus propios datos.',
         ],
-        imagenes: [img('roles', 'Permisos de un rol.')],
+        imagenes: [img('roles', 'Permisos de un rol.'), img('roles-menu', 'Menú que ve cada rol.')],
         ruta: '/roles-permisos', menu: 'Roles y permisos',
       },
       {
