@@ -10,6 +10,20 @@
   justify-content: center;
   overflow-y: auto;
   padding: 24px 16px;
+  background: none;
+}
+/* Fondo casi opaco y difuminado: las tarjetas van sueltas y, si se ve la pantalla
+   de atras, sus textos se mezclan. Va en ::before y no en .overlay porque
+   backdrop-filter cambiaria la referencia de los position: fixed de adentro. */
+.overlay.overlay-bento::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--slate-50);
+  background: color-mix(in srgb, var(--slate-50) 92%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 .bento-modal {
   width: min(1280px, 100%);
@@ -72,7 +86,7 @@
   color: var(--slate-500);
   cursor: pointer;
 }
-.bento-segmentado button:hover:not(:disabled) { color: var(--slate-900); }
+.bento-segmentado button:hover:not(:disabled):not(.active) { color: var(--slate-900); }
 .bento-segmentado button.active { background: var(--slate-900); color: var(--white); }
 .bento-segmentado button:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -92,7 +106,7 @@
   border-radius: 10px;
   background: var(--tint-teal-bg);
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 16px;
+  color: var(--text-on-tint-teal);
 }
 .bento-paso {
   font-size: 11px;

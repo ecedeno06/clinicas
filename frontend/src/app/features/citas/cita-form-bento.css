@@ -36,7 +36,7 @@
   text-align: left;
   cursor: pointer;
 }
-.bento-doctor:hover:not(:disabled) { background: var(--slate-50); }
+.bento-doctor:hover:not(:disabled):not(.active) { background: var(--slate-50); }
 .bento-doctor.active { border: 2px solid var(--teal-600); padding: 11px; background: var(--tint-teal-bg); }
 .bento-doctor:disabled { cursor: default; opacity: 0.7; }
 .bento-doctor:disabled.active { opacity: 1; }
@@ -66,8 +66,8 @@
   background: var(--slate-50);
 }
 /* Doctor sin horario disponible ese dia en la sucursal: tarjeta en gris
-   (sigue clickeable; Guardar ya se bloquea por sinDisponibilidad()). */
-.bento-doctor.sin-horario { background: var(--slate-100); border-color: var(--slate-100); filter: grayscale(1); opacity: 0.6; }
-.bento-doctor.sin-horario:hover:not(:disabled) { background: var(--slate-100); opacity: 0.8; }
+   y deshabilitada. */
+.bento-doctor.sin-horario { background: var(--slate-100); border-color: var(--slate-100); filter: grayscale(1); opacity: 0.6; cursor: not-allowed; }
 .bento-doctor.sin-horario.active { border-color: var(--slate-500); opacity: 0.85; }
+.bento-aviso-doctor { margin-top: 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
 .bento-doctor-aviso { font-size: 11px; font-weight: 600; color: var(--slate-500); }

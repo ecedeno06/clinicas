@@ -20,9 +20,9 @@ import { Campana, CampanaDoctor, Cita, Disponibilidad, Doctor, Especialidad, Est
 import { clasificarImc } from '../../core/utils/imc.util';
 import { clasificarPresion } from '../../core/utils/presion.util';
 import { clasificarGlucosa } from '../../core/utils/glucosa.util';
+import { clasificarTemperatura } from '../../core/utils/temperatura.util';
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
 import { hoyISO } from '../../core/utils/fecha.util';
-import { SelectorFotoComponent } from '../../core/components/selector-foto/selector-foto.component';
 import { BuscadorAntecedenteComponent } from '../../core/components/buscador-antecedente/buscador-antecedente.component';
 import { BuscadorPacienteComponent } from '../../core/components/buscador-paciente/buscador-paciente.component';
 import { PacienteRapidoFormComponent } from '../../core/components/paciente-rapido-form/paciente-rapido-form.component';
@@ -39,6 +39,8 @@ import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calenda
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 
+type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
+
 @Component({
   selector: 'app-citas',
   standalone: true,
@@ -46,7 +48,6 @@ import { ConfirmService } from '../../core/services/confirm.service';
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
-    SelectorFotoComponent,
     BuscadorAntecedenteComponent,
     BuscadorPacienteComponent,
     PacienteRapidoFormComponent,
@@ -56,7 +57,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
     CitaDetallePopoverComponent,
   ],
   templateUrl: './citas.component.html',
-  styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css', './citas-lista-bento.css'],
+  styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css', './citas-lista-bento.css', './consulta-bento.css'],
 })
 export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
@@ -745,6 +746,7 @@ export class CitasComponent implements OnInit {
 
     this.form.get('doctor_id')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
     this.form.get('fecha')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
+    this.form.get('sucursal_id')!.valueChanges.subscribe(() => this.quitarDoctorSinHorario());
     this.form.get('campana_id')!.valueChanges.subscribe((campanaId) => this.onCambioCampana(campanaId));
     this.form.get('especialidad_id')!.valueChanges.subscribe(() => this.onCambioEspecialidad());
 
@@ -796,6 +798,7 @@ export class CitasComponent implements OnInit {
       const mapa = new Map<string, Disponibilidad>();
       for (const [doctorId, disp] of resultados) if (disp) mapa.set(doctorId, disp);
       this.disponibilidadDoctoresForm.set(mapa);
+      this.quitarDoctorSinHorario();
     });
   }
 
@@ -807,7 +810,7 @@ export class CitasComponent implements OnInit {
     if (this.form.get('campana_id')?.value || this.form.get('es_urgencia')?.value) return null;
     // Editando sin mover el horario: la propia cita ocupa su franja, pero
     // se puede guardar igual (ver horarioSinCambios()).
-    if (this.editando()?.doctor_id === d.id && this.horarioSinCambios()) return null;
+    if (this.horarioSinCambios(d.id)) return null;
     const disp = this.disponibilidadDoctoresForm().get(d.id);
     if (!disp) return null;
     if (!disp.tiene_horario_configurado) return disp.tiene_horario_en_otra_clinica ? 'Horario solo en otra clínica' : null;
@@ -910,8 +913,29 @@ export class CitasComponent implements OnInit {
   // Si el control esta deshabilitado (portal del doctor) no se toca.
   elegirDoctor(d: Doctor): void {
     const ctrl = this.form.get('doctor_id');
-    if (!ctrl || ctrl.disabled) return;
+    if (!ctrl || ctrl.disabled || this.motivoDoctorSinHorario(d)) return;
+    this.avisoDoctor.set(null);
     ctrl.setValue(d.id);
+  }
+
+  // Aviso bajo las tarjetas cuando se quita el doctor ya elegido.
+  avisoDoctor = signal<string | null>(null);
+
+  // El doctor elegido puede quedarse sin horario despues: al cambiar la
+  // fecha o la sucursal, al desmarcar la urgencia, o si se eligio antes de
+  // que llegara su disponibilidad. Se quita y se dice por que. Al doctor en
+  // su propio portal no se le quita (no podria volver a elegirse).
+  private quitarDoctorSinHorario(): void {
+    const ctrl = this.form.get('doctor_id')!;
+    const d = this.doctorSeleccionado();
+    const motivo = d && ctrl.enabled ? this.motivoDoctorSinHorario(d) : null;
+    if (!motivo) return;
+    ctrl.setValue('');
+    this.avisoDoctor.set(`Se quitó a ${d!.nombre}: ${motivo.charAt(0).toLowerCase()}${motivo.slice(1)}.`);
+  }
+
+  hayDoctoresSinHorario(): boolean {
+    return this.doctoresParaCita().some((d) => this.motivoDoctorSinHorario(d));
   }
 
   doctorSeleccionado(): Doctor | null {
@@ -979,11 +1003,11 @@ export class CitasComponent implements OnInit {
   // horario ya no aparezca disponible -- el horario del doctor pudo cambiar
   // despues de agendada. El bloqueo de disponibilidad solo aplica cuando se
   // esta fijando/moviendo el horario de la cita.
-  private horarioSinCambios(): boolean {
+  private horarioSinCambios(doctorId = this.form.get('doctor_id')?.value): boolean {
     const original = this.editando();
     if (!original) return false;
     const v = this.form.getRawValue();
-    return v.doctor_id === original.doctor_id
+    return doctorId === original.doctor_id
       && v.sucursal_id === original.sucursal_id
       && v.fecha === original.fecha?.substring(0, 10)
       && v.hora_inicio === original.hora_inicio?.substring(0, 5)
@@ -1045,9 +1069,9 @@ export class CitasComponent implements OnInit {
 
   // Al marcar "Es una urgencia" se rellena la hora con la del sistema
   // (una urgencia es siempre "ahora mismo") -- el usuario igual puede
-  // corregirla a mano despues. No hace nada al desmarcar.
+  // corregirla a mano despues. Al desmarcar vuelve a regir el horario.
   onToggleUrgencia(): void {
-    if (!this.form.get('es_urgencia')?.value) return;
+    if (!this.form.get('es_urgencia')?.value) { this.quitarDoctorSinHorario(); return; }
     const ahora = new Date();
     const fin = new Date(ahora.getTime() + 30 * 60000);
     const aTexto = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -1263,6 +1287,7 @@ export class CitasComponent implements OnInit {
 
   cerrarPanel(): void {
     this.panelAbierto.set(false);
+    this.avisoDoctor.set(null);
     this.fechaDisponibilidadDoctoresForm = null;
   }
 
@@ -1430,6 +1455,119 @@ export class CitasComponent implements OnInit {
       .join('');
   }
 
+  // Atajo del encabezado: guarda lo escrito en la pestana Consulta y deja
+  // la cita como atendida, sin importar el estado elegido en el formulario.
+  async finalizarConsulta(): Promise<void> {
+    const cita = this.citaHistoria();
+    if (!cita || this.cargandoHistoria()) return;
+    if (this.signosForm.dirty && !this.signosBloqueado(cita)) {
+      this.tabHistoria.set('signos');
+      this.toast.advertencia('Hay signos vitales sin guardar. Guárdalos o descártalos antes de finalizar.');
+      return;
+    }
+    if (this.mostrarFormularioReceta() && this.recetaForm.dirty) {
+      this.tabHistoria.set('recetas');
+      this.toast.advertencia('Hay una receta sin guardar. Guárdala o cancélala antes de finalizar.');
+      return;
+    }
+    const sinDiagnostico = !this.historiaForm.value.diagnostico?.trim();
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Finalizar la consulta?',
+      mensaje: `Se guarda la consulta y la cita de ${cita.paciente_nombre} queda como atendida.${sinDiagnostico ? ' No has escrito un diagnóstico.' : ''}`,
+      aceptar: 'Finalizar',
+    }))) return;
+    this.historiaForm.patchValue({ estado: 'atendida' });
+    this.guardarHistoria();
+  }
+
+  // Solo imprime lo guardado: un papel no debe decir algo que no quedo en
+  // la historia.
+  imprimirResumenConsulta(): void {
+    const c = this.citaHistoria();
+    if (!c) return;
+    if (this.historiaForm.dirty || this.signosForm.dirty) {
+      this.toast.advertencia('Hay cambios sin guardar. Guárdalos antes de imprimir el resumen.');
+      return;
+    }
+    const empresa = this.auth.empresaActiva();
+    const h = this.historia();
+    const s = this.signosVitales();
+    const p = this.pacienteDeHistoria();
+    const seccion = (titulo: string, texto: string | null | undefined): any[] => texto
+      ? [{ text: titulo, bold: true, margin: [0, 10, 0, 2] }, { text: texto }] : [];
+    const signos = s ? [
+      ['Temperatura', s.temperatura, '°C'], ['Peso', s.peso, 'kg'], ['Talla', s.talla, 'cm'], ['IMC', s.imc, ''],
+      ['Presión arterial', s.presion_sistolica && s.presion_diastolica ? `${s.presion_sistolica}/${s.presion_diastolica}` : null, 'mmHg'],
+      ['Glucosa', s.glucosa, 'mg/dL'], ['HbA1c', s.glucosa_glicosilada, '%'],
+    ].filter(([, v]) => v !== null && v !== undefined).map(([n, v, u]) => `${n}: ${v} ${u}`.trim()).join('  ·  ') : '';
+    const recetas = this.recetasDeHistoria().filter((r) => r.cita_id === c.id)
+      .flatMap((r) => r.medicamentos.map((m) => [m.medicamento, m.dosis, m.frecuencia, m.duracion].filter(Boolean).join(' · ')));
+
+    const doc: TDocumentDefinitions = {
+      pageMargins: [30, 30, 30, 30],
+      content: [
+        ...(encabezadoClinica(empresa?.empresa_logo, empresa?.empresa_nombre, 'Resumen de consulta') as any[]),
+        { text: `Paciente: ${c.paciente_nombre}${p?.identificacion ? '  ·  Cédula ' + p.identificacion : ''}`, margin: [0, 0, 0, 2] },
+        { text: `Doctor: ${c.doctor_nombre}${c.especialidad_nombre ? '  ·  ' + c.especialidad_nombre : ''}`, margin: [0, 0, 0, 2] },
+        { text: `Fecha: ${formatoFechaCorta(c.fecha)}  ·  ${c.sucursal_nombre ?? ''}`, color: '#64748b' },
+        ...seccion('Signos vitales', signos),
+        ...seccion('Motivo de consulta', h?.motivo_consulta),
+        ...seccion('Diagnóstico', h?.diagnostico),
+        ...seccion('Tratamiento', h?.tratamiento),
+        ...seccion('Notas', h?.notas),
+        ...(recetas.length ? [{ text: 'Medicamentos recetados', bold: true, margin: [0, 10, 0, 2] }, { ul: recetas }] : []) as any[],
+      ],
+      defaultStyle: { fontSize: 10 },
+    };
+    generarPdf(doc);
+  }
+
+  // Ultimo valor de cada signo, con su fecha: puede venir de una consulta
+  // anterior si en la mas reciente no se tomo.
+  kpisSignos = computed(() => {
+    const lista = this.signosVitalesDeHistoriaDesc();
+    const ultimo = (tiene: (s: SignosVitales) => unknown) => lista.find((s) => tiene(s) !== null && tiene(s) !== undefined);
+    const t = ultimo((s) => s.temperatura);
+    const p = lista.find((s) => s.presion_sistolica && s.presion_diastolica);
+    const i = ultimo((s) => s.imc);
+    const g = ultimo((s) => s.glucosa);
+    const kpi = (nombre: string, s: SignosVitales | undefined, valor: unknown, unidad: string, tipo: TipoSigno) => ({
+      nombre, valor: s ? String(valor) : '-', unidad: s ? unidad : '', fecha: s?.fecha_cita ?? null, estado: s ? this.clasificarSigno(s, tipo) : null,
+    });
+    return [
+      kpi('Temperatura', t, t?.temperatura, '°C', 'temperatura'),
+      kpi('Presión arterial', p, `${p?.presion_sistolica}/${p?.presion_diastolica}`, 'mmHg', 'presion'),
+      kpi('IMC', i, i?.imc, '', 'imc'),
+      kpi('Glucosa', g, g?.glucosa, 'mg/dL', 'glucosa'),
+    ];
+  });
+
+  private clasificarSigno(s: SignosVitales, tipo: TipoSigno): { etiqueta: string; clase: string } | null {
+    // Los numeric de Postgres llegan como texto.
+    const n = (v: number | null | undefined) => (v === null || v === undefined ? 0 : Number(v));
+    switch (tipo) {
+      case 'temperatura': return n(s.temperatura) ? clasificarTemperatura(n(s.temperatura)) : null;
+      case 'imc': return n(s.imc) ? clasificarImc(n(s.imc)) : null;
+      case 'glucosa': return n(s.glucosa) ? clasificarGlucosa(n(s.glucosa)) : null;
+      case 'presion': return n(s.presion_sistolica) && n(s.presion_diastolica)
+        ? clasificarPresion(n(s.presion_sistolica), n(s.presion_diastolica)) : null;
+    }
+  }
+
+  // Color del texto en el historial; lo normal queda sin resaltar.
+  alertaSigno(s: SignosVitales, tipo: TipoSigno): string {
+    const clase = this.clasificarSigno(s, tipo)?.clase;
+    return clase === 'badge-red' ? 'alerta-roja' : clase === 'badge-amber' ? 'alerta-ambar' : '';
+  }
+
+  restablecerSignos(): void {
+    this.signosForm.reset({ ...(this.signosVitales() ?? {}) });
+  }
+
+  sexoLegible(sexo: string): string {
+    return sexo === 'M' ? 'Masculino' : sexo === 'F' ? 'Femenino' : sexo;
+  }
+
   guardarHistoria(): void {
     const cita = this.citaHistoria();
     if (!cita) return;
@@ -1524,6 +1662,7 @@ export class CitasComponent implements OnInit {
       next: (sv) => {
         this.toast.exito('Signos vitales guardados.');
         this.signosVitales.set(sv);
+        this.signosForm.markAsPristine();
         this.cargar();
         if (desdeDrawer) this.cerrarSignos();
         else if (desdeConsulta) this.recargarSignosDeHistoria(desdeConsulta);

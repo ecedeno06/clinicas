@@ -1,0 +1,76 @@
+/* =========================================================
+   Consulta Medica -- layout "bento": ficha del paciente a la izquierda y
+   pestanas a la derecha. Usa .lista-card, .lista-sub y .cal-kpi.
+   ========================================================= */
+.consulta-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.consulta-botones, .consulta-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.consulta h3 { margin: 0; font-size: 15px; }
+
+.consulta-grid { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+.consulta-lado, .consulta-cuerpo, .consulta-panel:not(.lista-card) { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.consulta-tarjeta { padding: 18px 20px; }
+
+.consulta-paciente { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.consulta-paciente p { margin: 2px 0 0; }
+.consulta-foto { position: relative; width: 104px; height: 104px; }
+.consulta-foto > img, .consulta-foto > span:first-child {
+  width: 100%; height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--tint-teal-bg);
+  color: var(--text-on-tint-teal);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 34px; font-weight: 600;
+}
+.consulta-foto .consulta-edad {
+  position: absolute; right: -10px; bottom: -6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--slate-300);
+  background: var(--white);
+  font-size: 11px; font-weight: 600;
+}
+.consulta-datos-2 { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
+.consulta-datos-2 > div { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: var(--slate-50); font-size: 13.5px; }
+.consulta-datos { margin: 8px 0 0; }
+.consulta-datos > div { padding: 8px 0; }
+.consulta-datos > div + div { border-top: 1px solid var(--slate-100); }
+.consulta-datos dt { font-size: 12px; color: var(--slate-500); }
+.consulta-datos dd { margin: 2px 0 0; font-size: 13.5px; overflow-wrap: anywhere; }
+
+.consulta-tabs { align-self: flex-start; background: var(--white); }
+
+.consulta-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.consulta-kpis .cal-kpi { padding: 12px 14px; align-items: flex-start; }
+.consulta-kpis .cal-kpi-label { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.consulta-kpis .cal-kpi-valor { font-size: 22px; }
+.consulta-kpis small { font-family: var(--font-body); font-size: 12px; font-weight: 400; color: var(--slate-500); }
+.consulta-badge { font-size: 11px; text-transform: none; letter-spacing: 0; }
+
+.consulta-historial { overflow: hidden; }
+.consulta-historial header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--slate-100); }
+.consulta-historial-scroll { max-height: 260px; overflow: auto; }
+.consulta-historial .data-table { border-collapse: separate; border-spacing: 0; }
+.consulta-historial thead th { position: sticky; top: 0; z-index: 1; }
+.consulta-historial td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.consulta-historial tr.actual td { background: var(--slate-50); font-weight: 600; }
+.alerta-roja { color: var(--text-on-tint-red); font-weight: 600; }
+.alerta-ambar { color: var(--text-on-tint-orange); font-weight: 600; }
+
+.consulta-form-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.consulta-imc { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--slate-50); font-size: 13px; }
+.consulta-bloqueo { margin: 0 0 14px; font-size: 13px; color: var(--text-on-tint-red); }
+.consulta fieldset { border: none; margin: 0; padding: 0; }
+.consulta-campos { display: grid; gap: 12px; align-items: start; }
+.consulta-campos.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.consulta-campos.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+.consulta-campos .consulta-badge { align-self: flex-start; }
+.consulta-acciones { justify-content: flex-end; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--slate-100); }
+
+@media (max-width: 960px) {
+  .consulta-grid { grid-template-columns: minmax(0, 1fr); }
+  .consulta-kpis, .consulta-campos.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .consulta-campos.tres { grid-template-columns: minmax(0, 1fr); }
+}

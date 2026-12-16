@@ -407,7 +407,7 @@
           <!-- Paso 1: Paciente -->
           <section class="bento-card">
             <header class="bento-card-header">
-              <div class="bento-card-titulo"><span class="bento-icono">&#128100;</span><h3>Paciente</h3></div>
+              <div class="bento-card-titulo"><span class="bento-icono" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><h3>Paciente</h3></div>
               <span class="bento-paso">Paso 1 de 3</span>
             </header>
             <div class="bento-campos-2">
@@ -437,7 +437,7 @@
           <!-- Paso 2: Especialista y sucursal -->
           <section class="bento-card">
             <header class="bento-card-header">
-              <div class="bento-card-titulo"><span class="bento-icono">&#129658;</span><h3>Especialista y sucursal</h3></div>
+              <div class="bento-card-titulo"><span class="bento-icono" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3H4v6a5 5 0 0 0 10 0V3h-1M9 14v2a5 5 0 0 0 10 0v-3"/><circle cx="19" cy="11" r="2"/></svg></span><h3>Especialista y sucursal</h3></div>
               <span class="bento-paso">Paso 2 de 3</span>
             </header>
             @if (campanasElegibles().length > 0) {
@@ -480,7 +480,7 @@
                 <div class="bento-doctores">
                   @for (d of doctoresParaCita(); track d.id) {
                     @let sinHorario = motivoDoctorSinHorario(d);
-                    <button type="button" class="bento-doctor" [class.active]="form.get('doctor_id')?.value === d.id" [class.sin-horario]="!!sinHorario" [disabled]="form.get('doctor_id')?.disabled" [title]="sinHorario || ''" (click)="elegirDoctor(d)">
+                    <button type="button" class="bento-doctor" [class.active]="form.get('doctor_id')?.value === d.id" [class.sin-horario]="!!sinHorario" [disabled]="form.get('doctor_id')?.disabled || !!sinHorario" [title]="sinHorario || ''" (click)="elegirDoctor(d)">
                       @if (d.foto) {
                         <img class="bento-avatar" [src]="d.foto" alt="" />
                       } @else {
@@ -494,6 +494,12 @@
                     </button>
                   }
                 </div>
+              }
+              @if (avisoDoctor(); as aviso) {
+                <div class="bento-aviso-doctor" role="status">{{ aviso }}</div>
+              }
+              @if (!filtroDoctorBloqueado() && hayDoctoresSinHorario()) {
+                <div class="text-muted text-sm mt-8">Los doctores en gris no se pueden elegir. Prueba otra fecha o sucursal; si es una urgencia, márcala primero en el paso 3.</div>
               }
               @if (filtroDoctorBloqueado()) {
                 <div class="text-muted text-sm mt-8">Especialidad, doctor y sucursal no se pueden cambiar desde tu portal.</div>
@@ -514,7 +520,7 @@
           <!-- Paso 3: Fecha, horario y motivo -->
           <section class="bento-card">
             <header class="bento-card-header">
-              <div class="bento-card-titulo"><span class="bento-icono">&#128337;</span><h3>Fecha, horario y motivo</h3></div>
+              <div class="bento-card-titulo"><span class="bento-icono" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Fecha, horario y motivo</h3></div>
               <span class="bento-paso">Paso 3 de 3</span>
             </header>
             <div class="bento-campos-2">
@@ -753,80 +759,88 @@
 }
 
 @if (citaHistoria(); as c) {
-  <div class="overlay">
-    <div class="drawer drawer-wide">
-      <div class="drawer-header">
-        <h2>Consulta Médica</h2>
-        <button class="close" (click)="cerrarHistoria()">&times;</button>
-      </div>
+  <div class="overlay overlay-bento">
+    <div class="bento-modal consulta">
+      <section class="bento-card bento-header">
+        <div class="bento-header-titulo">
+          <button type="button" class="bento-volver" (click)="cerrarHistoria()" aria-label="Volver a citas">&larr;</button>
+          <div>
+            <div class="consulta-titulo">
+              <h2>Consulta Médica</h2>
+              <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">{{ etiquetaEstado(estadoEfectivo(c)) }}</span>
+            </div>
+            <p class="text-muted text-sm">{{ c.paciente_nombre }} &middot; {{ c.doctor_nombre }} &middot; {{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</p>
+          </div>
+        </div>
+        <div class="consulta-botones">
+          <button type="button" class="btn btn-outline" [disabled]="!historia() && !signosVitales()" [title]="!historia() && !signosVitales() ? 'Todavía no hay nada guardado en esta consulta' : ''" (click)="imprimirResumenConsulta()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Imprimir resumen
+          </button>
+          @if (c.estado !== 'atendida' && !citaCancelada(c)) {
+            <button type="button" class="btn btn-accent" [disabled]="cargandoHistoria()" (click)="finalizarConsulta()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+              Finalizar consulta
+            </button>
+          }
+        </div>
+      </section>
 
-      <div class="consulta-layout">
-        <div class="consulta-sidebar card">
-          <app-selector-foto
-            [foto]="pacienteDeHistoria()?.foto"
-            [nombre]="c.paciente_nombre || ''"
-            [soloLectura]="true"
-          ></app-selector-foto>
-          <h3 class="mt-16" style="margin-bottom:0;">{{ c.paciente_nombre }}</h3>
-
-          <div class="mt-16">
-            <div class="text-muted text-sm" style="text-transform:uppercase; letter-spacing:.04em; font-weight:600;">Datos generales</div>
-            <div class="form-group mt-16">
-              <label>Identificacion</label>
-              <div>{{ pacienteDeHistoria()?.identificacion || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Fecha de nacimiento</label>
-              <div>{{ (pacienteDeHistoria()?.fecha_nacimiento | date:'dd/MM/yyyy':'UTC') || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Edad</label>
-              <div>{{ c.paciente_edad || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Sexo</label>
-              <div>{{ pacienteDeHistoria()?.sexo || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Telefono</label>
-              <div>{{ pacienteDeHistoria()?.telefono || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Email</label>
-              <div>{{ pacienteDeHistoria()?.email || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Direccion</label>
-              <div>{{ direccionPrincipal(pacienteDeHistoria())?.direccion || '-' }}</div>
-            </div>
-            <div class="form-group mt-16">
-              <label>Ultimo peso</label>
-              @if (ultimoPeso(); as peso) {
-                <div>{{ peso }} kg ({{ pesoLibras(peso) }} lb)</div>
+      <div class="consulta-grid">
+        <aside class="consulta-lado">
+          <section class="lista-card consulta-tarjeta consulta-paciente">
+            <div class="consulta-foto">
+              @if (pacienteDeHistoria()?.foto; as foto) {
+                <img [src]="foto" alt="" />
               } @else {
-                <div>-</div>
+                <span>{{ iniciales(c.paciente_nombre) }}</span>
+              }
+              @if (c.paciente_edad !== null && c.paciente_edad !== undefined) {
+                <span class="consulta-edad">{{ c.paciente_edad }} {{ c.paciente_edad === 1 ? 'año' : 'años' }}</span>
               }
             </div>
-          </div>
+            <div>
+              <h3>{{ c.paciente_nombre }}</h3>
+              <p class="lista-sub">
+                @if (pacienteDeHistoria()?.sexo; as sexo) { {{ sexoLegible(sexo) }} &middot; }
+                Cédula {{ pacienteDeHistoria()?.identificacion || '-' }}
+              </p>
+            </div>
+            <div class="consulta-datos-2">
+              <div>
+                <span class="lista-sub">Último peso</span>
+                @if (ultimoPeso(); as peso) {
+                  <strong>{{ peso }} kg</strong><span class="lista-sub">{{ pesoLibras(peso) }} lb</span>
+                } @else { <strong>-</strong> }
+              </div>
+              <div>
+                <span class="lista-sub">Nacimiento</span>
+                <strong>{{ (pacienteDeHistoria()?.fecha_nacimiento | date:'dd/MM/yyyy':'UTC') || '-' }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="lista-card consulta-tarjeta">
+            <h3>Datos generales</h3>
+            <dl class="consulta-datos">
+              <div><dt>Teléfono</dt><dd>{{ pacienteDeHistoria()?.telefono || '-' }}</dd></div>
+              <div><dt>Correo electrónico</dt><dd>{{ pacienteDeHistoria()?.email || '-' }}</dd></div>
+              <div><dt>Dirección</dt><dd>{{ direccionPrincipal(pacienteDeHistoria())?.direccion || '-' }}</dd></div>
+            </dl>
+          </section>
+        </aside>
+
+        <div class="consulta-cuerpo">
+        <div class="bento-segmentado consulta-tabs" role="tablist" aria-label="Secciones de la consulta">
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'consulta'" [class.active]="tabHistoria() === 'consulta'" (click)="tabHistoria.set('consulta')">Consulta</button>
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'signos'" [class.active]="tabHistoria() === 'signos'" (click)="tabHistoria.set('signos')">Signos vitales</button>
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'antecedentes'" [class.active]="tabHistoria() === 'antecedentes'" (click)="tabHistoria.set('antecedentes')">Antecedentes</button>
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'recetas'" [class.active]="tabHistoria() === 'recetas'" (click)="tabHistoria.set('recetas')">Recetas</button>
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'laboratorios'" [class.active]="tabHistoria() === 'laboratorios'" (click)="tabHistoria.set('laboratorios')">Laboratorios</button>
+          <button type="button" role="tab" [attr.aria-selected]="tabHistoria() === 'familiares'" [class.active]="tabHistoria() === 'familiares'" (click)="tabHistoria.set('familiares')">Familiares</button>
         </div>
 
-        <div class="consulta-divider"></div>
-
-        <div class="consulta-main">
-          <div class="text-muted text-sm">
-            {{ c.paciente_nombre }} &middot; {{ c.doctor_nombre }} &middot; {{ c.fecha | date:'dd/MM/yyyy':'UTC' }}
-          </div>
-
-          <div class="card mt-16">
-            <div class="tabs">
-              <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'consulta'" (click)="tabHistoria.set('consulta')">Consulta</button>
-          <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'signos'" (click)="tabHistoria.set('signos')">Signos vitales</button>
-          <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'antecedentes'" (click)="tabHistoria.set('antecedentes')">Antecedentes</button>
-          <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'recetas'" (click)="tabHistoria.set('recetas')">Recetas</button>
-          <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'laboratorios'" (click)="tabHistoria.set('laboratorios')">Laboratorios</button>
-          <button type="button" class="tab-btn" [class.active]="tabHistoria() === 'familiares'" (click)="tabHistoria.set('familiares')">Familiares</button>
-        </div>
-
+        <div class="consulta-panel" [class.lista-card]="tabHistoria() !== 'signos'" [class.consulta-tarjeta]="tabHistoria() !== 'signos'">
         @if (tabHistoria() === 'consulta') {
           @if (cargandoHistoria()) {
             <div class="empty-state">Cargando...</div>
@@ -866,104 +880,108 @@
             </form>
           }
         } @else if (tabHistoria() === 'signos') {
-          @if (cargandoSignosHistoria()) {
-            <div class="empty-state">Cargando...</div>
-          } @else {
-            <div class="table-wrap table-wrap-scroll-5">
-              <table class="data-table">
-                <thead><tr><th>Fecha</th><th>Hora</th><th>Temp.</th><th>Peso</th><th>Talla</th><th>IMC</th><th>Presion</th><th>Glucosa</th><th>HbA1c</th></tr></thead>
-                <tbody>
-                  @for (sv of signosVitalesDeHistoriaDesc(); track sv.id) {
-                    <tr [class.fila-signos-actual]="sv.cita_id === c.id">
-                      <td style="white-space: nowrap;">{{ sv.fecha_cita | date:'dd/MM/yyyy':'UTC' }}</td>
-                      <td style="white-space: nowrap;">{{ sv.hora_cita ? formatoAmPm(sv.hora_cita) : '-' }}</td>
-                      <td>{{ sv.temperatura ?? '-' }}</td>
-                      <td>{{ sv.peso ?? '-' }}</td>
-                      <td>{{ sv.talla ?? '-' }}</td>
-                      <td>{{ sv.imc ?? '-' }}</td>
-                      <td>{{ sv.presion_sistolica ?? '-' }}/{{ sv.presion_diastolica ?? '-' }}</td>
-                      <td>{{ sv.glucosa ?? '-' }}</td>
-                      <td>{{ sv.glucosa_glicosilada ?? '-' }}</td>
-                    </tr>
-                  } @empty {
-                    <tr><td colspan="9"><div class="empty-state">Este paciente todavia no tiene signos vitales registrados.</div></td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+          <div class="consulta-kpis">
+            @for (k of kpisSignos(); track k.nombre) {
+              <section class="cal-kpi">
+                <span class="cal-kpi-label">{{ k.nombre }}</span>
+                <span class="cal-kpi-valor">{{ k.valor }} @if (k.unidad) { <small>{{ k.unidad }}</small> }</span>
+                @if (k.estado) { <span class="badge consulta-badge" [class]="k.estado.clase">{{ k.estado.etiqueta }}</span> }
+                <span class="lista-sub">{{ k.fecha ? (k.fecha | date:'dd/MM/yyyy':'UTC') : 'Sin registro' }}</span>
+              </section>
+            }
+          </div>
 
-          <div class="card mt-16">
-            <div class="text-muted text-sm" style="text-transform:uppercase; letter-spacing:.04em; font-weight:600;">
-              {{ signosVitales() ? 'Editar signos vitales de esta cita' : 'Agregar signos vitales de esta cita' }}
-            </div>
-            @if (signosBloqueado(c)) {
-              <div class="text-sm mt-16" style="color: var(--text-on-tint-red);">
-                Ya no se pueden registrar ni modificar los signos vitales de esta consulta: paso mas de un dia desde la fecha de la cita.
+          <section class="lista-card consulta-historial">
+            <header>
+              <h3>Historial de signos vitales</h3>
+              <span class="lista-sub">Más recientes primero</span>
+            </header>
+            @if (cargandoSignosHistoria()) {
+              <div class="empty-state">Cargando...</div>
+            } @else {
+              <div class="consulta-historial-scroll">
+                <table class="data-table">
+                  <thead><tr><th>Fecha</th><th>Hora</th><th>Temp.</th><th>Peso</th><th>Talla</th><th>IMC</th><th>Presión</th><th>Glucosa</th><th>HbA1c</th></tr></thead>
+                  <tbody>
+                    @for (sv of signosVitalesDeHistoriaDesc(); track sv.id) {
+                      <tr [class.actual]="sv.cita_id === c.id">
+                        <td>{{ sv.fecha_cita | date:'dd/MM/yyyy':'UTC' }} @if (sv.cita_id === c.id) { <span class="badge badge-teal">Esta cita</span> }</td>
+                        <td>{{ sv.hora_cita ? formatoAmPm(sv.hora_cita) : '-' }}</td>
+                        <td [class]="alertaSigno(sv, 'temperatura')">{{ sv.temperatura ?? '-' }}</td>
+                        <td>{{ sv.peso ?? '-' }}</td>
+                        <td>{{ sv.talla ?? '-' }}</td>
+                        <td [class]="alertaSigno(sv, 'imc')">{{ sv.imc ?? '-' }}</td>
+                        <td [class]="alertaSigno(sv, 'presion')">{{ sv.presion_sistolica ?? '-' }}/{{ sv.presion_diastolica ?? '-' }}</td>
+                        <td [class]="alertaSigno(sv, 'glucosa')">{{ sv.glucosa ?? '-' }}</td>
+                        <td>{{ sv.glucosa_glicosilada ?? '-' }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="9"><div class="empty-state">Este paciente todavía no tiene signos vitales registrados.</div></td></tr>
+                    }
+                  </tbody>
+                </table>
               </div>
             }
-            <form [formGroup]="signosForm" (ngSubmit)="guardarSignos()" class="mt-16">
-              <fieldset [disabled]="signosBloqueado(c)" style="border:none; padding:0; margin:0;">
-              <div class="flex gap-16">
-                <div class="form-group" style="flex:1;">
-                  <label>Temperatura (°C)</label>
-                  <input class="input" type="number" step="0.1" formControlName="temperatura" />
+          </section>
+
+          <section class="lista-card consulta-tarjeta">
+            <header class="consulta-form-cab">
+              <div>
+                <h3>{{ signosVitales() ? 'Editar signos vitales de esta cita' : 'Agregar signos vitales de esta cita' }}</h3>
+                <span class="lista-sub">El IMC se calcula solo al escribir peso y talla</span>
+              </div>
+              <span class="consulta-imc">IMC: <strong>{{ estadoImc()?.valor ?? '--' }}</strong>
+                @if (estadoImc(); as imc) { <span class="badge" [class]="imc.clase">{{ imc.etiqueta }}</span> }
+              </span>
+            </header>
+            @if (signosBloqueado(c)) {
+              <p class="consulta-bloqueo">Ya no se pueden registrar ni modificar los signos vitales de esta consulta: pasó más de un día desde la fecha de la cita.</p>
+            }
+            <form [formGroup]="signosForm" (ngSubmit)="guardarSignos()">
+              <fieldset [disabled]="signosBloqueado(c)">
+              <div class="consulta-campos tres">
+                <div class="form-group">
+                  <label for="sv-temperatura">Temperatura (°C)</label>
+                  <input id="sv-temperatura" class="input" type="number" step="0.1" placeholder="36.5" formControlName="temperatura" />
                 </div>
-                <div class="form-group" style="flex:1;">
-                  <label>Peso (kg)</label>
-                  <input class="input" type="number" step="0.01" formControlName="peso" />
+                <div class="form-group">
+                  <label for="sv-peso">Peso (kg)</label>
+                  <input id="sv-peso" class="input" type="number" step="0.01" placeholder="65" formControlName="peso" />
                 </div>
-                <div class="form-group" style="flex:1;">
-                  <label>Talla (cm)</label>
-                  <input class="input" type="number" step="0.01" formControlName="talla" />
+                <div class="form-group">
+                  <label for="sv-talla">Talla (cm)</label>
+                  <input id="sv-talla" class="input" type="number" step="0.01" placeholder="175" formControlName="talla" />
                 </div>
               </div>
-              @if (estadoImc(); as imc) {
-                <div class="text-sm mt-16">
-                  IMC: <strong>{{ imc.valor }}</strong> kg/m² &middot;
-                  <span class="badge" [class.badge-green]="imc.clase === 'badge-green'" [class.badge-amber]="imc.clase === 'badge-amber'" [class.badge-red]="imc.clase === 'badge-red'">
-                    {{ imc.etiqueta }}
-                  </span>
+              <div class="consulta-campos cuatro">
+                <div class="form-group">
+                  <label for="sv-presion_sistolica">Presión sistólica (alta)</label>
+                  <input id="sv-presion_sistolica" class="input" type="number" step="1" placeholder="120" formControlName="presion_sistolica" />
+                  @if (estadoPresion(); as presion) { <span class="badge consulta-badge" [class]="presion.clase">{{ presion.etiqueta }}</span> }
                 </div>
-              }
-              <div class="form-group mt-16">
-                <label>Presion arterial (mmHg) &mdash; Alta / Baja</label>
-                <div class="flex items-center gap-8">
-                  <input class="input" type="number" aria-label="Presion arterial alta (sistolica)" formControlName="presion_sistolica" />
-                  <span>/</span>
-                  <input class="input" type="number" aria-label="Presion arterial baja (diastolica)" formControlName="presion_diastolica" />
-                  @if (estadoPresion(); as presion) {
-                    <span class="badge" style="white-space:nowrap;" [class.badge-green]="presion.clase === 'badge-green'" [class.badge-amber]="presion.clase === 'badge-amber'" [class.badge-red]="presion.clase === 'badge-red'">
-                      {{ presion.etiqueta }}
-                    </span>
-                  }
+                <div class="form-group">
+                  <label for="sv-presion_diastolica">Presión diastólica (baja)</label>
+                  <input id="sv-presion_diastolica" class="input" type="number" step="1" placeholder="80" formControlName="presion_diastolica" />
                 </div>
-              </div>
-              <div class="flex gap-16 mt-16">
-                <div class="form-group" style="flex:1;">
-                  <label>Glucosa (mg/dL)</label>
-                  <div class="flex items-center gap-8">
-                    <input class="input" type="number" step="0.1" formControlName="glucosa" />
-                    @if (estadoGlucosa(); as glucosa) {
-                      <span class="badge" style="white-space:nowrap;" [class.badge-green]="glucosa.clase === 'badge-green'" [class.badge-amber]="glucosa.clase === 'badge-amber'" [class.badge-red]="glucosa.clase === 'badge-red'">
-                        {{ glucosa.etiqueta }}
-                      </span>
-                    }
-                  </div>
+                <div class="form-group">
+                  <label for="sv-glucosa">Glucosa (mg/dL)</label>
+                  <input id="sv-glucosa" class="input" type="number" step="0.1" placeholder="98" formControlName="glucosa" />
+                  @if (estadoGlucosa(); as glucosa) { <span class="badge consulta-badge" [class]="glucosa.clase">{{ glucosa.etiqueta }}</span> }
                 </div>
-                <div class="form-group" style="flex:1;">
-                  <label>Glucosa glicosilada / HbA1c (%)</label>
-                  <input class="input" type="number" step="0.1" formControlName="glucosa_glicosilada" />
+                <div class="form-group">
+                  <label for="sv-glucosa_glicosilada">HbA1c (%)</label>
+                  <input id="sv-glucosa_glicosilada" class="input" type="number" step="0.1" placeholder="5.6" formControlName="glucosa_glicosilada" />
                 </div>
               </div>
               </fieldset>
               @if (!signosBloqueado(c)) {
-                <div class="form-actions">
-                  <button type="submit" class="btn btn-primary">{{ signosVitales() ? 'Guardar cambios' : 'Registrar' }}</button>
+                <div class="consulta-acciones">
+                  <button type="button" class="btn btn-outline" [disabled]="signosForm.pristine" (click)="restablecerSignos()">{{ signosVitales() ? 'Descartar cambios' : 'Limpiar campos' }}</button>
+                  <button type="submit" class="btn btn-accent">{{ signosVitales() ? 'Guardar cambios' : 'Registrar signos vitales' }}</button>
                 </div>
               }
             </form>
-          </div>
+          </section>
         } @else if (tabHistoria() === 'antecedentes') {
           <div class="form-group">
             <label>Alergias</label>
