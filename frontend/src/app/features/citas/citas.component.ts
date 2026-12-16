@@ -96,6 +96,7 @@ export class CitasComponent implements OnInit {
   pacienteRapidoAbierto = signal(false);
   nombreParaPacienteRapido = signal('');
   @ViewChild(BuscadorPacienteComponent) buscadorPaciente?: BuscadorPacienteComponent;
+  @ViewChild(CalendarioDiaComponent) private calendarioDia?: CalendarioDiaComponent;
   doctores = signal<Doctor[]>([]);
   sucursales = signal<Sucursal[]>([]);
   especialidades = signal<Especialidad[]>([]);
@@ -461,7 +462,11 @@ export class CitasComponent implements OnInit {
     });
   }
 
-  irAHoy(): void { this.fechaCalendario.set(hoyISO()); this.cargarCalendario(); }
+  irAHoy(): void {
+    this.fechaCalendario.set(hoyISO());
+    this.cargarCalendario();
+    this.calendarioDia?.scrollAHoraActual();
+  }
 
   irADia(delta: number): void {
     const [anio, mes, dia] = this.fechaCalendario().split('-').map(Number);

@@ -57,7 +57,6 @@
   display: flex; flex-direction: column; align-items: flex-start;
   width: 100%;
   padding: 5px 7px;
-  border: none;
   border-radius: 8px;
   text-align: left;
   cursor: pointer;
@@ -70,9 +69,20 @@
   width: 14px; height: 14px; border-radius: 50%;
   background: var(--red-600); color: #fff; font-size: 10px; font-weight: 700;
 }
-.sem-cita--slate { background: var(--slate-100); color: var(--slate-900); }
-.sem-cita--amber { background: var(--tint-amber-bg); color: var(--text-on-tint-amber); }
-.sem-cita--green { background: var(--tint-green-bg); color: var(--text-on-tint-green); }
-.sem-cita--red { background: var(--tint-red-bg); color: var(--text-on-tint-red); }
-.sem-cita--violet { background: var(--tint-violet-bg); color: var(--text-on-tint-violet); }
-.sem-cita--orange { background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
+/* Texto siempre oscuro (claro en modo oscuro) para que se lea bien; el
+   estado lo indican el borde izquierdo y el tinte. El tinte va sobre una
+   capa opaca: en modo oscuro es translucido y dejaria ver las rayas. */
+.sem-cita {
+  --cita-borde: var(--slate-500);
+  --cita-tinte: transparent;
+  background: linear-gradient(var(--cita-tinte), var(--cita-tinte)), var(--white);
+  color: var(--slate-950);
+  border: 1px solid var(--slate-300);
+  border-left: 4px solid var(--cita-borde);
+  box-shadow: var(--shadow-sm);
+}
+.sem-cita--amber { --cita-borde: var(--amber-500); --cita-tinte: var(--tint-amber-bg); }
+.sem-cita--green { --cita-borde: var(--green-600); --cita-tinte: var(--tint-green-bg); }
+.sem-cita--red { --cita-borde: var(--red-600); --cita-tinte: var(--tint-red-bg); }
+.sem-cita--violet { --cita-borde: var(--violet-600); --cita-tinte: var(--tint-violet-bg); }
+.sem-cita--orange { --cita-borde: var(--orange-600); --cita-tinte: var(--tint-orange-bg); }

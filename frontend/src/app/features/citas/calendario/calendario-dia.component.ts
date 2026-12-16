@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, computed, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Cita, Disponibilidad, Doctor } from '../../../core/models/models';
 import { formatoAmPm } from '../../../core/utils/hora12.util';
@@ -59,7 +59,7 @@ interface BloqueSombreado {
   templateUrl: './calendario-dia.component.html',
   styleUrl: './calendario-dia.component.css',
 })
-export class CalendarioDiaComponent implements AfterViewInit {
+export class CalendarioDiaComponent {
   @Input() set citas(v: Cita[]) { this._citas.set(v ?? []); }
   get citas(): Cita[] { return this._citas(); }
   @Input() set doctores(v: Doctor[]) { this._doctores.set(v ?? []); }
@@ -83,7 +83,23 @@ export class CalendarioDiaComponent implements AfterViewInit {
   // columna de otro doctor (ver onColumnaDragOver).
   @Output() citaMovida = new EventEmitter<{ cita: Cita; hora_inicio: string; hora_fin: string }>();
 
-  @ViewChild('scrollContainer') private scrollContainerRef?: ElementRef<HTMLDivElement>;
+  // El eje cubre las 24 horas -- sin esto, el dia siempre abriria mostrando
+  // la medianoche en vez de la hora actual. Es un setter porque el
+  // contenedor solo existe cuando hay doctores que mostrar, y estos pueden
+  // llegar despues de crear el componente: se posiciona una sola vez, al
+  // aparecer, y las recargas siguientes respetan donde estaba el usuario.
+  // setTimeout(0) espera a que el navegador ya tenga el layout real.
+  private scrollContainerRef?: ElementRef<HTMLDivElement>;
+  @ViewChild('scrollContainer') set scrollContainer(ref: ElementRef<HTMLDivElement> | undefined) {
+    const aparecio = !!ref && ref.nativeElement !== this.scrollContainerRef?.nativeElement;
+    this.scrollContainerRef = ref;
+    if (aparecio) {
+      setTimeout(() => {
+        this.medirAlturaDisponible();
+        this.scrollAHoraActual();
+      });
+    }
+  }
 
   // Alto real disponible hasta el pie de pagina, medido con JS -- un
   // max-height fijo en CSS (ej. calc(100vh - 260px)) no puede acertarle al
@@ -262,18 +278,6 @@ export class CalendarioDiaComponent implements AfterViewInit {
     this.medirAlturaDisponible();
   }
 
-  // El eje cubre las 24 horas -- sin esto, el dia siempre abriria mostrando
-  // la medianoche en vez de la hora actual. setTimeout(0) espera a que el
-  // navegador ya haya calculado el layout real (posicion del contenedor,
-  // alto del grid), que en el primer ciclo de deteccion de cambios todavia
-  // puede no estar disponible.
-  ngAfterViewInit(): void {
-    setTimeout(() => {
-      this.medirAlturaDisponible();
-      this.scrollAHoraActual();
-    });
-  }
-
   // Mide cuanto espacio vertical real queda desde el contenedor hasta el
   // pie de pagina, en vez de adivinarlo con un calc(100vh - Npx) fijo en
   // CSS -- ese numero fijo no puede acertarle porque .content es flex:1 y
@@ -286,7 +290,8 @@ export class CalendarioDiaComponent implements AfterViewInit {
     this.alturaDisponible.set(Math.max(300, window.innerHeight - top - MARGEN_INFERIOR));
   }
 
-  private scrollAHoraActual(): void {
+  // Publico: el boton "Hoy" de CitasComponent tambien lo usa.
+  scrollAHoraActual(): void {
     const contenedor = this.scrollContainerRef?.nativeElement;
     if (!contenedor) return;
     const ahora = new Date();

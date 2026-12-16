@@ -147,9 +147,10 @@
           </div>
         </div>
 
-        @if (cargandoCalendario()) {
-          <div class="empty-state">Cargando...</div>
-        } @else if (modoCalendario() === 'semana') {
+        <!-- La agenda se queda montada mientras recarga (solo se atenua):
+             destruirla perdia la posicion del scroll en cada recarga. -->
+        <div class="cal-cuerpo" [class.cal-cuerpo--cargando]="cargandoCalendario()" [attr.aria-busy]="cargandoCalendario()">
+        @if (modoCalendario() === 'semana') {
           <app-calendario-semana
             [citas]="citasSemanaFiltradas()"
             [lunes]="lunesSemana()"
@@ -168,6 +169,7 @@
             (citaMovida)="moverCita($event)"
           ></app-calendario-dia>
         }
+        </div>
       </section>
     </div>
   </div>

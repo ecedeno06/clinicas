@@ -131,7 +131,6 @@
   padding: 4px 6px;
   margin: 0 2px;
   border-radius: 7px;
-  border: none;
   text-align: left;
   cursor: grab;
   overflow: hidden;
@@ -172,11 +171,22 @@
   white-space: nowrap;
 }
 
-.cal-bloque-cita--slate { background: var(--slate-100); color: var(--slate-700, var(--slate-900)); }
-.cal-bloque-cita--amber { background: var(--tint-amber-bg); color: var(--text-on-tint-amber); }
-.cal-bloque-cita--green { background: var(--tint-green-bg); color: var(--text-on-tint-green); }
-.cal-bloque-cita--red { background: var(--tint-red-bg); color: var(--text-on-tint-red); }
-.cal-bloque-cita--violet { background: var(--tint-violet-bg); color: var(--text-on-tint-violet); }
-.cal-bloque-cita--orange { background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
+/* Texto siempre oscuro (claro en modo oscuro) para que se lea bien; el
+   estado lo indican el borde izquierdo y el tinte. El tinte va sobre una
+   capa opaca: en modo oscuro es translucido y dejaria ver las rayas. */
+.cal-bloque-cita {
+  --cita-borde: var(--slate-500);
+  --cita-tinte: transparent;
+  background: linear-gradient(var(--cita-tinte), var(--cita-tinte)), var(--white);
+  color: var(--slate-950);
+  border: 1px solid var(--slate-300);
+  border-left: 4px solid var(--cita-borde);
+  box-shadow: var(--shadow-sm);
+}
+.cal-bloque-cita--amber { --cita-borde: var(--amber-500); --cita-tinte: var(--tint-amber-bg); }
+.cal-bloque-cita--green { --cita-borde: var(--green-600); --cita-tinte: var(--tint-green-bg); }
+.cal-bloque-cita--red { --cita-borde: var(--red-600); --cita-tinte: var(--tint-red-bg); }
+.cal-bloque-cita--violet { --cita-borde: var(--violet-600); --cita-tinte: var(--tint-violet-bg); }
+.cal-bloque-cita--orange { --cita-borde: var(--orange-600); --cita-tinte: var(--tint-orange-bg); }
 
 .cal-bloque-cita:hover { filter: brightness(0.96); }
