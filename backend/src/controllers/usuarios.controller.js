@@ -3,7 +3,7 @@ const { pool } = require('../config/db');
 const { obtenerPolitica, validarPassword, generarPasswordSegunPolitica } = require('../utils/politicaPassword');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { rechazoGestion, rechazoAsignar } = require('../utils/permisos');
-const { olvidarIntentos } = require('../utils/intentosLogin');
+const { INTENTOS_HASTA, olvidarIntentos } = require('../utils/intentosLogin');
 const { BLOQUEADO, cerrarSesionesDe } = require('../utils/accesoSesion');
 
 // Estado de seguridad de la cuenta; bloqueado_hasta nulo = sin fecha.
@@ -25,14 +25,14 @@ async function listar(req, res, next) {
     const huerfanos = req.usuario.es_super_admin
       ? `union all
          select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-                u.acepta_correo_super_admin, null::text as rol, null::text as rol_nombre, u.created_at, ${SEGURIDAD}
+                u.acepta_correo_super_admin, null::text as rol, null::text as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS_HASTA} as intentos_hasta
          from usuarios u
          where u.es_super_admin = true
            and not exists (select 1 from usuarios_empresas_rol x where x.usuario_id = u.id and x.rol <> 'paciente')`
       : '';
     const { rows } = await pool.query(
       `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}
+              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS_HASTA} as intentos_hasta
        from usuarios u
        join usuarios_empresas_rol uer on uer.usuario_id = u.id
        join roles r on r.codigo = uer.rol

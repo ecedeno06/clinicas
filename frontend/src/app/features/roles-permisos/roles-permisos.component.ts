@@ -31,6 +31,7 @@ const MENU: OpcionMenu[] = [
   { nombre: 'Antecedentes', fijo: [], nota: 'El catálogo' },
   { nombre: 'Roles y permisos', fijo: [] },
   { nombre: 'Política de password', fijo: [] },
+  { nombre: 'Intentos de ingreso', fijo: [] },
   { nombre: 'Auditoría', fijo: [] },
   { nombre: 'Logs', fijo: [] },
   { nombre: 'Términos y privacidad', fijo: [] },

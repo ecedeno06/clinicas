@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AccionSeguridad, ModuloSeguridad, RolSeguridad } from '../models/models';
+import { AccionSeguridad, BloqueoIntentos, ModuloSeguridad, ParametrosLogin, RolSeguridad } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class SeguridadService {
@@ -30,5 +30,13 @@ export class SeguridadService {
   }
   guardarPermisos(codigo: string, permisos: string[], exige_2fa: boolean): Observable<{ permisos: string[]; exige_2fa: boolean }> {
     return this.http.put<{ permisos: string[]; exige_2fa: boolean }>(`${this.base}/roles/${codigo}/permisos`, { permisos, exige_2fa });
+  }
+
+  intentos(): Observable<{ parametros: ParametrosLogin; bloqueados: BloqueoIntentos[] }> {
+    return this.http.get<{ parametros: ParametrosLogin; bloqueados: BloqueoIntentos[] }>(`${this.base}/intentos`);
+  }
+  guardarIntentos(p: ParametrosLogin): Observable<ParametrosLogin> { return this.http.put<ParametrosLogin>(`${this.base}/intentos`, p); }
+  desbloquearIntentos(b: BloqueoIntentos): Observable<void> {
+    return this.http.post<void>(`${this.base}/intentos/desbloquear`, { tipo: b.tipo, cuenta: b.cuenta });
   }
 }

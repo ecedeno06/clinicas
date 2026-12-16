@@ -11,6 +11,17 @@ export interface RolSeguridad {
   // 'modulo.accion'
   permisos: string[];
 }
+export interface ParametrosLogin { intentos_cuenta: number; intentos_cuenta_total: number; intentos_conexion: number; espera_minutos: number }
+export interface BloqueoIntentos {
+  tipo: 'clave' | '2fa' | 'conexion';
+  // Correo escrito, id del usuario (2fa) o IP (conexion).
+  cuenta: string;
+  fallos: number;
+  hasta: string;
+  nombre: string | null;
+  email: string | null;
+  conexiones: string[];
+}
 export interface ModuloSeguridad { codigo: string; nombre: string; grupo: string; acciones: string[]; nota?: string }
 export interface AccionSeguridad { codigo: string; nombre: string; nota?: string }
 
@@ -18,6 +29,8 @@ export interface Usuario {
   id: string;
   nombre: string;
   rol_nombre?: string | null;
+  // Espera por intentos fallidos al entrar.
+  intentos_hasta?: string | null;
   email: string;
   // Rol y activo son atributos de la relacion con la clinica activa
   // (usuarios_empresas_rol), no de la persona en si.

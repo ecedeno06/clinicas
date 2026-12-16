@@ -179,7 +179,7 @@ async function login(req, res, next) {
       return res.status(400).json({ mensaje: 'Email y password son requeridos' });
     }
     // Igual para un correo que no existe: no debe notarse la diferencia.
-    intento = iniciarIntento(req, 'clave', email);
+    intento = await iniciarIntento(req, 'clave', email);
     if (intento.agotado) return intento.rechazar(res);
 
     const { rows } = await pool.query(
@@ -198,7 +198,7 @@ async function login(req, res, next) {
     if (!passwordOk) {
       return intento.fallo(res, 'Credenciales invalidas');
     }
-    intento.exito();
+    await intento.exito();
     intento = null;
 
     // Solo con la contrasena correcta: no se revela a un tercero que la
@@ -212,7 +212,7 @@ async function login(req, res, next) {
 
     await continuarLoginTrasPassword(usuario, res);
   } catch (err) {
-    intento?.cancelar();
+    await intento?.cancelar();
     next(err);
   }
 }
@@ -225,7 +225,7 @@ async function verificar2FA(req, res, next) {
     if (!usuarioId || !code) {
       return res.status(400).json({ mensaje: 'usuarioId y code son requeridos' });
     }
-    intento = iniciarIntento(req, '2fa', usuarioId);
+    intento = await iniciarIntento(req, '2fa', usuarioId);
     if (intento.agotado) return intento.rechazar(res);
 
     const { rows } = await pool.query(
@@ -244,14 +244,14 @@ async function verificar2FA(req, res, next) {
     if (!esValido) {
       return intento.fallo(res, 'Codigo invalido');
     }
-    intento.exito();
+    await intento.exito();
     intento = null;
     const bloqueo = await mensajeBloqueo(usuario.id);
     if (bloqueo) return res.status(403).json({ mensaje: bloqueo });
 
     await continuarLoginTrasPassword(usuario, res);
   } catch (err) {
-    intento?.cancelar();
+    await intento?.cancelar();
     next(err);
   }
 }

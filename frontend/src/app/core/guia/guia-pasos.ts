@@ -57,7 +57,7 @@ const GUIA: SeccionGuia[] = [
         ],
         consejos: [
           'Si olvidaste la contraseña, usa «¿Olvidaste tu contraseña?» en la misma pantalla.',
-          'Tras 5 intentos fallidos hay que esperar 15 minutos, o restablecer la contraseña para entrar antes.',
+          'Si fallas varias veces seguidas tendrás que esperar unos minutos. Para entrar antes, restablece la contraseña o pide a un administrador que te desbloquee.',
           'La sesión se cierra sola tras un rato sin actividad. Antes sale un aviso para seguir conectado.',
         ],
         imagenes: [img('login', 'Pantalla de ingreso.'), img('aceptar', 'Aceptación de los términos y la política de privacidad.')],
@@ -181,6 +181,7 @@ const GUIA: SeccionGuia[] = [
         consejos: [
           'Recepcionista: agenda, pacientes y signos vitales. Doctor: sus citas y consultas. Administrador: toda la clínica.',
           'Cuando alguien deje de trabajar en la clínica, quítale el acceso ese mismo día.',
+          'Si alguien falló varias veces la contraseña, aparece «Intentos fallidos»: pulsa «Desbloquear» para que entre sin esperar.',
           'Con «Bloquear» le cierras la entrada a una persona por un tiempo o hasta nuevo aviso. Su sesión se cierra en el momento.',
           'Para exigirle la verificación en dos pasos, edítala y marca «Exigir la verificación en dos pasos».',
         ],
@@ -415,6 +416,18 @@ const GUIA: SeccionGuia[] = [
         ],
         imagenes: [img('roles', 'Permisos de un rol.'), img('roles-menu', 'Menú que ve cada rol.')],
         ruta: '/roles-permisos', menu: 'Roles y permisos',
+      },
+      {
+        id: 'intentos', roles: ['super'], titulo: 'Controla los intentos de ingreso', opcional: true,
+        resumen: 'Cuántas veces se puede fallar la contraseña y cuánto hay que esperar después. Vale para todas las clínicas.',
+        pasos: [
+          'Entra a «Intentos de ingreso».',
+          'Fija los intentos permitidos y el tiempo de bloqueo, y pulsa «Guardar».',
+          'Abajo ves quién está bloqueado ahora y hasta cuándo. Pulsa «Desbloquear» para que entre ya.',
+        ],
+        consejos: ['Una clínica suele compartir la conexión a internet: no pongas muy bajo el tope por conexión.'],
+        imagenes: [img('intentos', 'Límites y cuentas bloqueadas.')],
+        ruta: '/intentos-ingreso', menu: 'Intentos de ingreso',
       },
       {
         id: 'politicas', roles: ['super'], titulo: 'Define contraseñas y textos legales', opcional: true,

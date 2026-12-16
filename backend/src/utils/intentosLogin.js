@@ -1,8 +1,8 @@
 const { pool } = require('../config/db');
 const { ipCliente } = require('./logs');
 
-// Limite de intentos fallidos al entrar (contrasena y codigo 2FA). En memoria,
-// como los demas limites: se pierde al reiniciar el servidor.
+// Limite de intentos fallidos al entrar (contrasena y codigo 2FA). Los topes y
+// la espera se editan en Intentos de ingreso (tabla parametros_login).
 //
 // Tres topes a la vez, porque uno solo no alcanza:
 // - cuenta desde una misma conexion: el caso normal. Al no contar solo la
@@ -11,83 +11,85 @@ const { ipCliente } = require('./logs');
 // - cuenta desde cualquier conexion: un ataque repartido entre muchas.
 // - conexion con cualquier cuenta: probar una clave comun en muchas cuentas.
 //   Es alto porque una clinica entera sale por la misma conexion.
-const ESPERA_MS = 15 * 60 * 1000;
-const LIMITE_CUENTA_IP = 5;
-const LIMITE_CUENTA = 20;
-const LIMITE_IP = 30;
 const AVISAR_DESDE = 2; // "te quedan 2 intentos"
-const MAX_CLAVES = 10000;
+const LIMPIAR_CADA_MS = 60 * 60 * 1000;
 
-const registros = new Map(); // clave -> { fallos, vence }
+const LIMITE = `case when i.tipo = 'conexion' then p.intentos_conexion when i.ip is null then p.intentos_cuenta_total else p.intentos_cuenta end`;
+// Los que ahora mismo impiden entrar.
+const VIGENTES = `(select i.*, ${LIMITE} as limite from intentos_login i cross join parametros_login p
+  where i.vence > now() and i.fallos >= ${LIMITE})`;
+// Hasta cuando espera la persona "u" de una consulta de usuarios, o null.
+const INTENTOS_HASTA = `(select max(b.vence) from ${VIGENTES} b
+  where (b.tipo = 'clave' and b.cuenta = lower(u.email)) or (b.tipo = '2fa' and b.cuenta = u.id::text))`;
 
 // En produccion se entra por Cloudflare, que pone esta cabecera y descarta la
 // que mande el cliente; x-forwarded-for si se puede inventar.
-const ipDe = (req) => String(req.headers['cf-connecting-ip'] || ipCliente(req));
+const ipDe = (req) => String(req.headers['cf-connecting-ip'] || ipCliente(req)).slice(0, 60);
+const normalizar = (cuenta) => String(cuenta).trim().toLowerCase().slice(0, 254);
 
-function vigente(clave) {
-  const r = registros.get(clave);
-  if (r && r.vence <= Date.now()) { registros.delete(clave); return undefined; }
-  return r;
+function textoEspera(segundos) {
+  const minutos = Math.max(1, Math.ceil(segundos / 60));
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  const partes = [h && `${h} ${h === 1 ? 'hora' : 'horas'}`, m && `${m} ${m === 1 ? 'minuto' : 'minutos'}`];
+  return partes.filter(Boolean).join(' y ');
 }
 
-function sumar({ clave, limite }) {
-  const r = vigente(clave) || { fallos: 0, vence: Date.now() + ESPERA_MS };
-  r.fallos += 1;
-  if (r.fallos >= limite) r.vence = Date.now() + ESPERA_MS; // la espera completa, desde el ultimo
-  registros.set(clave, r);
+let ultimaLimpieza = 0;
+function limpiarVencidos() {
+  if (Date.now() - ultimaLimpieza < LIMPIAR_CADA_MS) return;
+  ultimaLimpieza = Date.now();
+  pool.query('delete from intentos_login where clave in (select clave from intentos_login where vence < now() for update skip locked)')
+    .catch((err) => console.error('[Login] No se pudieron borrar los intentos vencidos:', err.message));
 }
-
-function restar({ clave }) {
-  const r = vigente(clave);
-  if (r && --r.fallos <= 0) registros.delete(clave);
-}
-
-function limpiar() {
-  for (const clave of registros.keys()) vigente(clave);
-  // Todavia llena: se sueltan las mas antiguas.
-  for (const clave of registros.keys()) { if (registros.size < MAX_CLAVES) break; registros.delete(clave); }
-}
-
-const prefijo = (tipo, cuenta) => `${tipo}:${String(cuenta).trim().toLowerCase().slice(0, 254)}|`;
 
 // tipo: 'clave' (cuenta = correo) o '2fa' (cuenta = id del usuario).
 // El intento se cuenta ANTES de comprobar la clave y se devuelve si era buena:
 // asi muchas peticiones simultaneas no pasan todas antes del primer fallo.
-function iniciarIntento(req, tipo, cuenta) {
+async function iniciarIntento(req, tipo, cuentaCruda) {
+  limpiarVencidos();
   const ip = ipDe(req);
-  const topes = [
-    { clave: `${prefijo(tipo, cuenta)}${ip}`, limite: LIMITE_CUENTA_IP },
-    { clave: prefijo(tipo, cuenta), limite: LIMITE_CUENTA },
-    { clave: `ip:${ip}`, limite: LIMITE_IP },
-  ];
-  const rechazar = (res) => {
-    const vence = Math.max(...topes.map((t) => { const r = vigente(t.clave); return r && r.fallos >= t.limite ? r.vence : 0; }));
-    const segundos = Math.max(1, Math.ceil((vence - Date.now()) / 1000));
-    const minutos = Math.ceil(segundos / 60);
-    res.set('Retry-After', String(segundos));
-    return res.status(429).json({
-      mensaje: `Demasiados intentos fallidos. Espera ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'} y vuelve a intentarlo.`,
-    });
-  };
-  const restantes = () => Math.min(...topes.map((t) => t.limite - (vigente(t.clave)?.fallos || 0)));
+  const cuenta = normalizar(cuentaCruda);
+  const claves = [`${tipo}:${cuenta}|${ip}`, `${tipo}:${cuenta}|`, `conexion:${ip}`];
+  // Al llegar al tope la espera corre completa desde ese ultimo fallo; los
+  // intentos siguientes no la alargan.
+  const { rows } = await pool.query(
+    `insert into intentos_login as i (clave, tipo, cuenta, ip, fallos, vence)
+     select v.clave, v.tipo, v.cuenta, v.ip, 1, now() + make_interval(mins => p.espera_minutos)
+     from (values (1, $1::text, $4::text, $5::text, $6::text), (2, $2, $4, $5, null), (3, $3, 'conexion', null, $6)) as v(n, clave, tipo, cuenta, ip)
+     cross join parametros_login p
+     order by v.n
+     on conflict (clave) do update set
+       fallos = case when i.vence <= now() then 1 else i.fallos + 1 end,
+       vence = case when i.vence <= now() or i.fallos + 1 = (select ${LIMITE} from parametros_login p) then excluded.vence else i.vence end
+     returning i.clave, i.fallos, (select ${LIMITE} from parametros_login p) as limite, extract(epoch from i.vence - now())::float as segundos`,
+    [...claves, tipo, cuenta, ip]
+  );
 
-  const agotado = restantes() <= 0;
-  if (!agotado) {
-    if (registros.size >= MAX_CLAVES) limpiar();
-    topes.forEach(sumar);
-  }
+  // De a una fila: solo el insert de arriba toma varias a la vez, siempre en el
+  // mismo orden, y asi no hay interbloqueos.
+  const restar = () => Promise.all(claves.map((c) => pool.query('update intentos_login set fallos = greatest(fallos - 1, 0) where clave = $1', [c])));
+  const agotado = rows.some((r) => r.fallos > r.limite);
+  if (agotado) await restar();
+
+  const rechazar = (res) => {
+    const segundos = Math.max(1, Math.ceil(Math.max(...rows.filter((r) => r.fallos >= r.limite).map((r) => r.segundos))));
+    res.set('Retry-After', String(segundos));
+    return res.status(429).json({ mensaje: `Demasiados intentos fallidos. Espera ${textoEspera(segundos)} y vuelve a intentarlo.` });
+  };
+
   return {
     agotado,
     rechazar,
     // Entro bien: se olvidan sus fallos desde esta conexion.
-    exito() {
-      topes.forEach(restar);
-      registros.delete(topes[0].clave);
+    async exito() {
+      await restar();
+      await pool.query('delete from intentos_login where clave = $1', [claves[0]]);
     },
     // No llego a comprobarse (ej. fallo la base de datos).
-    cancelar() { topes.forEach(restar); },
+    cancelar: () => restar().catch(() => {}),
     fallo(res, mensaje) {
-      const quedan = restantes();
+      const quedan = Math.min(...rows.map((r) => r.limite - r.fallos));
       if (quedan <= 0) return rechazar(res);
       const aviso = quedan <= AVISAR_DESDE ? `. Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}` : '';
       return res.status(401).json({ mensaje: mensaje + aviso });
@@ -97,9 +99,11 @@ function iniciarIntento(req, tipo, cuenta) {
 
 // Al restablecer la contrasena o desbloquear a la persona: que pueda entrar ya.
 async function olvidarIntentos(usuarioId) {
-  const { rows } = await pool.query('select email from usuarios where id = $1', [usuarioId]);
-  const prefijos = [prefijo('2fa', usuarioId), ...(rows[0] ? [prefijo('clave', rows[0].email)] : [])];
-  for (const clave of registros.keys()) if (prefijos.some((p) => clave.startsWith(p))) registros.delete(clave);
+  await pool.query(
+    `delete from intentos_login i using usuarios u where u.id = $1
+       and ((i.tipo = 'clave' and i.cuenta = lower(u.email)) or (i.tipo = '2fa' and i.cuenta = u.id::text))`,
+    [usuarioId]
+  );
 }
 
-module.exports = { iniciarIntento, olvidarIntentos };
+module.exports = { VIGENTES, INTENTOS_HASTA, iniciarIntento, olvidarIntentos };

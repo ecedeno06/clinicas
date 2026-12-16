@@ -229,7 +229,7 @@ export class UsuariosComponent implements OnInit {
   }
 
   async desbloquear(u: Usuario): Promise<void> {
-    if (!(await this.confirm.confirmar({ titulo: `¿Desbloquear a ${u.nombre}?`, mensaje: 'Podrá entrar de nuevo con su contraseña de siempre.', aceptar: 'Desbloquear' }))) return;
+    if (!(await this.confirm.confirmar({ titulo: `¿Desbloquear a ${u.nombre}?`, mensaje: u.bloqueado ? 'Podrá entrar de nuevo con su contraseña de siempre.' : 'Se borran sus intentos fallidos y podrá entrar sin esperar.', aceptar: 'Desbloquear' }))) return;
     this.srv.desbloquear(u.id).subscribe({
       next: () => { this.toast.exito('Usuario desbloqueado.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo desbloquear al usuario'),

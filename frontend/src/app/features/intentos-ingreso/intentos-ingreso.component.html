@@ -1,0 +1,68 @@
+<div class="page-header">
+  <div>
+    <h1>Intentos de ingreso</h1>
+    <div class="desc">Cuántas veces se puede fallar al entrar y por cuánto tiempo se bloquea. Aplica a todas las clínicas.</div>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="empty-state">{{ error() }}<br /><button type="button" class="btn btn-outline btn-sm mt-16" (click)="cargar(true)">Reintentar</button></div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="guardar()">
+    <div class="campos">
+      <div class="form-group">
+        <label for="int-cuenta">Intentos permitidos</label>
+        <input id="int-cuenta" class="input" type="number" min="3" max="20" formControlName="intentos_cuenta" />
+        <span class="hint">Fallos seguidos con una cuenta desde la misma conexión. De 3 a 20.</span>
+      </div>
+      <div class="form-group">
+        <label for="int-espera">Tiempo de bloqueo (minutos)</label>
+        <input id="int-espera" class="input" type="number" min="1" max="1440" formControlName="espera_minutos" />
+        <span class="hint">De 1 a 1440 (24 horas). Al terminar, la cuenta se desbloquea sola.</span>
+      </div>
+      <div class="form-group">
+        <label for="int-total">Tope por cuenta, desde cualquier lugar</label>
+        <input id="int-total" class="input" type="number" min="5" max="200" formControlName="intentos_cuenta_total" />
+        <span class="hint">Frena a quien prueba una cuenta desde muchas conexiones. De 5 a 200.</span>
+      </div>
+      <div class="form-group">
+        <label for="int-conexion">Tope por conexión, con cualquier cuenta</label>
+        <input id="int-conexion" class="input" type="number" min="10" max="500" formControlName="intentos_conexion" />
+        <span class="hint">Una clínica suele compartir su conexión: no lo pongas muy bajo. De 10 a 500.</span>
+      </div>
+    </div>
+    @if (form.invalid) {
+      <p class="error-text" role="alert">{{ form.hasError('orden') && form.controls.intentos_cuenta_total.valid ? 'El tope por cuenta no puede ser menor que los intentos permitidos.' : 'Escribe números enteros dentro del rango indicado.' }}</p>
+    }
+    <div class="form-actions">
+      <button type="submit" class="btn btn-accent" [disabled]="form.invalid || form.pristine || guardando()">{{ guardando() ? 'Guardando...' : 'Guardar' }}</button>
+    </div>
+  </form>
+
+  <div class="titulo">
+    <h2>Bloqueados ahora</h2>
+    <button type="button" class="btn btn-outline btn-sm" [disabled]="cargando()" (click)="cargar()">{{ cargando() ? 'Cargando...' : 'Actualizar' }}</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Quién</th><th>Falló en</th><th>Intentos</th><th>Conexión</th><th>Bloqueado hasta</th><th></th></tr></thead>
+      <tbody>
+        @for (b of bloqueados(); track b.tipo + b.cuenta) {
+          <tr>
+            <td>
+              @if (b.tipo === 'conexion') { Todas las cuentas de esta conexión }
+              @else if (b.nombre) { {{ b.nombre }}<div class="text-muted text-sm">{{ b.email }}</div> }
+              @else { {{ b.cuenta }}<div class="text-muted text-sm">No hay una cuenta con este correo</div> }
+            </td>
+            <td><span class="badge badge-amber">{{ tipos[b.tipo] }}</span></td>
+            <td>{{ b.fallos }}</td>
+            <td class="text-sm">{{ b.conexiones.length > 2 ? b.conexiones.length + ' conexiones' : b.conexiones.join(', ') || 'Varias' }}</td>
+            <td>{{ b.hasta | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td class="table-actions"><button type="button" class="btn btn-outline btn-sm" (click)="desbloquear(b)">Desbloquear</button></td>
+          </tr>
+        } @empty { <tr><td colspan="6"><div class="empty-state">{{ cargando() ? 'Cargando...' : 'Nadie está bloqueado por intentos fallidos.' }}</div></td></tr> }
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted text-sm mt-16">Los bloqueos que pone un administrador a mano se ven y se quitan en «Usuarios».</p>
+}

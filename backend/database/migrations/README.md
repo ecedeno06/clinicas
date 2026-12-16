@@ -100,3 +100,4 @@ Actualizar esta tabla cada vez que se agregue una migracion nueva o se
 aplique una existente a un entorno adicional.
 | `063_terminos_privacidad.sql` | Tablas nuevas `textos_legales` (terminos y politica de privacidad, con borrador y versiones) y `aceptaciones_legales` (quien acepto que version) | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-16 | ✅ Aplicada 2026-12-16 |
 | `064_seguridad_roles.sql` | Tablas nuevas `roles` y `rol_permisos` (que puede hacer cada rol), con los permisos que cada rol ya tenia; bloqueo de usuarios y 2FA obligatorio en `usuarios` | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-16 | ✅ Aplicada 2026-12-16 |
+| `065_intentos_login.sql` | Tablas nuevas `parametros_login` (topes de intentos fallidos y tiempo de bloqueo) e `intentos_login` (conteo vigente). Aplicar antes de subir el codigo: el login las consulta | ✅ Aplicada en `clinica-dev` (Neon) 2026-12-16 | ✅ Aplicada 2026-12-16 |
