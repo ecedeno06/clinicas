@@ -21,6 +21,8 @@
         [class.seleccionado]="dia.fecha === fechaSeleccionada"
         [class.con-citas]="tieneCitas(dia.fecha)"
         [class.en-rango]="enRango(dia.fecha)"
+        [disabled]="deshabilitado"
+        [attr.aria-pressed]="dia.fecha === fechaSeleccionada"
         (click)="elegir(dia.fecha)"
       >
         {{ diaDeMes(dia.fecha) }}

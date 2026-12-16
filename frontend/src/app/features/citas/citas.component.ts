@@ -779,12 +779,14 @@ export class CitasComponent implements OnInit {
   // panel invalida la cache para no mostrar franjas ya tomadas.
   disponibilidadDoctoresForm = signal<Map<string, Disponibilidad>>(new Map());
   private fechaDisponibilidadDoctoresForm: string | null = null;
+  verificandoDoctores = signal(false);
 
   private cargarDisponibilidadDoctoresForm(fecha: string): void {
     if (fecha === this.fechaDisponibilidadDoctoresForm) return;
     this.fechaDisponibilidadDoctoresForm = fecha;
     this.disponibilidadDoctoresForm.set(new Map());
     const doctores = this.doctoresActivos();
+    this.verificandoDoctores.set(doctores.length > 0);
     if (doctores.length === 0) return;
     forkJoin(
       doctores.map((d) =>
@@ -798,8 +800,44 @@ export class CitasComponent implements OnInit {
       const mapa = new Map<string, Disponibilidad>();
       for (const [doctorId, disp] of resultados) if (disp) mapa.set(doctorId, disp);
       this.disponibilidadDoctoresForm.set(mapa);
+      this.verificandoDoctores.set(false);
       this.quitarDoctorSinHorario();
     });
+  }
+
+  fechaFormulario(): string {
+    return this.form.get('fecha')?.value || hoyISO();
+  }
+
+  // Clic en un dia del calendario del formulario: valueChanges de 'fecha'
+  // vuelve a pedir la disponibilidad de todos los doctores.
+  elegirFecha(fecha: string): void {
+    const ctrl = this.form.get('fecha')!;
+    if (ctrl.disabled || ctrl.value === fecha) return;
+    this.avisoDoctor.set(null);
+    ctrl.setValue(fecha);
+    ctrl.markAsDirty();
+  }
+
+  // Linea bajo el calendario: cuantos medicos se pueden elegir ese dia en la
+  // sucursal (con los filtros actuales), con la misma regla que las tarjetas.
+  estadoMedicosDia(): { texto: string; tono: '' | 'ok' | 'mal' } {
+    const campana = this.campanaSeleccionada();
+    if (this.form.get('campana_id')?.value) return { texto: campana ? `Fecha fijada por la campaña "${campana.nombre}".` : 'Fecha fijada por la campaña.', tono: '' };
+    if (this.form.get('es_urgencia')?.value) return { texto: 'Urgencia: se puede elegir cualquier médico.', tono: '' };
+    if (this.verificandoDoctores()) return { texto: 'Verificando disponibilidad de los médicos...', tono: '' };
+    const disp = this.disponibilidadDoctoresForm();
+    const propio = this.filtroDoctorBloqueado() ? this.doctorSeleccionado() : null;
+    const lista = propio ? [propio] : this.doctoresParaCita();
+    if (lista.length === 0) return { texto: 'No hay médicos para los filtros elegidos.', tono: '' };
+    if (lista.some((d) => d.activo && !disp.has(d.id))) return { texto: 'No se pudo verificar la disponibilidad de todos los médicos.', tono: 'mal' };
+    if (propio) {
+      const motivo = this.motivoDoctorSinHorario(propio);
+      return motivo ? { texto: motivo, tono: 'mal' } : { texto: 'Disponible este día', tono: 'ok' };
+    }
+    const libres = lista.filter((d) => !this.motivoDoctorSinHorario(d)).length;
+    if (libres === 0) return { texto: 'Ningún médico disponible este día. Prueba otra fecha o sucursal.', tono: 'mal' };
+    return { texto: `${libres} de ${lista.length} ${lista.length === 1 ? 'médico disponible' : 'médicos disponibles'} este día`, tono: 'ok' };
   }
 
   // Motivo por el que el doctor no tiene horario disponible ese dia en la
@@ -825,11 +863,14 @@ export class CitasComponent implements OnInit {
     const doctorId = this.form.get('doctor_id')?.value;
     const fecha = this.form.get('fecha')?.value;
     if (fecha) this.cargarDisponibilidadDoctoresForm(fecha);
-    if (!doctorId || !fecha) { this.disponibilidad.set(null); return; }
+    if (!doctorId || !fecha) { this.disponibilidad.set(null); this.cargandoDisponibilidad.set(false); return; }
     this.cargandoDisponibilidad.set(true);
+    // Al pasar rapido de un dia a otro puede llegar tarde la respuesta del
+    // dia anterior: se descarta.
+    const vigente = () => this.form.get('doctor_id')?.value === doctorId && this.form.get('fecha')?.value === fecha;
     this.doctoresSrv.disponibilidad(doctorId, fecha).subscribe({
-      next: (data) => { this.disponibilidad.set(data); this.cargandoDisponibilidad.set(false); },
-      error: () => { this.disponibilidad.set(null); this.cargandoDisponibilidad.set(false); },
+      next: (data) => { if (vigente()) { this.disponibilidad.set(data); this.cargandoDisponibilidad.set(false); } },
+      error: () => { if (vigente()) { this.disponibilidad.set(null); this.cargandoDisponibilidad.set(false); } },
     });
   }
 

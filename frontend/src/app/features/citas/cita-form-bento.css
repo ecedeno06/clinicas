@@ -71,3 +71,13 @@
 .bento-doctor.sin-horario.active { border-color: var(--slate-500); opacity: 0.85; }
 .bento-aviso-doctor { margin-top: 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
 .bento-doctor-aviso { font-size: 11px; font-weight: 600; color: var(--slate-500); }
+
+/* Paso 1: calendario a la izquierda, paciente a la derecha */
+.cita-paso1 { display: grid; grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.cita-calendario { padding: 12px; border: 1px solid var(--slate-100); border-radius: 12px; }
+.cita-calendario-label { display: block; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; color: var(--slate-700); }
+.cita-calendario-estado { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: var(--slate-50); color: var(--slate-500); }
+.cita-calendario-estado.ok { background: var(--tint-green-bg); color: var(--text-on-tint-green); }
+.cita-calendario-estado.mal { background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
+.cita-paciente { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 760px) { .cita-paso1 { grid-template-columns: minmax(0, 1fr); } }

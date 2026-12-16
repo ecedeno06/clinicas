@@ -57,6 +57,9 @@
 }
 .mini-cal-celda:hover { background: var(--slate-100); }
 
+.mini-cal-celda:disabled { cursor: not-allowed; }
+.mini-cal-celda:disabled:not(.seleccionado) { background: none; opacity: 0.5; }
+
 .mini-cal-celda.fuera-de-mes { color: var(--slate-300); }
 
 .mini-cal-celda.hoy {

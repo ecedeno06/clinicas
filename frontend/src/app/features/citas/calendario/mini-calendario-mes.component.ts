@@ -19,6 +19,9 @@ export class MiniCalendarioMesComponent implements OnChanges {
   // Vista Semana: rango (YYYY-MM-DD, inclusive) a resaltar como banda.
   @Input() rangoDesde: string | null = null;
   @Input() rangoHasta: string | null = null;
+  // Formulario de cita: fecha fijada por una campana (se puede mirar otros
+  // meses, pero no elegir dia).
+  @Input() deshabilitado = false;
   @Output() fechaElegida = new EventEmitter<string>();
 
   readonly nombresDia = NOMBRES_DIA_CORTO;
