@@ -1,0 +1,73 @@
+<div class="escena" aria-hidden="true">
+  <svg viewBox="0 0 720 420" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="li-cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b3b40"/></linearGradient>
+      <linearGradient id="li-muro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5a66"/><stop offset="1" stop-color="#123843"/></linearGradient>
+      <radialGradient id="li-brillo"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".45"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="720" height="420" fill="url(#li-cielo)"/>
+    <path d="M0 330V262h46v-34h52v52h40v-74h58v60h36v-28h44v92ZM720 330V250h-50v-38h-56v60h-38v-78h-54v66h-40v70Z" fill="#12303f" opacity=".7"/>
+    <circle cx="360" cy="190" r="230" fill="url(#li-brillo)"/>
+
+    <path class="ecg-base" d="M0 150H90l12-10 12 10h16l8 14 14-74 16 96 10-36h20l14-14 14 14H530l12-10 12 10h16l8 14 14-74 16 96 10-36h20l14-14 14 14H720"/>
+    <path class="ecg" pathLength="100" d="M0 150H90l12-10 12 10h16l8 14 14-74 16 96 10-36h20l14-14 14 14H530l12-10 12 10h16l8 14 14-74 16 96 10-36h20l14-14 14 14H720"/>
+
+    <rect y="330" width="720" height="90" fill="#0a2730"/>
+    <ellipse class="orbita" cx="360" cy="334" rx="170" ry="22"/>
+    <ellipse class="orbita orbita--inversa" cx="360" cy="338" rx="250" ry="36"/>
+    <ellipse class="orbita" cx="360" cy="344" rx="335" ry="52"/>
+
+    <g class="enlaces">
+      <path d="M330 118C270 80 220 70 150 66"/><path d="M390 118C450 80 500 70 570 66"/>
+      <path d="M214 262C196 262 190 276 178 290"/><path d="M506 262C524 262 530 276 542 290"/>
+    </g>
+
+    @for (c of cruces; track c.x) {
+      <path class="cruz" [style.animation-delay]="c.retraso" [attr.d]="'M' + c.x + ' ' + c.y + 'h5v-5h5v5h5v5h-5v5h-5v-5h-5z'"/>
+    }
+
+    <g stroke="#5eead4" stroke-opacity=".5">
+      <path d="M220 240h70v90h-70zM430 240h70v90h-70z" fill="#143f4a"/>
+      <path d="M290 172h140v158H290z" fill="url(#li-muro)"/>
+      <path d="M282 172h156v-8H282zM214 240h76v-6h-76zM430 240h76v-6h-76z" fill="#2a7480"/>
+    </g>
+    @for (v of ventanas; track $index) {
+      <rect class="ventana" [attr.x]="v.x" [attr.y]="v.y" width="20" height="18" rx="2" [style.animation-delay]="v.retraso"/>
+    }
+    <path d="M232 258h18v16h-18zM260 258h18v16h-18zM232 288h18v16h-18zM260 288h18v16h-18zM442 258h18v16h-18zM470 258h18v16h-18zM442 288h18v16h-18zM470 288h18v16h-18z" fill="#fde68a" opacity=".55"/>
+    <path d="M340 290h40v40h-40z" fill="#99f6e4"/><path d="M360 290v40" stroke="#123843" stroke-width="2"/>
+    <path d="M330 284h60v6h-60z" fill="#14b8a6"/>
+
+    <circle class="onda" cx="360" cy="128" r="34"/><circle class="onda onda--2" cx="360" cy="128" r="34"/>
+    <g class="emblema">
+      <circle cx="360" cy="128" r="34" fill="#0f766e" stroke="#5eead4" stroke-width="2"/>
+      <path d="M353 109h14v12h12v14h-12v12h-14v-12h-12v-14h12z" fill="#fff"/>
+    </g>
+
+    <path d="M0 385H720" stroke="#5eead4" stroke-opacity=".35" stroke-width="2" stroke-dasharray="18 14"/>
+    <g class="ambulancia">
+      <path d="M0 352h44v26H0zM44 360h13l9 10v8H44z" fill="#f1f5f9"/>
+      <path d="M48 363h8l6 7H48z" fill="#0e7490"/><path d="M0 369h66v3H0z" fill="#ef4444"/>
+      <path d="M18 356h5v-4h5v4h4v5h-4v4h-5v-4h-5z" fill="#ef4444"/>
+      <rect class="sirena" x="36" y="347" width="9" height="5" rx="2" fill="#f87171"/>
+      <g fill="#0f172a" stroke="#94a3b8" stroke-width="2"><circle cx="14" cy="379" r="6"/><circle cx="52" cy="379" r="6"/></g>
+    </g>
+  </svg>
+
+  <div class="ficha ficha--1">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 15l3 2 5-5"/></svg>
+    <div><strong>Agenda de citas</strong><span>Por doctor y sucursal</span></div>
+  </div>
+  <div class="ficha ficha--2">
+    <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9zM8 13h2l1.5-3 2 6 1-3H16"/></svg>
+    <div><strong>Historia clínica</strong><span>Consultas y recetas</span></div>
+  </div>
+  <div class="ficha ficha--3">
+    <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></svg>
+    <div><strong>Laboratorio</strong><span>Órdenes y resultados</span></div>
+  </div>
+  <div class="ficha ficha--4">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+    <div><strong>Portal del paciente</strong><span>Sus citas y sus datos</span></div>
+  </div>
+</div>

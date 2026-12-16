@@ -1,49 +1,84 @@
-/* Colores literales a proposito: el login no cambia con el tema
-   claro/oscuro (ver .auth-screen en styles.css). */
+/* Colores literales a proposito: el login es siempre oscuro, no cambia con
+   el tema claro/oscuro (ver .auth-screen en styles.css). */
 .auth-screen {
-  padding: 24px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  color: #f8fafc;
   background:
-    radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.2), transparent 55%),
+    radial-gradient(circle at 15% 30%, rgba(20, 184, 166, 0.16), transparent 45%),
     #0f172a;
 }
-.auth-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  border-radius: 16px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-}
 
+.login-top { border-bottom: 1px solid #263349; background: #141c2e; }
 .login-marca {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
-  color: #2a3654;
-  font-size: 14px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 32px;
+  font-size: 15px;
   font-weight: 600;
 }
 .login-marca .auth-logo { margin-bottom: 0; flex-shrink: 0; }
 
-.auth-card h1 { font-size: 24px; line-height: 1.25; margin-bottom: 4px; }
-.auth-card .text-sm { font-size: 14px; }
-.auth-card .form-group label { font-size: 14px; }
+.login-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  align-items: center;
+  gap: 64px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 32px;
+}
+.login-hero h2 { margin: 0 0 10px; font-size: clamp(28px, 3vw, 40px); line-height: 1.15; color: #f8fafc; text-wrap: balance; }
+.login-hero p { max-width: 60ch; margin: 0 0 20px; font-size: 16px; line-height: 1.5; color: #a8b3c7; }
+.login-hero, .auth-card { animation: entrar 600ms ease-out backwards; }
+.auth-card { animation-delay: 120ms; }
+@keyframes entrar { from { opacity: 0; transform: translateY(16px); } }
 
-.auth-card .input { min-height: 44px; font-size: 16px; border-color: #7c8aa0; }
-.auth-card .input::placeholder { color: #64748b; }
-.auth-card .input:focus { border-color: #0f766e; }
-.auth-card .input.invalid { border-color: #dc2626; }
-.auth-card .error-text { font-size: 13px; color: #dc2626; }
-.auth-card .auth-error { font-size: 14px; color: #b91c1c; }
-.auth-card .auth-hint { font-size: 14px; }
+.auth-card {
+  width: 100%;
+  padding: 32px;
+  border: 1px solid #2d3b54;
+  border-top: 4px solid #14b8a6;
+  border-radius: 16px;
+  background: #172136;
+  color: #f8fafc;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.auth-card h1 { margin-bottom: 4px; font-size: 26px; line-height: 1.25; color: #f8fafc; }
+.auth-card .text-muted { color: #a8b3c7; }
+.auth-card .text-sm { font-size: 14px; }
+.auth-card .form-group label { font-size: 14px; color: #dbe3ee; }
+
+.auth-card .input { min-height: 44px; font-size: 16px; background: #0f172a; color: #f8fafc; border-color: #64748b; }
+.auth-card .input::placeholder { color: #8b98ad; }
+.auth-card .input:focus { border-color: #2dd4bf; }
+.auth-card .input.invalid { border-color: #f87171; }
+/* Chrome pinta los campos autocompletados de celeste; esto los deja oscuros. */
+.auth-card .input:-webkit-autofill {
+  -webkit-text-fill-color: #f8fafc;
+  caret-color: #f8fafc;
+  box-shadow: 0 0 0 100px #0f172a inset;
+}
+.auth-card .error-text { font-size: 13px; color: #fca5a5; }
+.auth-card .auth-error { font-size: 14px; background: #4c1d26; color: #fecaca; }
+.auth-card .auth-hint { font-size: 14px; background: #24324b; color: #dbe3ee; }
 
 .password-input-wrap .input { padding-right: 48px; }
-.password-toggle { width: 40px; height: 40px; color: #64748b; }
-.password-toggle:hover { background: #eef1f6; }
+.password-toggle { width: 40px; height: 40px; color: #a8b3c7; }
+.password-toggle:hover { background: #24324b; }
 
 .auth-card .btn { min-height: 44px; justify-content: center; font-size: 15px; white-space: normal; }
-.auth-card .btn-primary { background: #0f766e; }
+.auth-card .btn-primary { background: #0f766e; color: #fff; }
 .auth-card .btn-primary:hover { background: #115e59; }
+.auth-card .btn-outline { background: transparent; color: #f8fafc; border-color: #64748b; }
+.auth-card .btn-outline:hover { background: #24324b; }
 
 .login-ayuda {
   display: flex;
@@ -52,9 +87,17 @@
   gap: 4px 16px;
   margin-top: 16px;
 }
-.btn-link { min-height: 32px; color: #0f766e; text-underline-offset: 3px; }
-.btn-link:hover { color: #115e59; }
+.btn-link { min-height: 32px; color: #5eead4; text-underline-offset: 3px; }
+.btn-link:hover { color: #99f6e4; }
 
+@media (max-width: 1020px) {
+  .login-hero { display: none; }
+  .login-main { grid-template-columns: minmax(0, 420px); justify-content: center; padding: 24px 16px; }
+  .login-marca { padding: 10px 16px; }
+}
 @media (max-width: 420px) {
   .auth-card { padding: 24px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-hero, .auth-card { animation: none; }
 }

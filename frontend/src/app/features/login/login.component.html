@@ -1,9 +1,19 @@
 <div class="auth-screen">
-  <div class="auth-card">
+  <header class="login-top">
     <div class="login-marca">
       <div class="auth-logo" aria-hidden="true">CM</div>
       <span>Gestión de clínica médica</span>
     </div>
+  </header>
+
+  <main class="login-main">
+  <section class="login-hero">
+    <h2>Tu clínica, organizada en un solo lugar</h2>
+    <p>Citas, historia clínica, recetas, laboratorio y reportes para tu equipo, con un portal para tus pacientes.</p>
+    <app-login-ilustracion></app-login-ilustracion>
+  </section>
+
+  <div class="auth-card">
 
     @if (usuarioId2FA()) {
       @if (mostrarRecuperacion2FA()) {
@@ -159,4 +169,5 @@
       </button>
     }
   </div>
+  </main>
 </div>

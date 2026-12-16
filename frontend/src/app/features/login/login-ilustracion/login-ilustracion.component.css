@@ -1,0 +1,68 @@
+:host { display: block; }
+.escena {
+  position: relative;
+  height: clamp(280px, calc(100vh - 350px), 440px);
+  overflow: hidden;
+  border: 1px solid rgba(94, 234, 212, 0.25);
+  border-radius: 18px;
+}
+.escena > svg { display: block; width: 100%; height: 100%; }
+
+.ecg-base, .ecg { fill: none; stroke: #2dd4bf; stroke-width: 2.5; stroke-linejoin: round; }
+.ecg-base { opacity: 0.18; }
+.ecg { stroke-dasharray: 16 84; stroke-linecap: round; animation: avance 5s linear infinite; }
+@keyframes avance { from { stroke-dashoffset: 16; } to { stroke-dashoffset: -84; } }
+
+.orbita { fill: none; stroke: #5eead4; stroke-opacity: 0.45; stroke-width: 1.5; stroke-dasharray: 40 14 6 14; animation: giro 9s linear infinite; }
+.orbita--inversa { animation-direction: reverse; animation-duration: 13s; }
+@keyframes giro { to { stroke-dashoffset: -148; } }
+
+.enlaces { fill: none; stroke: #99f6e4; stroke-opacity: 0.7; stroke-width: 1.5; stroke-dasharray: 3 9; }
+.enlaces path { animation: flujo 1.6s linear infinite; }
+@keyframes flujo { to { stroke-dashoffset: -24; } }
+
+.ventana { fill: #fde68a; animation: luz 7s ease-in-out infinite; }
+@keyframes luz { 0%, 60%, 100% { opacity: 0.85; } 75%, 90% { opacity: 0.25; } }
+
+.cruz { fill: #5eead4; opacity: 0; animation: subir 9s linear infinite; }
+@keyframes subir { 15% { opacity: 0.5; } 100% { opacity: 0; transform: translateY(-230px); } }
+
+.emblema, .onda { transform-box: fill-box; transform-origin: center; }
+.emblema { animation: latido 1.8s ease-in-out infinite; }
+@keyframes latido { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.09); } 24% { transform: scale(1.02); } }
+.onda { fill: none; stroke: #5eead4; stroke-width: 1.5; animation: onda 3.6s ease-out infinite; }
+.onda--2 { animation-delay: -1.8s; }
+@keyframes onda { from { opacity: 0.8; } to { opacity: 0; transform: scale(2.6); } }
+
+.ambulancia { transform: translateX(-80px); animation: ruta 16s linear infinite; }
+@keyframes ruta { to { transform: translateX(740px); } }
+.sirena { animation: sirena 0.9s ease-in-out infinite alternate; }
+@keyframes sirena { to { fill: #60a5fa; } }
+
+.ficha {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 13px;
+  line-height: 1.3;
+  animation: flotar 6s ease-in-out infinite;
+}
+.ficha svg { width: 34px; height: 34px; padding: 7px; border-radius: 9px; background: #0f4f50; fill: none; stroke: #99f6e4; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ficha strong, .ficha span { display: block; }
+.ficha span { font-size: 12px; color: #a8b3c7; }
+.ficha--1 { top: 20px; left: 18px; }
+.ficha--2 { top: 20px; right: 18px; animation-delay: -1.5s; }
+.ficha--3 { bottom: 24%; left: 18px; animation-delay: -3s; }
+.ficha--4 { bottom: 24%; right: 18px; animation-delay: -4.5s; }
+@keyframes flotar { 50% { transform: translateY(-7px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; }
+  .ambulancia { transform: translateX(170px); }
+}
