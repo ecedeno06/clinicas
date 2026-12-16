@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild, signal, computed } from '@angular/core';
+import { Component, HostListener, OnInit, ViewChild, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -575,14 +575,8 @@ export class PacientesComponent implements OnInit {
   // abrio, en vez de depender del contenedor de la tabla.
   whatsappMenuPos = signal<{ top: number; left: number } | null>(null);
 
-  abrirSelectorWhatsapp(p: Paciente, event: MouseEvent): void {
-    const boton = event.currentTarget as HTMLElement;
-    const rect = boton.getBoundingClientRect();
-    const anchoMenu = 220;
-    this.whatsappMenuPos.set({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.right - anchoMenu, window.innerWidth - anchoMenu - 8)),
-    });
+  abrirSelectorWhatsapp(p: Paciente, boton: HTMLElement): void {
+    this.whatsappMenuPos.set(this.posicionPopup(boton, 220, 150));
     this.pacienteWhatsappAbierto.set(p.id);
     this.sucursalWhatsapp.set(this.sucursales()[0]?.id ?? '');
   }
@@ -598,18 +592,13 @@ export class PacientesComponent implements OnInit {
   familiaresAbierto = signal<Paciente | null>(null);
   familiaresPos = signal<{ top: number; left: number } | null>(null);
 
-  toggleFamiliares(p: Paciente, event: MouseEvent): void {
+  toggleFamiliares(p: Paciente, boton: HTMLElement): void {
     if (this.familiaresAbierto()?.id === p.id) {
       this.familiaresAbierto.set(null);
       return;
     }
     if (!p.familiares?.length) return;
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const anchoPopup = 260;
-    this.familiaresPos.set({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - anchoPopup - 8)),
-    });
+    this.familiaresPos.set(this.posicionPopup(boton, 240, 200));
     this.familiaresAbierto.set(p);
   }
 
@@ -929,14 +918,8 @@ export class PacientesComponent implements OnInit {
   pacienteResetPasswordAbierto = signal<string | null>(null);
   resetPasswordMenuPos = signal<{ top: number; left: number } | null>(null);
 
-  abrirResetPassword(p: Paciente, event: MouseEvent): void {
-    const boton = event.currentTarget as HTMLElement;
-    const rect = boton.getBoundingClientRect();
-    const anchoMenu = 260;
-    this.resetPasswordMenuPos.set({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.right - anchoMenu, window.innerWidth - anchoMenu - 8)),
-    });
+  abrirResetPassword(p: Paciente, boton: HTMLElement): void {
+    this.resetPasswordMenuPos.set(this.posicionPopup(boton, 260, 200));
     this.pacienteResetPasswordAbierto.set(p.id);
   }
 
@@ -1013,14 +996,8 @@ export class PacientesComponent implements OnInit {
   correoAccesoMenuPos = signal<{ top: number; left: number } | null>(null);
   correoAccesoValor = signal('');
 
-  abrirCorreoAcceso(p: Paciente, event: MouseEvent): void {
-    const boton = event.currentTarget as HTMLElement;
-    const rect = boton.getBoundingClientRect();
-    const anchoMenu = 260;
-    this.correoAccesoMenuPos.set({
-      top: rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.right - anchoMenu, window.innerWidth - anchoMenu - 8)),
-    });
+  abrirCorreoAcceso(p: Paciente, boton: HTMLElement): void {
+    this.correoAccesoMenuPos.set(this.posicionPopup(boton, 260, 220));
     this.pacienteCorreoAccesoAbierto.set(p.id);
     this.correoAccesoValor.set('');
   }
@@ -1046,6 +1023,49 @@ export class PacientesComponent implements OnInit {
         alert(err?.error?.mensaje || 'No se pudo cambiar el correo de acceso');
       },
     });
+  }
+
+  // ---------- Menu "Más acciones" de cada fila ----------
+  menuAcciones = signal<{ id: string; left: number; top: number | null; bottom: number | null } | null>(null);
+
+  // Debajo del boton si cabe; si no, encima; y en pantallas bajas donde no
+  // cabe de ninguna de las dos formas, a su izquierda y pegado al borde.
+  toggleMenuAcciones(p: Paciente, boton: HTMLElement): void {
+    if (this.menuAcciones()?.id === p.id) { this.cerrarMenuAcciones(); return; }
+    const rect = boton.getBoundingClientRect();
+    const ancho = 280;
+    // Alto aproximado segun las opciones que tendra este paciente.
+    const opciones = 3 + (p.telefono ? 1 : 0) + (direccionPrincipal(p)?.comparte_ubicacion ? 2 : 0)
+      + (p.familiares?.length ? 1 : 0) + (p.tiene_acceso_esta_clinica ? 3 : 1);
+    const alto = opciones * 36 + 110;
+    const cabeAbajo = window.innerHeight - rect.bottom - 14 >= alto;
+    const cabeArriba = rect.top - 14 >= alto;
+    const borde = cabeAbajo || cabeArriba ? rect.right : rect.left - 6;
+    this.menuAcciones.set({
+      id: p.id,
+      left: Math.max(8, Math.min(borde - ancho, window.innerWidth - ancho - 8)),
+      top: cabeAbajo ? rect.bottom + 6 : null,
+      bottom: cabeAbajo ? null : cabeArriba ? window.innerHeight - rect.top + 6 : 8,
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarMenuAcciones(): void {
+    this.menuAcciones.set(null);
+  }
+
+  // El menu se cierra al elegir: el boton "Más acciones" muestra el giro.
+  procesandoAccion(p: Paciente): boolean {
+    return [this.reseteandoPasswordPaciente(), this.cambiandoCorreoAcceso(), this.solicitandoConsentimientoDatos()].includes(p.id);
+  }
+
+  // Posicion fija de los popups de la fila, sin salirse de la ventana.
+  private posicionPopup(boton: HTMLElement, ancho: number, alto: number): { top: number; left: number } {
+    const rect = boton.getBoundingClientRect();
+    return {
+      top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - alto - 8)),
+      left: Math.max(8, Math.min(rect.right - ancho, window.innerWidth - ancho - 8)),
+    };
   }
 
   verHistorial(p: Paciente): void {

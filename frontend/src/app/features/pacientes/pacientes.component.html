@@ -60,11 +60,18 @@
       @for (p of pacientesFiltrados(); track p.id) {
         <tr>
           <td>
-            {{ p.nombre }}
+            @if (auth.puedeEditar()) {
+              <button type="button" class="pac-nombre" title="Abrir ficha del paciente" (click)="abrirEditar(p)">{{ p.nombre }}</button>
+            } @else {
+              {{ p.nombre }}
+            }
             @if (p.telefono && p.acepta_whatsapp && esCumpleanosHoy(p)) {
               <a [href]="felicitarCumpleanosUrl(p)" target="_blank" rel="noopener" class="btn-icon" [title]="'Cumple ' + edadQueCumple(p) + ' anios hoy -- Felicitar por WhatsApp'" aria-label="Felicitar por su cumpleanos" style="color:#25D366;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/><path d="M5 15c1-1 2-1 3 0s2 1 3 0 2-1 3 0 2 1 3 0"/><path d="M12 12V8"/><path d="M9 12V9"/><path d="M15 12V9"/><circle cx="12" cy="6" r="1"/><circle cx="9" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg>
               </a>
+            }
+            @if (p.tiene_acceso_esta_clinica) {
+              <div class="pac-portal">Acceso al portal</div>
             }
           </td>
           <td>{{ p.identificacion || '-' }}</td>
@@ -72,23 +79,71 @@
           <td>{{ formatoFechaNacimiento(p.fecha_nacimiento) || '-' }}</td>
           <td><span class="badge" [class.badge-green]="p.activo" [class.badge-slate]="!p.activo">{{ p.activo ? 'Activo' : 'Inactivo' }}</span></td>
           <td class="table-actions">
-            @if (direccionPrincipal(p); as dirPrincipal) {
-              @if (dirPrincipal.google_maps_url && dirPrincipal.comparte_ubicacion) {
-              <a [href]="dirPrincipal.google_maps_url" target="_blank" rel="noopener" class="btn-icon" title="Ver ubicacion en el mapa (visita a domicilio)" aria-label="Ver ubicacion en el mapa">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              </a>
-              @if (wazeUrl(p); as waze) {
-                <a [href]="waze" target="_blank" rel="noopener" class="btn-icon" title="Abrir en Waze" aria-label="Abrir en Waze">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5-5 18-4-7-7-4z"/></svg>
-                </a>
+            <button type="button" class="btn btn-outline btn-sm" (click)="verHistorial(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg> Historial</button>
+            @if (p.telefono && p.acepta_whatsapp) {
+              <button type="button" class="btn-icon" title="Comunicarse por WhatsApp" aria-label="Comunicarse por WhatsApp" style="color:#25D366;" #waBtn (click)="abrirSelectorWhatsapp(p, waBtn)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg></button>
+              @if (pacienteWhatsappAbierto() === p.id) {
+                  <div class="dropdown-backdrop" (click)="cerrarSelectorWhatsapp()"></div>
+                  <div class="dropdown-menu" style="position:fixed; padding:12px; width:220px;" [style.top.px]="whatsappMenuPos()?.top" [style.left.px]="whatsappMenuPos()?.left">
+                    <label class="text-sm text-muted" style="display:block; margin-bottom:6px;">Sucursal desde la que llama</label>
+                    <select class="input" [ngModel]="sucursalWhatsapp()" (ngModelChange)="sucursalWhatsapp.set($event)" style="margin-bottom:10px;">
+                      @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
+                    </select>
+                    <button type="button" class="btn btn-accent btn-sm w-full" (click)="enviarWhatsapp(p)">Enviar</button>
+                  </div>
+                }
+            }
+            <button type="button" class="btn-icon" title="Más acciones" [attr.aria-label]="'Más acciones de ' + p.nombre" [attr.aria-expanded]="menuAcciones()?.id === p.id" #masBtn (click)="toggleMenuAcciones(p, masBtn)">
+              @if (procesandoAccion(p)) {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="spin"><path d="M21 12a9 9 0 1 1-9-9"/></svg>
+              } @else {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
               }
+            </button>
+            @if (menuAcciones(); as menu) {
+              @if (menu.id === p.id) {
+                <div class="dropdown-backdrop" (click)="cerrarMenuAcciones()"></div>
+                <div class="dropdown-menu menu-acciones" [style.top.px]="menu.top" [style.bottom.px]="menu.bottom" [style.left.px]="menu.left">
+                  @if (p.telefono || p.familiares?.length || direccionPrincipal(p)?.comparte_ubicacion) {
+                    <div class="menu-acciones-titulo">Contacto</div>
+                  }
+                  @if (p.telefono) {
+                    <a class="dropdown-item" [href]="'tel:+' + p.telefono" (click)="cerrarMenuAcciones()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> Llamar</a>
+                  }
+                  @if (direccionPrincipal(p); as dir) {
+                    @if (dir.google_maps_url && dir.comparte_ubicacion) {
+                      <a class="dropdown-item" [href]="dir.google_maps_url" target="_blank" rel="noopener" (click)="cerrarMenuAcciones()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Ver en el mapa</a>
+                      @if (wazeUrl(p); as waze) {
+                        <a class="dropdown-item" [href]="waze" target="_blank" rel="noopener" (click)="cerrarMenuAcciones()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5-5 18-4-7-7-4z"/></svg> Abrir en Waze</a>
+                      }
+                    }
+                  }
+                  @if (p.familiares?.length) {
+                    <button type="button" class="dropdown-item" (click)="cerrarMenuAcciones(); toggleFamiliares(p, masBtn)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Ver familiares</button>
+                  }
+                  @if (puedeInvitarPaciente()) {
+                    <div class="menu-acciones-titulo">Portal del paciente</div>
+                    @if (p.tiene_acceso_esta_clinica) {
+                      <button type="button" class="dropdown-item" [disabled]="reseteandoPasswordPaciente() === p.id" (click)="cerrarMenuAcciones(); abrirResetPassword(p, masBtn)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Resetear contraseña</button>
+                      <button type="button" class="dropdown-item" [disabled]="cambiandoCorreoAcceso() === p.id" (click)="cerrarMenuAcciones(); abrirCorreoAcceso(p, masBtn)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg> Cambiar correo de acceso</button>
+                      <button type="button" class="dropdown-item" (click)="cerrarMenuAcciones(); desinvitarAcceso(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 11h6"/></svg> Quitar acceso</button>
+                    } @else {
+                      <button type="button" class="dropdown-item" [disabled]="!p.email" (click)="cerrarMenuAcciones(); invitarAcceso(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg> {{ p.email ? 'Invitar al portal' : 'Invitar (falta su correo)' }}</button>
+                    }
+                  }
+                  @if (auth.puedeEditar()) {
+                    <div class="menu-acciones-titulo">Ficha</div>
+                    <button type="button" class="dropdown-item" (click)="cerrarMenuAcciones(); abrirEditar(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Editar paciente</button>
+                    <button type="button" class="dropdown-item" [disabled]="solicitandoConsentimientoDatos() === p.id" (click)="cerrarMenuAcciones(); toggleConsentimientoDatos(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> {{ p.comparte_historial_clinico ? 'Dejar de compartir historial' : 'Pedir permiso para compartir historial' }}</button>
+                  }
+                  @if (auth.puedeEliminar()) {
+                    <div class="menu-acciones-separador"></div>
+                    <button type="button" class="dropdown-item dropdown-item-danger" (click)="cerrarMenuAcciones(); eliminar(p)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg> Eliminar</button>
+                  }
+                </div>
               }
             }
-            @if (p.familiares?.length) {
-              <button type="button" class="btn-icon" title="Ver familiares" aria-label="Ver familiares" (click)="toggleFamiliares(p, $event)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              </button>
-              @if (familiaresAbierto()?.id === p.id) {
+            @if (familiaresAbierto()?.id === p.id) {
                 <div class="dropdown-backdrop" (click)="cerrarFamiliares()"></div>
                 <div class="dropdown-menu familiares-popup" style="position:fixed; width:240px; padding:10px;" [style.top.px]="familiaresPos()?.top" [style.left.px]="familiaresPos()?.left">
                   <div class="text-sm text-muted" style="font-weight:600; margin-bottom:8px;">Familiares</div>
@@ -107,50 +162,7 @@
                   }
                 </div>
               }
-            } @else {
-              <span class="btn-icon" style="opacity:.35; cursor:not-allowed;" title="Sin familiares registrados" aria-label="Sin familiares registrados">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              </span>
-            }
-            @if (p.telefono) {
-              <a [href]="'tel:+' + p.telefono" class="btn-icon" title="Llamar" aria-label="Llamar">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-              </a>
-            }
-            @if (p.telefono && p.acepta_whatsapp) {
-              <span style="position:relative; display:inline-block;">
-                <button type="button" class="btn-icon" title="Comunicarse por WhatsApp" aria-label="Comunicarse por WhatsApp" style="color:#25D366;" (click)="abrirSelectorWhatsapp(p, $event)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
-                </button>
-                @if (pacienteWhatsappAbierto() === p.id) {
-                  <div class="dropdown-backdrop" (click)="cerrarSelectorWhatsapp()"></div>
-                  <div class="dropdown-menu" style="position:fixed; padding:12px; width:220px;" [style.top.px]="whatsappMenuPos()?.top" [style.left.px]="whatsappMenuPos()?.left">
-                    <label class="text-sm text-muted" style="display:block; margin-bottom:6px;">Sucursal desde la que llama</label>
-                    <select class="input" [ngModel]="sucursalWhatsapp()" (ngModelChange)="sucursalWhatsapp.set($event)" style="margin-bottom:10px;">
-                      @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
-                    </select>
-                    <button type="button" class="btn btn-accent btn-sm w-full" (click)="enviarWhatsapp(p)">Enviar</button>
-                  </div>
-                }
-              </span>
-            }
-            <button type="button" class="btn-icon" title="Historial" aria-label="Historial" (click)="verHistorial(p)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
-            </button>
-            @if (puedeInvitarPaciente()) {
-              @if (p.tiene_acceso_esta_clinica) {
-                <button type="button" class="btn-icon" style="color: var(--green-600, green);" title="Ya tiene acceso al portal de paciente en esta clinica -- clic para quitarlo" aria-label="Quitar acceso de paciente" (click)="desinvitarAcceso(p)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>
-                </button>
-                <span style="position:relative; display:inline-block;">
-                  <button type="button" class="btn-icon" title="Resetear contrasena del portal" aria-label="Resetear contrasena del paciente" [disabled]="reseteandoPasswordPaciente() === p.id" (click)="abrirResetPassword(p, $event)">
-                    @if (reseteandoPasswordPaciente() === p.id) {
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="spin"><path d="M21 12a9 9 0 1 1-9-9"/></svg>
-                    } @else {
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    }
-                  </button>
-                  @if (pacienteResetPasswordAbierto() === p.id) {
+            @if (pacienteResetPasswordAbierto() === p.id) {
                     <div class="dropdown-backdrop" (click)="cerrarResetPassword()"></div>
                     <div class="dropdown-menu dropdown-menu-ambar" style="position:fixed; padding:12px; width:260px;" [style.top.px]="resetPasswordMenuPos()?.top" [style.left.px]="resetPasswordMenuPos()?.left">
                       <label class="text-muted" style="display:block; margin-bottom:8px; text-align:center; font-weight:700; font-size:14px;">Resetear contrasena de {{ p.nombre }}</label>
@@ -161,7 +173,7 @@
                       </div>
                     </div>
                   }
-                  <!-- Version con opcion de escribir la contrasena a mano
+            <!-- Version con opcion de escribir la contrasena a mano
                        (toggle Autogenerar/Manual) -- deshabilitada a pedido
                        del usuario en favor del popup simple de arriba. Se
                        deja comentada por si se quiere reactivar mas
@@ -186,12 +198,7 @@
                     </div>
                   }
                   -->
-                </span>
-                <span style="position:relative; display:inline-block;">
-                  <button type="button" class="btn-icon" title="Cambiar correo de acceso (login)" aria-label="Cambiar correo de acceso" [disabled]="cambiandoCorreoAcceso() === p.id" (click)="abrirCorreoAcceso(p, $event)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>
-                  </button>
-                  @if (pacienteCorreoAccesoAbierto() === p.id) {
+            @if (pacienteCorreoAccesoAbierto() === p.id) {
                     <div class="dropdown-backdrop" (click)="cerrarCorreoAcceso()"></div>
                     <div class="dropdown-menu dropdown-menu-ambar" style="position:fixed; padding:12px; width:260px;" [style.top.px]="correoAccesoMenuPos()?.top" [style.left.px]="correoAccesoMenuPos()?.left">
                       <label class="text-muted" style="display:block; margin-bottom:8px; text-align:center; font-weight:700; font-size:14px;">Correo de acceso (login) de {{ p.nombre }}</label>
@@ -200,39 +207,6 @@
                       <button type="button" class="btn btn-accent btn-sm w-full" [disabled]="!correoAccesoValor()" (click)="guardarCorreoAcceso(p)">Guardar</button>
                     </div>
                   }
-                </span>
-              } @else if (p.email) {
-                <button type="button" class="btn-icon" title="Invitar acceso al portal de paciente" aria-label="Invitar acceso" (click)="invitarAcceso(p)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-                </button>
-              } @else {
-                <span class="btn-icon" style="opacity:.35; cursor:not-allowed;" title="El paciente no tiene correo registrado" aria-label="Invitar acceso deshabilitado">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-                </span>
-              }
-            }
-            @if (auth.puedeEditar()) {
-              <button type="button" class="btn-icon"
-                [title]="p.comparte_historial_clinico ? 'Ya autorizo compartir su historial de esta clinica -- clic para dejar de compartir' : 'Solicitar consentimiento para compartir informacion clinica entre clinicas'"
-                aria-label="Solicitar consentimiento de datos compartidos"
-                [disabled]="solicitandoConsentimientoDatos() === p.id"
-                (click)="toggleConsentimientoDatos(p)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                @if (p.comparte_historial_clinico) {
-                  <span class="icon-check-badge badge-check-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                }
-              </button>
-            }
-            @if (auth.puedeEditar()) {
-              <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="abrirEditar(p)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-              </button>
-            }
-            @if (auth.puedeEliminar()) {
-              <button type="button" class="btn-icon btn-icon-danger" title="Eliminar" aria-label="Eliminar" (click)="eliminar(p)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-              </button>
-            }
           </td>
         </tr>
       } @empty {
