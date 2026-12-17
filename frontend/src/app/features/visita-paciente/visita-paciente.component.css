@@ -7,4 +7,8 @@
 .estado strong { font-size: 20px; }
 .vieja { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: #ffedd5; color: #9a3412; }
 app-mapa-visita { height: min(48vh, 360px); border: 1px solid #cbd5e1; }
+.mapa { position: relative; }
+/* Por encima de los controles de Leaflet (1000) y sin tapar su atribucion. */
+.flotante { position: absolute; bottom: 26px; left: 50%; z-index: 1001; transform: translateX(-50%); max-width: calc(100% - 24px); white-space: nowrap; box-shadow: 0 4px 14px rgb(15 23 42 / .35); }
+.flotante.btn-outline { border-color: #0f766e; background: #fff; color: #0f766e; }
 textarea { margin-bottom: 14px; }

@@ -55,6 +55,8 @@ export class MapaVisitaComponent implements OnDestroy {
   readonly destino = input<Punto | null>(null);
   readonly trazo = input<[number, number][] | null>(null);
   readonly editable = input(false);
+  // Hay un boton flotando al pie del mapa: se deja libre ese espacio.
+  readonly conBoton = input(false);
   readonly elegido = output<Punto>();
 
   private readonly caja = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -165,8 +167,9 @@ export class MapaVisitaComponent implements OnDestroy {
     else if (puntos.length) {
       const etiqueta = this.marcaDoctor?.isTooltipOpen() ? this.marcaDoctor.getTooltip()!.getElement() : undefined;
       const [lado, alto] = etiqueta ? [etiqueta.offsetWidth / 2 + 8, etiqueta.offsetHeight + 12] : [36, 24];
+      const pie = this.conBoton() ? 64 : 0;
       this.mapa.fitBounds(L.latLngBounds(puntos.map((p) => [p.lat, p.lng])), {
-        paddingTopLeft: [lado, abajo || !etiqueta ? 60 : alto + 56], paddingBottomRight: [lado, abajo ? alto : 24], maxZoom: 16,
+        paddingTopLeft: [lado, abajo || !etiqueta ? 60 : alto + 56], paddingBottomRight: [lado, (abajo ? alto : 24) + pie], maxZoom: 16,
       });
     }
   }
