@@ -1,4 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DocumentoCompartido, DocumentosCompartidosService } from '../../core/services/documentosCompartidos.service';
@@ -6,8 +7,7 @@ import { examenesPorCategoria, pdfOrdenLaboratorio, pdfReceta } from '../../core
 import { descargarPdf } from '../../core/utils/pdf.util';
 import { hoyISO } from '../../core/utils/fecha.util';
 
-// Publica: la abre el paciente desde el enlace de WhatsApp, sin cuenta. El
-// token va despues del # para que no llegue a los registros de ningun servidor.
+// Publica: la abre el paciente desde el enlace de WhatsApp, sin cuenta.
 @Component({
   selector: 'app-documento-compartido',
   standalone: true,
@@ -27,11 +27,12 @@ export class DocumentoCompartidoComponent implements OnInit {
   documento = signal<DocumentoCompartido | null>(null);
 
   private token = '';
+  private readonly ruta = inject(ActivatedRoute);
 
   constructor(private srv: DocumentosCompartidosService) {}
 
   ngOnInit(): void {
-    this.token = location.hash.slice(1);
+    this.token = this.ruta.snapshot.paramMap.get('token') || location.hash.slice(1);
     if (!this.token) this.noSirve('El enlace está incompleto. Ábrelo de nuevo desde el mensaje de WhatsApp.');
   }
 

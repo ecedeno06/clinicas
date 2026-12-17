@@ -2007,9 +2007,10 @@ export class CitasComponent implements OnInit {
         this.enlaces.update((m) => ({ ...m, [d.id]: e }));
         const vence = new Date(e.expira_en).toLocaleDateString('en-GB');
         const texto = [
-          `Hola ${c.paciente_nombre}, aquí tienes ${que} de tu consulta del ${formatoFechaCorta(d.fecha_cita || c.fecha)} con ${d.doctor_nombre || c.doctor_nombre}:`,
-          `${location.origin}/documento#${e.token}`,
-          `Para abrirla, escribe tu fecha de nacimiento. El enlace vence el ${vence}.`,
+          `Hola ${c.paciente_nombre}, ya está lista ${que} de tu consulta del ${formatoFechaCorta(d.fecha_cita || c.fecha)} con ${d.doctor_nombre || c.doctor_nombre}.`,
+          // WhatsApp no deja poner el enlace detras de una palabra: va justo debajo.
+          `*Descarga tu ${tipo === 'receta' ? 'receta' : 'orden'} AQUÍ:*\n${location.origin}/d/${e.token}`,
+          `Para verla, escribe tu fecha de nacimiento. El enlace vence el ${vence}.`,
         ].join('\n\n');
         const url = `https://wa.me/${this.soloDigitos(c.paciente_telefono)}?text=${encodeURIComponent(texto)}`;
         if (ventana) {

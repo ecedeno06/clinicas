@@ -39,6 +39,8 @@ export const routes: Routes = [
   { path: 'confirmar-cambio-email', component: ConfirmarCambioEmailComponent },
   { path: 'consentimiento-datos', component: ConsentimientoDatosComponent },
   { path: 'recuperar-2fa', component: Recuperar2faComponent },
+  { path: 'd/:token', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
+  // Los primeros enlaces que se enviaron: /documento#token.
   { path: 'documento', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
   { path: 'terminos', data: { documento: 'terminos' }, loadComponent: () => import('./features/documento-legal/documento-legal.component').then((m) => m.DocumentoLegalComponent) },
   { path: 'privacidad', data: { documento: 'privacidad' }, loadComponent: () => import('./features/documento-legal/documento-legal.component').then((m) => m.DocumentoLegalComponent) },

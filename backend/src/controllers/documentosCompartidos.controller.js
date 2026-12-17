@@ -15,6 +15,11 @@ const DOCUMENTOS = {
   orden: { tabla: 'ordenes_laboratorio', columna: 'orden_id', nombre: 'Orden de laboratorio no encontrada' },
 };
 
+// Corto y solo con letras y numeros, para que WhatsApp marque el enlace entero
+// (80 bits al azar; ademas pide la fecha de nacimiento y admite 5 intentos).
+const LETRAS = 'abcdefghijkmnpqrstuvwxyz23456789';
+const nuevoToken = () => Array.from(crypto.randomBytes(16), (b) => LETRAS[b % 32]).join('');
+
 const hashDe = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const CAMPOS = 'id, coalesce(receta_id, orden_id) as documento_id, expira_en, aperturas, abierto_en, created_at';
 
@@ -45,8 +50,7 @@ async function crear(req, res, next) {
       return res.status(rechazo[0]).json({ mensaje: rechazo[1] });
     }
 
-    // Solo letras y numeros: WhatsApp toma _ como cursiva y puede cortar el enlace en un guion.
-    const token = crypto.randomBytes(24).toString('hex');
+    const token = nuevoToken();
     await client.query(`update documentos_compartidos set anulado_en = now() where ${doc.columna} = $1 and anulado_en is null`, [d.id]);
     const { rows } = await client.query(
       `insert into documentos_compartidos (empresa_id, paciente_id, ${doc.columna}, token_hash, creado_por, expira_en)
