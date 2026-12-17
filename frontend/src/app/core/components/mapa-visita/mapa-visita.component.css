@@ -1,0 +1,11 @@
+:host { display: block; height: 300px; border-radius: 10px; overflow: hidden; }
+
+/* Lo de dentro lo crea Leaflet. El mapa es claro tambien en el tema oscuro. */
+:host ::ng-deep .visita-avatar { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border: 3px solid #fff; border-radius: 50%; background: #0f766e; color: #fff; font: 700 15px/1 inherit; box-shadow: 0 0 0 2px #0f766e, 0 3px 8px rgb(15 23 42 / .4); }
+:host ::ng-deep .visita-avatar::after { content: ''; position: absolute; top: 100%; left: 50%; margin: 4px 0 0 -6px; border: 6px solid transparent; border-top-color: #0f766e; border-bottom: 0; }
+:host ::ng-deep .visita-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+:host ::ng-deep .visita-ficha { width: max-content; max-width: 190px; color: #475569; font-size: 12px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+:host ::ng-deep .visita-ficha-nombre { color: #0f172a; font-size: 13px; font-weight: 700; }
+:host ::ng-deep .visita-ficha-tel { display: block; padding: 3px 0; color: #0f766e; font-size: 13px; font-weight: 600; text-decoration: underline; }
+:host ::ng-deep .visita-ficha-km { color: #0f172a; font-weight: 600; }
+:host ::ng-deep .visita-ficha-km:empty { display: none; }

@@ -3,10 +3,10 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { MapaVisitaComponent } from '../../core/components/mapa-visita/mapa-visita.component';
-import { Punto, VisitaDelPaciente, VisitasService } from '../../core/services/visitas.service';
+import { FichaDoctor, Punto, VisitaDelPaciente, VisitasService } from '../../core/services/visitas.service';
 import { hoyISO } from '../../core/utils/fecha.util';
 import { formatoAmPm } from '../../core/utils/hora12.util';
-import { distanciaLegible, haceCuanto, ubicacionVieja } from '../../core/utils/visita.util';
+import { distanciaAlDestino, distanciaLegible, haceCuanto, ubicacionVieja } from '../../core/utils/visita.util';
 
 // Por encima de este margen el GPS puede senalar otra cuadra.
 const PRECISION_MALA_M = 60;
@@ -26,6 +26,7 @@ export class VisitaPacienteComponent implements OnDestroy {
 
   readonly hoy = hoyISO();
   readonly formatoAmPm = formatoAmPm;
+  readonly distanciaAlDestino = distanciaAlDestino;
   readonly distanciaLegible = distanciaLegible;
   readonly haceCuanto = haceCuanto;
   readonly ubicacionVieja = ubicacionVieja;
@@ -35,6 +36,7 @@ export class VisitaPacienteComponent implements OnDestroy {
   error = signal('');
   fin = signal(''); // el enlace ya no sirve
   cita = signal<VisitaDelPaciente | null>(null);
+  ficha = signal<FichaDoctor | null>(null);
 
   // ---------- Donde es la visita ----------
   eligiendo = signal(false);
@@ -55,6 +57,8 @@ export class VisitaPacienteComponent implements OnDestroy {
     this.srv.verComoPaciente(this.token, this.fechaNacimiento()).subscribe({
       next: (c) => {
         this.recibir(c);
+        // Sin la ficha el mapa sirve igual: el fallo no se muestra.
+        this.srv.doctorComoPaciente(this.token, this.fechaNacimiento()).subscribe({ next: (f) => this.ficha.set(f), error: () => {} });
         if (c.visita.fase === 'programada' && !c.visita.confirmada) this.elegirLugar();
       },
       error: (err) => this.fallar(err),

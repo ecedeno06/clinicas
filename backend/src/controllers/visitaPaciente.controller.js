@@ -1,5 +1,5 @@
 const { pool } = require('../config/db');
-const { ADMITE_VISITA, puntoValido, confirmarLugar, datosVisita } = require('../utils/visitaDomicilio');
+const { ADMITE_VISITA, puntoValido, confirmarLugar, datosVisita, fichaDoctor } = require('../utils/visitaDomicilio');
 const { registrarEventoCita } = require('../utils/citaLog');
 const { notificarVisita } = require('../utils/notificaciones');
 const { validarEnlace } = require('../utils/enlacePaciente');
@@ -28,6 +28,11 @@ async function ver(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// POST /api/visita-paciente/doctor  { token, fecha_nacimiento }
+async function doctor(req, res, next) {
+  try { res.json(await fichaDoctor(req.cita.id)); } catch (err) { next(err); }
+}
+
 // POST /api/visita-paciente/lugar  { token, fecha_nacimiento, lat, lng, referencias }
 async function lugar(req, res, next) {
   try {
@@ -42,4 +47,4 @@ async function lugar(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { validar, ver, lugar };
+module.exports = { validar, ver, doctor, lugar };

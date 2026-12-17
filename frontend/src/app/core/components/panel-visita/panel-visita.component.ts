@@ -5,8 +5,8 @@ import { MapaVisitaComponent } from '../mapa-visita/mapa-visita.component';
 import { ConfirmService } from '../../services/confirm.service';
 import { ToastService } from '../../services/toast.service';
 import { ViajeService } from '../../services/viaje.service';
-import { Visita, VisitasService } from '../../services/visitas.service';
-import { distanciaLegible, haceCuanto, ubicacionVieja } from '../../utils/visita.util';
+import { FichaDoctor, Visita, VisitasService } from '../../services/visitas.service';
+import { distanciaAlDestino, distanciaLegible, haceCuanto, ubicacionVieja } from '../../utils/visita.util';
 
 // Montado una vez en el layout: el panel de la visita a domicilio y, mientras el
 // doctor viaja, la barra que recuerda que su ubicacion se esta compartiendo.
@@ -24,10 +24,12 @@ export class PanelVisitaComponent {
   private readonly toast = inject(ToastService);
 
   protected readonly visita = signal<Visita | null>(null);
+  protected readonly ficha = signal<FichaDoctor | null>(null);
   protected readonly error = signal('');
   protected readonly ocupado = signal(false);
   protected readonly compartiendo = computed(() => !!this.viaje.viaje() && this.viaje.viaje()!.citaId === this.srv.abierta()?.citaId);
 
+  protected readonly distanciaAlDestino = distanciaAlDestino;
   protected readonly distanciaLegible = distanciaLegible;
   protected readonly haceCuanto = haceCuanto;
   protected readonly ubicacionVieja = ubicacionVieja;
@@ -41,9 +43,15 @@ export class PanelVisitaComponent {
       untracked(() => {
         clearInterval(this.reloj);
         this.visita.set(null);
+        this.ficha.set(null);
         this.error.set('');
         if (!abierta) return;
         this.cargar();
+        // Sin la ficha el mapa sirve igual: el fallo no se muestra.
+        this.srv.doctor(abierta.citaId).subscribe({
+          next: (f) => { if (this.srv.abierta()?.citaId === abierta.citaId) this.ficha.set(f); },
+          error: () => {},
+        });
         this.reloj = setInterval(() => this.cargar(), 10_000);
       });
     }, { allowSignalWrites: true });

@@ -11,6 +11,13 @@ export function haceCuanto(segundos: number): string {
   return min < 60 ? `hace ${min} min` : 'hace más de una hora';
 }
 
+// En la etiqueta del doctor: "A 4.2 km del destino". Vacia si aun no se sabe.
+export function distanciaAlDestino(v: Visita): string {
+  if (!v.doctor || v.km === null) return '';
+  if (v.cerca) return 'Está llegando';
+  return `A ${v.aprox ? 'unos ' : ''}${v.km} km del destino`;
+}
+
 // "A 4.2 km, unos 12 min".
 export function distanciaLegible(v: Visita): string {
   if (!v.doctor) return 'Esperando su ubicación...';

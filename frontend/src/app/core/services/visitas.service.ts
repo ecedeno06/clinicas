@@ -27,6 +27,9 @@ export interface Visita {
   trazo: [number, number][] | null;
 }
 
+// Quien viene: su etiqueta en el mapa. La foto es un data URI.
+export interface FichaDoctor { nombre: string; especialidad: string | null; telefono: string | null; foto: string | null; }
+
 export interface VisitaDelPaciente {
   fecha: string;
   hora_inicio: string;
@@ -58,6 +61,7 @@ export class VisitasService {
   constructor(private http: HttpClient) {}
 
   ver(citaId: string): Observable<Visita> { return this.http.get<Visita>(`${this.base}/${citaId}/visita`); }
+  doctor(citaId: string): Observable<FichaDoctor> { return this.http.get<FichaDoctor>(`${this.base}/${citaId}/visita/doctor`); }
   salir(citaId: string): Observable<Visita> {
     return this.http.post<Visita>(`${this.base}/${citaId}/visita/salir`, {}).pipe(tap(() => this.cambios.next()));
   }
@@ -76,6 +80,9 @@ export class VisitasService {
   // ---------- El paciente, desde su enlace y sin sesion ----------
   verComoPaciente(token: string, fecha_nacimiento: string): Observable<VisitaDelPaciente> {
     return this.http.post<VisitaDelPaciente>(`${this.basePaciente}/ver`, { token, fecha_nacimiento });
+  }
+  doctorComoPaciente(token: string, fecha_nacimiento: string): Observable<FichaDoctor> {
+    return this.http.post<FichaDoctor>(`${this.basePaciente}/doctor`, { token, fecha_nacimiento });
   }
   confirmarLugar(token: string, fecha_nacimiento: string, punto: Punto, referencias: string): Observable<VisitaDelPaciente> {
     return this.http.post<VisitaDelPaciente>(`${this.basePaciente}/lugar`, { token, fecha_nacimiento, ...punto, referencias });

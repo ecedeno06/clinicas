@@ -139,6 +139,28 @@ async function datosVisita(citaId) {
   };
 }
 
+// Quien viene, para su etiqueta en el mapa. Aparte de datosVisita porque la foto
+// pesa y el mapa pregunta cada pocos segundos: esto se pide una vez.
+async function fichaDoctor(citaId) {
+  const { rows: [d] } = await pool.query(
+    `select d.nombre, nullif(trim(d.telefono), '') as telefono,
+            coalesce(nullif(u.avatar, ''), nullif(d.foto, '')) as foto,
+            coalesce(
+              (select e.nombre from especialidades e where e.id = c.especialidad_id),
+              (select string_agg(e.nombre, ', ' order by e.nombre)
+               from doctor_especialidades de join especialidades e on e.id = de.especialidad_id
+               where de.doctor_id = d.id)
+            ) as especialidad
+     from visitas_domicilio vd
+     join citas c on c.id = vd.cita_id
+     join doctores d on d.id = c.doctor_id
+     left join usuarios u on u.id = d.usuario_id
+     where vd.cita_id = $1`,
+    [citaId]
+  );
+  return d || null;
+}
+
 // false si no se puede: aun no es hora, falta el lugar, se cancelo, paso la hora o ya salio.
 async function marcarSalida(citaId) {
   const { rowCount } = await pool.query(
@@ -195,5 +217,5 @@ async function guardarUbicacion(citaId, punto) {
 
 module.exports = {
   ADMITE_VISITA, DATOS_VISITA, ANTES_HORAS, puntoValido, resolverLugar, crearVisita, guardarLugar, confirmarLugar, quitarVisita, reiniciarViaje, borrarUbicaciones,
-  datosVisita, marcarSalida, marcarLlegada, guardarUbicacion,
+  datosVisita, fichaDoctor, marcarSalida, marcarLlegada, guardarUbicacion,
 };

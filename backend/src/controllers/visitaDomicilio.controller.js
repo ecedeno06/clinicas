@@ -3,7 +3,7 @@ const { registrarEventoCita } = require('../utils/citaLog');
 const { nuevoToken } = require('../utils/tokenEnlace');
 const { notificarVisita } = require('../utils/notificaciones');
 const {
-  ANTES_HORAS, puntoValido, datosVisita, marcarSalida, marcarLlegada, reiniciarViaje, guardarUbicacion,
+  ANTES_HORAS, puntoValido, datosVisita, fichaDoctor, marcarSalida, marcarLlegada, reiniciarViaje, guardarUbicacion,
 } = require('../utils/visitaDomicilio');
 
 const SIN_VISITA = 'Esta cita no es a domicilio.';
@@ -36,6 +36,15 @@ async function responder(req, res) {
 // GET /api/citas/:citaId/visita
 async function ver(req, res, next) {
   try { await responder(req, res); } catch (err) { next(err); }
+}
+
+// GET /api/citas/:citaId/visita/doctor
+async function doctor(req, res, next) {
+  try {
+    const d = await fichaDoctor(req.params.citaId);
+    if (!d) return res.status(404).json({ mensaje: SIN_VISITA });
+    res.json(d);
+  } catch (err) { next(err); }
 }
 
 // POST /api/citas/:citaId/visita/salir
@@ -101,4 +110,4 @@ async function renovarEnlace(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { citaConVisita, ver, salir, cancelarSalida, llegar, ubicacion, renovarEnlace };
+module.exports = { citaConVisita, ver, doctor, salir, cancelarSalida, llegar, ubicacion, renovarEnlace };

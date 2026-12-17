@@ -31,6 +31,7 @@ router.post('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), v
 // Visita a domicilio: el lugar y el viaje del doctor.
 const deSuDoctor = [requirePermiso('citas.editar'), visitaCtrl.citaConVisita(true)];
 router.get('/:citaId/visita', requirePermiso('citas.ver'), visitaCtrl.citaConVisita(false), visitaCtrl.ver);
+router.get('/:citaId/visita/doctor', requirePermiso('citas.ver'), visitaCtrl.citaConVisita(false), visitaCtrl.doctor);
 router.post('/:citaId/visita/enlace', requirePermiso('citas.editar'), visitaCtrl.citaConVisita(false), visitaCtrl.renovarEnlace);
 router.post('/:citaId/visita/salir', deSuDoctor, visitaCtrl.salir);
 router.delete('/:citaId/visita/salir', deSuDoctor, visitaCtrl.cancelarSalida);

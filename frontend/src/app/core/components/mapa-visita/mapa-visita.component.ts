@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterNextRender, effect, inject, input, output } from '@angular/core';
 import * as L from 'leaflet';
-import { Punto } from '../../services/visitas.service';
+import { FichaDoctor, Punto } from '../../services/visitas.service';
 
 const CENTRO_POR_DEFECTO: L.LatLngTuple = [8.9824, -79.5199]; // Ciudad de Panama
 
@@ -13,8 +13,30 @@ const pin = (color: string, dibujo: string) => L.divIcon({
   iconSize: [38, 38],
   iconAnchor: [19, 36],
 });
-const ICONO_DOCTOR = pin('#0d9488', '<path d="M12 5v14M5 12h14"/>');
 const ICONO_DESTINO = pin('#dc2626', '<path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10"/>');
+
+const iniciales = (nombre: string) => nombre.replace(/^(dr|dra|lic)\.?\s+/i, '').split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase();
+
+// Con textContent y no con HTML: son datos que escribe la gente.
+function nodo(clase: string, texto = '', etiqueta = 'div'): HTMLElement {
+  const e = document.createElement(etiqueta);
+  e.className = clase;
+  e.textContent = texto;
+  return e;
+}
+
+// El doctor en el mapa: su foto o, si no tiene, sus iniciales.
+function iconoDoctor(ficha: FichaDoctor | null): L.DivIcon {
+  const circulo = nodo('visita-avatar', ficha ? iniciales(ficha.nombre) : '');
+  if (ficha?.foto) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = ficha.foto;
+    img.onerror = () => img.remove(); // quedan las iniciales
+    circulo.append(img);
+  }
+  return L.divIcon({ className: 'mapa-visita-pin', html: circulo, iconSize: [48, 56], iconAnchor: [24, 56] });
+}
 
 // Mapa de una visita a domicilio: el destino y, si va en camino, el doctor y su
 // ruta. Se reencuadra solo hasta que alguien lo mueve. Editable: el destino se
@@ -23,10 +45,13 @@ const ICONO_DESTINO = pin('#dc2626', '<path d="m3 11 9-8 9 8"/><path d="M5 10v11
   selector: 'app-mapa-visita',
   standalone: true,
   template: '',
-  styles: ':host { display: block; height: 300px; border-radius: 10px; overflow: hidden; }',
+  styleUrl: './mapa-visita.component.css',
 })
 export class MapaVisitaComponent implements OnDestroy {
   readonly doctor = input<Punto | null>(null);
+  // Nombre, especialidad, telefono y foto: la etiqueta junto al doctor.
+  readonly ficha = input<FichaDoctor | null>(null);
+  readonly distancia = input('');
   readonly destino = input<Punto | null>(null);
   readonly trazo = input<[number, number][] | null>(null);
   readonly editable = input(false);
@@ -37,6 +62,8 @@ export class MapaVisitaComponent implements OnDestroy {
   private marcaDoctor?: L.Marker;
   private marcaDestino?: L.Marker;
   private linea?: L.Polyline;
+  private fichaPuesta: FichaDoctor | null = null;
+  private textoDistancia?: HTMLElement;
   private movido = false;
   private puesto?: Punto; // el que se acaba de elegir a mano: no mueve el mapa
 
@@ -56,7 +83,7 @@ export class MapaVisitaComponent implements OnDestroy {
       this.dibujar();
     });
     effect(() => {
-      this.doctor(); this.destino(); this.trazo(); this.editable();
+      this.doctor(); this.ficha(); this.distancia(); this.destino(); this.trazo(); this.editable();
       this.dibujar();
     });
   }
@@ -74,10 +101,47 @@ export class MapaVisitaComponent implements OnDestroy {
     return L.marker(punto, { keyboard: false, ...opciones }).addTo(this.mapa!);
   }
 
+  private etiquetar(marca: L.Marker, ficha: FichaDoctor): void {
+    const caja = nodo('visita-ficha');
+    caja.append(nodo('visita-ficha-nombre', ficha.nombre));
+    if (ficha.especialidad) caja.append(nodo('', ficha.especialidad));
+    if (ficha.telefono) {
+      const tel = nodo('visita-ficha-tel', ficha.telefono, 'a') as HTMLAnchorElement;
+      tel.href = 'tel:' + ficha.telefono.replace(/[^\d+]/g, '');
+      tel.setAttribute('aria-label', `Llamar a ${ficha.nombre}: ${ficha.telefono}`);
+      caja.append(tel);
+    }
+    this.textoDistancia = nodo('visita-ficha-km');
+    caja.append(this.textoDistancia);
+    L.DomEvent.disableClickPropagation(caja);
+    marca.setIcon(iconoDoctor(ficha));
+    marca.unbindTooltip().bindTooltip(caja, { permanent: true, interactive: true, opacity: 1, direction: 'top' });
+    // Tapa parte del mapa: tocando al doctor se esconde y vuelve.
+    marca.off('click').on('click', () => { marca.toggleTooltip(); this.dibujar(); });
+  }
+
+  // La etiqueta va del lado contrario al destino, para no taparlo.
+  private ponerEtiqueta(abajo: boolean): void {
+    const etiqueta = this.marcaDoctor?.getTooltip();
+    if (!etiqueta) return;
+    this.textoDistancia!.textContent = this.distancia();
+    etiqueta.options.direction = abajo ? 'bottom' : 'top';
+    etiqueta.options.offset = L.point(0, abajo ? 4 : -56);
+    etiqueta.update();
+  }
+
   private dibujar(): void {
     if (!this.mapa) return;
     const [doctor, destino, trazo] = [this.doctor(), this.destino(), this.trazo()];
-    this.marcaDoctor = this.marcar(this.marcaDoctor, doctor, { icon: ICONO_DOCTOR, title: 'Doctor', zIndexOffset: 1000 });
+    const ficha = this.ficha();
+    if (!this.marcaDoctor) this.fichaPuesta = null;
+    this.marcaDoctor = this.marcar(this.marcaDoctor, doctor, { icon: iconoDoctor(null), title: 'Doctor', zIndexOffset: 1000 });
+    if (this.marcaDoctor && ficha && ficha !== this.fichaPuesta) {
+      this.fichaPuesta = ficha;
+      this.etiquetar(this.marcaDoctor, ficha);
+    }
+    const abajo = !!doctor && !!destino && destino.lat > doctor.lat;
+    this.ponerEtiqueta(abajo);
     const nueva = !this.marcaDestino;
     this.marcaDestino = this.marcar(this.marcaDestino, destino, { icon: ICONO_DESTINO, title: 'Lugar de la visita', draggable: true });
     if (nueva) this.marcaDestino?.on('dragend', () => this.elegir(this.marcaDestino!.getLatLng()));
@@ -98,6 +162,12 @@ export class MapaVisitaComponent implements OnDestroy {
     if (this.movido && !this.editable()) return;
     const puntos = [doctor, destino].filter((p): p is Punto => !!p);
     if (puntos.length === 1) this.mapa.setView(puntos[0], 16);
-    else if (puntos.length) this.mapa.fitBounds(L.latLngBounds(puntos.map((p) => [p.lat, p.lng])), { paddingTopLeft: [36, 50], paddingBottomRight: [36, 24], maxZoom: 16 });
+    else if (puntos.length) {
+      const etiqueta = this.marcaDoctor?.isTooltipOpen() ? this.marcaDoctor.getTooltip()!.getElement() : undefined;
+      const [lado, alto] = etiqueta ? [etiqueta.offsetWidth / 2 + 8, etiqueta.offsetHeight + 12] : [36, 24];
+      this.mapa.fitBounds(L.latLngBounds(puntos.map((p) => [p.lat, p.lng])), {
+        paddingTopLeft: [lado, abajo || !etiqueta ? 60 : alto + 56], paddingBottomRight: [lado, abajo ? alto : 24], maxZoom: 16,
+      });
+    }
   }
 }

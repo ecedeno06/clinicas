@@ -36,7 +36,7 @@
         </div>
 
         @if (v.destino) {
-          <app-mapa-visita class="mapa" [destino]="v.destino" [doctor]="v.doctor" [trazo]="v.trazo"></app-mapa-visita>
+          <app-mapa-visita class="mapa" [destino]="v.destino" [doctor]="v.doctor" [ficha]="ficha()" [distancia]="distanciaAlDestino(v)" [trazo]="v.trazo"></app-mapa-visita>
         }
 
         <dl class="datos">

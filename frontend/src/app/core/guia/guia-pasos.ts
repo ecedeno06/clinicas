@@ -501,7 +501,7 @@ const GUIA: SeccionGuia[] = [
           'Abajo, cambia de pestaña: signos vitales, recetas, laboratorio y evaluación.',
         ],
         consejos: [
-          'Si el doctor te visita a domicilio, abre «Ver en el mapa» o el enlace que recibiste: confirma dónde es y, ese día, mira por dónde viene.',
+          'Si el doctor te visita a domicilio, abre «Ver en el mapa» o el enlace que recibiste: confirma dónde es y, ese día, mira por dónde viene. En el mapa están su foto, su teléfono y a qué distancia está.',
           'Si tienes una consulta a distancia, entra con el enlace que recibiste o desde aquí: arriba aparece «Entrar a la videollamada». Puedes entrar desde 15 minutos antes (si es una urgencia, enseguida), hasta que el doctor finalice la consulta.',
           'La primera vez te pedirá autorizarla en «Mis Clinicas» y permitir la cámara y el micrófono.',
           'Para pedir, cambiar o cancelar una cita, comunícate con tu clínica.',

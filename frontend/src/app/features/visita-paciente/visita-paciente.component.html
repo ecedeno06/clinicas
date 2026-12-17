@@ -35,7 +35,7 @@
           }
         </div>
         @if (c.visita.fase !== 'llego') {
-          <app-mapa-visita [destino]="c.visita.destino" [doctor]="c.visita.doctor" [trazo]="c.visita.trazo"></app-mapa-visita>
+          <app-mapa-visita [destino]="c.visita.destino" [doctor]="c.visita.doctor" [ficha]="ficha()" [distancia]="distanciaAlDestino(c.visita)" [trazo]="c.visita.trazo"></app-mapa-visita>
           @if (c.visita.referencias) { <p class="text-sm mt-8"><strong>Referencias:</strong> {{ c.visita.referencias }}</p> }
           <button type="button" class="btn btn-outline w-full mt-16" (click)="elegirLugar()">{{ c.visita.confirmada ? 'Cambiar el lugar' : 'Confirmar o cambiar el lugar' }}</button>
         }
