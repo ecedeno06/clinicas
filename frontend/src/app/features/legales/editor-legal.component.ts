@@ -25,7 +25,7 @@ export class EditorLegalComponent implements OnInit {
 
   readonly publicado = output<void>();
   readonly titulos = TITULO_LEGAL;
-  readonly documentos: DocumentoEditable[] = ['terminos', 'privacidad', 'telemedicina', 'grabacion'];
+  readonly documentos: DocumentoEditable[] = ['terminos', 'privacidad', 'telemedicina'];
   // execCommand esta marcado como obsoleto, pero lo traen todos los
   // navegadores y evita cargar un editor entero para esta pantalla.
   readonly botones: { texto: string; titulo: string; comando: string; valor?: string }[] = [
@@ -45,7 +45,7 @@ export class EditorLegalComponent implements OnInit {
   guardando = signal(false);
   hayBorrador = computed(() => !!this.textos()?.borrador);
   // Autorizacion que cada paciente da o no en su portal, sin pagina publica.
-  voluntario = computed(() => this.documento() === 'telemedicina' || this.documento() === 'grabacion');
+  voluntario = computed(() => this.documento() === 'telemedicina');
   sinPublicar = computed(() => !!this.textos() && !this.textos()!.vigente.version);
 
   ngOnInit(): void { this.cargar(); }

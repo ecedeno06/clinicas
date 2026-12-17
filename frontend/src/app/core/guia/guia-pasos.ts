@@ -456,7 +456,7 @@ const GUIA: SeccionGuia[] = [
         ],
         consejos: [
           'Al publicar los términos o la privacidad, todos los usuarios tienen que aceptarlos otra vez al entrar.',
-          '«Consulta a distancia» y «Grabación de la consulta» son voluntarias: el paciente las ve en su portal cuando las publicas.',
+          '«Consulta a distancia» es voluntaria: el paciente la ve en su portal cuando la publicas, y la autoriza antes de entrar a una videollamada.',
         ],
         imagenes: [img('legales', 'Quién aceptó los términos y la privacidad.')],
         ruta: '/legales', menu: 'Términos y privacidad',

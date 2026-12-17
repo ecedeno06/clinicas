@@ -10,7 +10,9 @@ const DOCUMENTOS = ['terminos', 'privacidad'];
 // Autorizaciones voluntarias del paciente (ver consentimientosPaciente.js). Se
 // editan igual, pero nadie esta obligado a darlas y no rigen hasta publicarlas:
 // src/legales trae solo un borrador para empezar.
-const CONSENTIMIENTOS = ['telemedicina', 'grabacion'];
+// 'grabacion' esta oculta: las videollamadas no se graban. Agregarla aqui y en
+// editor-legal.component.ts cuando exista esa funcion.
+const CONSENTIMIENTOS = ['telemedicina'];
 const VERSION_INICIAL = '2026-12-16';
 
 const textoInicial = (documento) => fs.readFileSync(path.join(__dirname, '..', 'legales', `${documento}.html`), 'utf8');
