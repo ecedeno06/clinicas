@@ -8,7 +8,8 @@ const { nuevoToken, MAX_INTENTOS } = require('./tokenEnlace');
 // hace falta un permiso temporal firmado aqui con el certificado, que nunca
 // sale del servidor.
 
-// Cuanto antes del inicio y despues del fin de la cita se puede entrar.
+// Cuanto antes del inicio y despues del fin de la cita se puede entrar. A una
+// urgencia se entra desde que se crea.
 const ANTES_MIN = 15;
 const DESPUES_MIN = 60;
 
@@ -26,7 +27,7 @@ const CIERRE = `(c.fecha + c.hora_fin + interval '${DESPUES_MIN} minutes')`;
 const ADMITE_VIDEO = `(c.es_virtual and c.estado not in ('${SIN_VIDEO.join("','")}') and ${CIERRE} > ${AHORA})`;
 const VIDEO_VIGENTE = `${ADMITE_VIDEO} as video_vigente`;
 // Segundos que faltan para poder entrar; 0 o menos: ya se puede.
-const FALTAN = `ceil(extract(epoch from c.fecha + c.hora_inicio - interval '${ANTES_MIN} minutes' - ${AHORA}))::int`;
+const FALTAN = `(case when c.es_urgencia then 0 else ceil(extract(epoch from c.fecha + c.hora_inicio - interval '${ANTES_MIN} minutes' - ${AHORA}))::int end)`;
 
 // Enlace del paciente, para los listados (alias ev = enlaces_video, left join).
 const ENLACE_VIDEO = `ev.token as enlace_video, ev.abierto_en as enlace_video_abierto, coalesce(ev.intentos >= ${MAX_INTENTOS}, false) as enlace_video_bloqueado`;
@@ -57,7 +58,7 @@ async function permisoParaEntrar(citaId, quien, usuario) {
   const { rows: [c] } = await pool.query(
     `select c.id, c.es_virtual, c.estado, c.log, c.hora_inicio, c.fecha, d.nombre as doctor_nombre, p.nombre as paciente_nombre,
             to_char(c.fecha, 'DD/MM/YYYY') as fecha_texto,
-            c.fecha + c.hora_inicio - interval '${ANTES_MIN} minutes' > ${AHORA} as temprano,
+            ${FALTAN} > 0 as temprano,
             ceil(extract(epoch from ${CIERRE} - ${AHORA}))::int as segundos
      from citas c
      join doctores d on d.id = c.doctor_id

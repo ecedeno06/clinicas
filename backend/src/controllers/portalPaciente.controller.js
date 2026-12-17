@@ -199,7 +199,7 @@ async function citas(req, res, next) {
               c.paciente_id, c.doctor_id,
               hc.motivo_consulta, hc.diagnostico, hc.tratamiento, hc.notas, hc.created_at,
               c.fecha as fecha_cita, c.hora_inicio as hora_cita, c.hora_fin as hora_fin_cita,
-              c.motivo as motivo_cita, c.estado, c.es_domicilio, c.es_virtual, ${VIDEO_VIGENTE},
+              c.motivo as motivo_cita, c.estado, c.es_domicilio, c.es_virtual, c.es_urgencia, ${VIDEO_VIGENTE},
               d.nombre as doctor_nombre,
               coalesce(
                 (select esp.nombre from especialidades esp where esp.id = c.especialidad_id),

@@ -63,7 +63,7 @@ async function enviarCorreoConfirmacionCita(info) {
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
     `Doctor: ${info.doctor_nombre}${info.especialidad_nombre ? ' (' + info.especialidad_nombre + ')' : ''}`,
     info.es_virtual
-      ? `Consulta a distancia, por video. Entra aquí, desde 15 minutos antes, con tu fecha de nacimiento: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/v/${info.enlace_video}`
+      ? `Consulta a distancia, por video. Entra aquí, ${info.es_urgencia ? 'ya está abierta,' : 'desde 15 minutos antes,'} con tu fecha de nacimiento: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/v/${info.enlace_video}`
       : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
   if (info.sucursal_telefono) {

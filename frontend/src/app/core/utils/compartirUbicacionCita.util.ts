@@ -37,7 +37,7 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
   if (c.es_virtual) {
     lineas.push(
       '', '*Entra a la videollamada AQUÍ:*', `${location.origin}/v/${c.enlace_video}`,
-      '', 'Se abre desde 15 minutos antes y te pedirá tu fecha de nacimiento.',
+      '', c.es_urgencia ? 'Ya puedes entrar: solo te pedirá tu fecha de nacimiento.' : 'Se abre desde 15 minutos antes y te pedirá tu fecha de nacimiento.',
     );
     return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   }

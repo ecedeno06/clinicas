@@ -543,7 +543,7 @@
                 @if (motivoSinVideo()) {
                   No disponible: {{ motivoSinVideo() }}
                 } @else {
-                  El doctor entra desde la consulta. El paciente recibe un enlace por WhatsApp y correo, y entra con su fecha de nacimiento.
+                  El doctor entra desde la consulta. El paciente recibe un enlace por WhatsApp y correo, y entra con su fecha de nacimiento{{ form.get('es_urgencia')?.value ? '. Al ser una urgencia, los dos pueden entrar en cuanto guardes la cita.' : ', desde 15 minutos antes.' }}
                 }
                 @if (editando() && editando()!.estado !== 'pendiente') {
                   <div>Ya no se puede cambiar: la cita dejó de estar pendiente.</div>

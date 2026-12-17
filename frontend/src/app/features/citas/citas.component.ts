@@ -1229,8 +1229,9 @@ export class CitasComponent implements OnInit {
     if (!this.form.get('es_urgencia')?.value) { this.quitarDoctorSinHorario(); return; }
     const ahora = new Date();
     const fin = new Date(ahora.getTime() + 30 * 60000);
+    const otroDia = fin.getDate() !== ahora.getDate(); // una cita no pasa de medianoche
     const aTexto = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    this.form.patchValue({ hora_inicio: aTexto(ahora), hora_fin: aTexto(fin) });
+    this.form.patchValue({ hora_inicio: aTexto(ahora), hora_fin: otroDia ? '23:59' : aTexto(fin) });
   }
 
   cargar(): void {

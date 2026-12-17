@@ -306,7 +306,7 @@ const GUIA: SeccionGuia[] = [
           'Para cambiar la fecha, la hora o el estado, pulsa el lápiz.',
           'Para enviar la ubicación de la sucursal al paciente, usa el botón de WhatsApp. Si la cita es a distancia, le manda el enlace de la videollamada.',
         ],
-        consejos: ['Una cita «Vencida» ya pasó y sigue pendiente: ponle «Atendida», «No asistió» o una fecha nueva.', 'En una cita a distancia, el paciente entra con el enlace y su fecha de nacimiento, sin cuenta. Debajo de «A distancia» ves si ya lo abrió.'],
+        consejos: ['Una cita «Vencida» ya pasó y sigue pendiente: ponle «Atendida», «No asistió» o una fecha nueva.', 'En una cita a distancia, el paciente entra con el enlace y su fecha de nacimiento, sin cuenta. Debajo de «A distancia» ves si ya lo abrió.', 'Si es una urgencia a distancia, marca las dos casillas: los dos pueden entrar en cuanto guardas la cita.'],
         imagenes: [img('agenda', 'Vista Lista.'), img('calendario', 'Vista Calendario.')],
         ruta: '/citas', menu: 'Citas',
       },
@@ -500,7 +500,7 @@ const GUIA: SeccionGuia[] = [
           'Abajo, cambia de pestaña: signos vitales, recetas, laboratorio y evaluación.',
         ],
         consejos: [
-          'Si tienes una consulta a distancia, entra con el enlace que recibiste o desde aquí: arriba aparece «Entrar a la videollamada». Puedes entrar desde 15 minutos antes, hasta que el doctor finalice la consulta.',
+          'Si tienes una consulta a distancia, entra con el enlace que recibiste o desde aquí: arriba aparece «Entrar a la videollamada». Puedes entrar desde 15 minutos antes (si es una urgencia, enseguida), hasta que el doctor finalice la consulta.',
           'La primera vez te pedirá autorizarla en «Mis Clinicas» y permitir la cámara y el micrófono.',
           'Para pedir, cambiar o cancelar una cita, comunícate con tu clínica.',
         ],

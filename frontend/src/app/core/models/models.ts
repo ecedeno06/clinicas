@@ -576,6 +576,7 @@ export interface HistoriaClinica {
   sucursal_nombre?: string;
   es_domicilio?: boolean;
   es_virtual?: boolean;
+  es_urgencia?: boolean;
   video_vigente?: boolean;
   tiene_receta?: boolean;
   tiene_laboratorio?: boolean;

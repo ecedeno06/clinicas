@@ -13,7 +13,7 @@
   <div class="card cita-video">
     <div>
       <strong>Consulta a distancia con {{ h.doctor_nombre }}</strong>
-      <div class="text-muted text-sm">{{ h.fecha_cita | date:'dd/MM/yyyy':'UTC' }}, {{ formatoAmPm(h.hora_cita!) }} &middot; {{ h.empresa_nombre }}. Puedes entrar desde 15 minutos antes.</div>
+      <div class="text-muted text-sm">{{ h.fecha_cita | date:'dd/MM/yyyy':'UTC' }}, {{ formatoAmPm(h.hora_cita!) }} &middot; {{ h.empresa_nombre }}. {{ h.es_urgencia ? 'Ya puedes entrar.' : 'Puedes entrar desde 15 minutos antes.' }}</div>
     </div>
     <button type="button" class="btn btn-accent" (click)="entrarVideollamada(h)">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10.5 7-4v11l-7-4"/></svg>
