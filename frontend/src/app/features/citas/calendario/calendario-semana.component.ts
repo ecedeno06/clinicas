@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Cita } from '../../../core/models/models';
+import { BloqueClinica } from '../../../core/services/doctores.service';
 import { hoyISO, yaPaso } from '../../../core/utils/fecha.util';
 import { formatoAmPm } from '../../../core/utils/hora12.util';
 import { colorEstadoCita, estadoEfectivo, etiquetaHora, minutosDesdeMedianoche, minutosAHora } from './calendario.util';
@@ -27,6 +28,8 @@ export interface BloqueSemana {
   sucursal_id: string;
 }
 
+export interface CitaMovida { cita: Cita; fecha: string; hora_inicio: string; hora_fin: string; }
+
 const NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 // Vista Semana: filas de una hora, una columna por dia (Lun-Sab; Domingo
@@ -48,6 +51,11 @@ export class CalendarioSemanaComponent implements OnChanges {
   // Solo se ofrecen las horas de estos bloques. null = sin restriccion (alguno de los
   // doctores a la vista no tiene horario configurado).
   @Input() bloques: BloqueSemana[] | null = null;
+  // Arrastrar una cita a otro hueco: se valida con el horario de SU doctor y su
+  // sucursal, no con el de todos los que estan a la vista.
+  @Input() puedeMover = false;
+  @Input() horarios: BloqueClinica[] | null = null;
+  @Output() citaMovida = new EventEmitter<CitaMovida>();
   @Output() citaClick = new EventEmitter<{ cita: Cita; origen: HTMLElement }>();
   @Output() celdaClick = new EventEmitter<CeldaSemanaClick>();
 
@@ -58,6 +66,7 @@ export class CalendarioSemanaComponent implements OnChanges {
 
   readonly hoy = hoyISO();
   etiquetaHora = etiquetaHora;
+  minutosAHora = minutosAHora;
   colorEstadoCita = colorEstadoCita;
   estadoEfectivo = estadoEfectivo;
   formatoAmPm = formatoAmPm;
@@ -118,9 +127,76 @@ export class CalendarioSemanaComponent implements OnChanges {
       .find((m) => !yaPaso(fecha, minutosAHora(m)) && (!this.bloques || !!this.bloqueDe(fecha, m))) ?? null;
   }
 
-  private bloqueDe(fecha: string, minutos: number): BloqueSemana | undefined {
+  // ---------- Arrastrar una cita ----------
+  arrastrada = signal<Cita | null>(null);
+  // Celda bajo el cursor ('fecha|minutos') y la hora que tomaria ahi.
+  destino = signal<{ celda: string; inicio: number } | null>(null);
+
+  // Solo lo que esta por suceder; la fecha de una cita de campana la fija la campana.
+  esMovible(c: Cita): boolean {
+    return this.puedeMover && !c.campana_id && (c.estado === 'pendiente' || c.estado === 'reagendar');
+  }
+
+  alArrastrar(c: Cita, ev: DragEvent): void {
+    if (!this.esMovible(c)) { ev.preventDefault(); return; }
+    this.arrastrada.set(c);
+    ev.dataTransfer?.setData('text/plain', c.id);
+    if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+  }
+
+  alTerminar(): void {
+    this.arrastrada.set(null);
+    this.destino.set(null);
+  }
+
+  // Hora en que la cita arrastrada cabe en esa celda, o null. Sobre la mitad de
+  // abajo se prefiere la media hora.
+  huecoPara(fecha: string, minutos: number, abajo = false): number | null {
+    const c = this.arrastrada();
+    if (!c) return null;
+    const duracion = minutosDesdeMedianoche(c.hora_fin) - minutosDesdeMedianoche(c.hora_inicio);
+    return (abajo ? [30, 0, 45, 15] : [0, 30, 15, 45]).map((m) => minutos + m).find((m) => this.cabe(c, fecha, m, m + duracion)) ?? null;
+  }
+
+  private cabe(c: Cita, fecha: string, inicio: number, fin: number): boolean {
+    if (fin > 24 * 60 || yaPaso(fecha, minutosAHora(inicio))) return false;
+    if (c.es_urgencia) return true; // no depende del horario del doctor
+    const ocupado = this.citas.some((o) => o.id !== c.id && o.doctor_id === c.doctor_id && o.estado !== 'cancelada'
+      && o.fecha.substring(0, 10) === fecha && minutosDesdeMedianoche(o.hora_inicio) < fin && minutosDesdeMedianoche(o.hora_fin) > inicio);
+    if (ocupado) return false;
+    const suyos = this.horarios?.filter((h) => h.doctor_id === c.doctor_id) ?? [];
+    return !suyos.length || suyos.some((h) => h.sucursal_id === c.sucursal_id && h.dia_semana === this.diaSemana(fecha)
+      && minutosDesdeMedianoche(h.hora_inicio!) <= inicio && fin <= minutosDesdeMedianoche(h.hora_fin!));
+  }
+
+  alPasarSobre(fecha: string, minutos: number, ev: DragEvent): void {
+    if (!this.arrastrada()) return;
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const inicio = this.huecoPara(fecha, minutos, ev.clientY > r.top + r.height / 2);
+    if (inicio === null) { this.destino.set(null); return; }
+    ev.preventDefault(); // sin esto el navegador no deja soltar
+    const celda = `${fecha}|${minutos}`;
+    if (this.destino()?.celda !== celda || this.destino()?.inicio !== inicio) this.destino.set({ celda, inicio });
+  }
+
+  alSoltar(fecha: string, ev: DragEvent): void {
+    ev.preventDefault();
+    const cita = this.arrastrada();
+    const inicio = this.destino()?.inicio;
+    this.alTerminar();
+    if (!cita || inicio === undefined) return;
+    const antes = minutosDesdeMedianoche(cita.hora_inicio);
+    if (fecha === cita.fecha.substring(0, 10) && inicio === antes) return;
+    this.citaMovida.emit({ cita, fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + minutosDesdeMedianoche(cita.hora_fin) - antes) });
+  }
+
+  private diaSemana(fecha: string): number {
     const [a, m, d] = fecha.split('-').map(Number);
-    const dia = new Date(a, m - 1, d).getDay();
+    return new Date(a, m - 1, d).getDay();
+  }
+
+  private bloqueDe(fecha: string, minutos: number): BloqueSemana | undefined {
+    const dia = this.diaSemana(fecha);
     return this.bloques?.find((b) => b.dia === dia && b.inicio <= minutos && minutos + 30 <= b.fin);
   }
 

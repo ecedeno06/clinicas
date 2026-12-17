@@ -57,12 +57,15 @@ async function motivoPacienteSinVideo(pacienteId) {
 // paciente tiene email registrado. Nunca bloquea ni rompe la creacion de
 // la cita: se dispara en segundo plano y cualquier error solo se loguea
 // (mismo criterio que el correo de recuperacion de contrasena).
-async function enviarCorreoConfirmacionCita(info) {
+// Con `antes` (la fecha y hora anteriores) avisa de que la cita se movio.
+async function enviarCorreoConfirmacionCita(info, antes = null) {
   if (!info.paciente_email) return;
   const web = process.env.CORS_ORIGIN || 'http://localhost:4201';
 
   const lineas = [
-    `Hola ${info.paciente_nombre}, te confirmamos los datos de tu cita en ${info.empresa_nombre}:`,
+    antes
+      ? `Hola ${info.paciente_nombre}, tu cita en ${info.empresa_nombre} cambió de fecha u hora. Estos son los nuevos datos:`
+      : `Hola ${info.paciente_nombre}, te confirmamos los datos de tu cita en ${info.empresa_nombre}:`,
     '',
     `Fecha: ${formatearFechaLarga(info.fecha)}`,
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
@@ -73,6 +76,7 @@ async function enviarCorreoConfirmacionCita(info) {
       ? `Visita a domicilio: el doctor va a donde estás.${info.enlace_visita ? ` Confirma el lugar y mira ese día por dónde viene, con tu fecha de nacimiento: ${web}/m/${info.enlace_visita}` : ''}`
       : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
+  if (antes) lineas.push(`Antes era: ${formatearFechaLarga(antes.fecha)}, ${formatoAmPm(antes.hora_inicio)} (esa hora ya no es válida)`);
   if (info.sucursal_telefono) {
     lineas.push(`Telefono: ${info.sucursal_telefono}${info.sucursal_acepta_whatsapp ? ' (WhatsApp)' : ''}`);
   }
@@ -82,7 +86,7 @@ async function enviarCorreoConfirmacionCita(info) {
   const texto = lineas.join('\n');
   const html = lineas.map((l) => (l ? `<p>${l}</p>` : '')).join('');
 
-  await enviarCorreo({ destinatario: info.paciente_email, asunto: `Confirmacion de tu cita - ${info.empresa_nombre}`, texto, html });
+  await enviarCorreo({ destinatario: info.paciente_email, asunto: `${antes ? 'Nueva fecha de tu cita' : 'Confirmacion de tu cita'} - ${info.empresa_nombre}`, texto, html });
 }
 
 // GET /api/citas?doctor_id=&paciente_id=&estado=&desde=&hasta=&sucursal_id=&campana_id=
@@ -601,6 +605,20 @@ async function actualizar(req, res, next) {
 
     const tipoAviso = tipoPorCambio({ cambioHorario: fechaCambio || horaCambio, estadoAnterior: cita.estado, estadoNuevo: nuevoEstado });
     if (tipoAviso) notificarCita(tipoAviso, cita.id, req.usuario);
+
+    // Una cita por venir que cambia de dia u hora: correo al paciente, y la respuesta
+    // dice si salio (y trae sus datos, para ofrecer tambien el aviso por WhatsApp).
+    if (inicioCambio && ['pendiente', 'confirmada'].includes(nuevoEstado || cita.estado)) {
+      const { rows: [detalle] } = await pool.query(SELECT_CITA_DETALLE, [cita.id]);
+      let avisoCorreo = 'sin_correo';
+      if (detalle.paciente_email) {
+        avisoCorreo = await enviarCorreoConfirmacionCita(detalle, cita).then(() => 'enviado', (err) => {
+          console.error('Error enviando correo de cita reprogramada:', err.message);
+          return 'fallo';
+        });
+      }
+      return res.json({ ...detalle, aviso_correo: avisoCorreo });
+    }
 
     const final = await pool.query('select * from citas where id = $1', [req.params.id]);
     res.json(final.rows[0]);

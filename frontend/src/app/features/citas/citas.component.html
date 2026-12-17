@@ -187,6 +187,9 @@
             [lunes]="lunesSemana()"
             [puedeCrear]="puedeCrearCita()"
             [bloques]="bloquesSemana()"
+            [horarios]="horariosClinica()"
+            [puedeMover]="auth.puede('citas.editar')"
+            (citaMovida)="moverCitaDeDia($event)"
             (citaClick)="abrirPopover($event.cita, $event.origen)"
             (celdaClick)="abrirNuevoDesdeSemana($event)"
           ></app-calendario-semana>

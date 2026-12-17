@@ -28,7 +28,7 @@ import { BuscadorAntecedenteComponent } from '../../core/components/buscador-ant
 import { BuscadorPacienteComponent } from '../../core/components/buscador-paciente/buscador-paciente.component';
 import { PacienteRapidoFormComponent } from '../../core/components/paciente-rapido-form/paciente-rapido-form.component';
 import { extraerLatLng } from '../../core/components/mapa-selector/mapa-selector.component';
-import { puedeCompartirUbicacionCita, whatsappUrlUbicacionCita } from '../../core/utils/compartirUbicacionCita.util';
+import { puedeAvisarPorWhatsapp, puedeCompartirUbicacionCita, whatsappUrlUbicacionCita } from '../../core/utils/compartirUbicacionCita.util';
 import { direccionPrincipal } from '../../core/utils/direccion.util';
 import { generarPdf, encabezadoClinica, formatoFechaCorta } from '../../core/utils/pdf.util';
 import { ContextoDocumento, pdfOrdenLaboratorio, pdfReceta } from '../../core/utils/documentosPdf.util';
@@ -37,7 +37,7 @@ import { EstadoEnlaceComponent } from '../../core/components/estado-enlace/estad
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { MiniCalendarioMesComponent } from './calendario/mini-calendario-mes.component';
 import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario-dia.component';
-import { BloqueSemana, CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
+import { BloqueSemana, CalendarioSemanaComponent, CitaMovida, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales, minutosDesdeMedianoche } from './calendario/calendario.util';
 import { CitasIndicadoresComponent, FiltroCumple, PacienteElegido, cumpleEn } from './indicadores/citas-indicadores.component';
@@ -587,7 +587,7 @@ export class CitasComponent implements OnInit {
     else this.doctoresSrv.horariosDeLaClinica().subscribe({ next: (h) => this.horariosClinica.set(h), error: () => this.horariosClinica.set(null) });
   }
 
-  private horariosClinica = signal<BloqueClinica[] | null>(null);
+  horariosClinica = signal<BloqueClinica[] | null>(null);
 
   // Horas en que atiende alguno de los doctores a la vista. null = sin restriccion:
   // no se pudo cargar, o alguno no tiene horario (puede recibir citas a cualquier hora).
@@ -742,13 +742,49 @@ export class CitasComponent implements OnInit {
   // Arrastrar y soltar una cita a otra hora dentro de su misma columna --
   // el backend ya valida choques de horario/paciente al actualizar, igual
   // que el formulario de edicion normal.
-  moverCita(ev: { cita: Cita; hora_inicio: string; hora_fin: string }): void {
-    this.srv.actualizar(ev.cita.id, { hora_inicio: ev.hora_inicio, hora_fin: ev.hora_fin }).subscribe({
+  moverCita({ cita, ...cambio }: { cita: Cita; fecha?: string; hora_inicio: string; hora_fin: string }): void {
+    // Con el estado, una «Por reagendar» vuelve sola a pendiente al darle otra hora.
+    this.srv.actualizar(cita.id, { ...cambio, estado: cita.estado }).subscribe({
       // cargar() (no cargarCalendario() directo) para que la vista Lista
       // tambien quede al dia -- ver el comentario en cargar().
-      next: () => { this.toast.exito('Cita reprogramada.'); this.cargar(); },
+      next: (c) => { this.cargar(); this.avisarNuevaFecha(c); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo reagendar la cita'),
     });
+  }
+
+  // La cita ya se movio y el correo ya salio (si tiene). WhatsApp solo se puede abrir
+  // con un clic, asi que se ofrece aqui con el mensaje escrito.
+  private async avisarNuevaFecha(c: Cita): Promise<void> {
+    const porWhatsapp = puedeAvisarPorWhatsapp(c);
+    const correo = c.aviso_correo === 'enviado' ? `Ya le enviamos la nueva fecha por correo a ${c.paciente_email}.`
+      : c.aviso_correo === 'fallo' ? 'No se pudo enviar el correo con la nueva fecha.'
+      : 'El paciente no tiene correo registrado.';
+    if (!porWhatsapp) {
+      if (c.aviso_correo === 'enviado') this.toast.exito(`Cita reprogramada. ${correo}`);
+      else this.toast.advertencia(`Cita reprogramada. ${correo} Tampoco tiene WhatsApp: avísale tú de la nueva fecha.`);
+      return;
+    }
+    if (await this.confirm.confirmar({
+      titulo: 'Cita reprogramada',
+      mensaje: `${c.paciente_nombre}: ${this.fechaLarga(c.fecha, c.hora_inicio)}\n\n${correo}`,
+      aceptar: 'Avisar por WhatsApp',
+      cancelar: 'Cerrar',
+    })) window.open(whatsappUrlUbicacionCita(c, this.auth.empresaActiva()?.empresa_nombre, true), '_blank');
+  }
+
+  private fechaLarga(fecha: string, hora: string): string {
+    const [a, m, d] = fecha.substring(0, 10).split('-').map(Number);
+    return `${new Date(a, m - 1, d).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatoAmPm(hora)}`;
+  }
+
+  // Desde la vista Semana puede cambiar de dia: se confirma antes, porque el paciente
+  // cuenta con la fecha anterior.
+  async moverCitaDeDia(ev: CitaMovida): Promise<void> {
+    if (await this.confirm.confirmar({
+      titulo: `¿Mover la cita de ${ev.cita.paciente_nombre}?`,
+      mensaje: `Antes: ${this.fechaLarga(ev.cita.fecha, ev.cita.hora_inicio)}\nAhora: ${this.fechaLarga(ev.fecha, ev.hora_inicio)}\n\nAl paciente se le avisa de la nueva fecha.`,
+      aceptar: 'Mover cita',
+    })) this.moverCita(ev);
   }
 
   // Las acciones del popover reutilizan tal cual los metodos que ya usa la
@@ -1686,9 +1722,10 @@ export class CitasComponent implements OnInit {
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: (citaGuardada) => {
-        this.toast.exito(esNueva ? 'Cita creada.' : 'Cita actualizada.');
         this.cerrarPanel();
         this.cargar();
+        if (citaGuardada.aviso_correo) this.avisarNuevaFecha(citaGuardada);
+        else this.toast.exito(esNueva ? 'Cita creada.' : 'Cita actualizada.');
         // Solo al crear (no al editar/reagendar), y solo si se marco el
         // checkbox: si ademas se puede compartir la ubicacion por WhatsApp,
         // se abre el chat con el mensaje ya redactado -- falta un clic

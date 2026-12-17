@@ -335,7 +335,7 @@ const GUIA: SeccionGuia[] = [
           'En «Lista», filtra por fecha, sucursal, doctor o estado.',
           'Los gráficos también filtran: pulsa un estado, un paciente frecuente o los cumpleaños de hoy o del mes. Púlsalo otra vez para quitarlo, o usa «Ocultar gráficos» si quieres más espacio.',
           'En «Calendario», cambia entre «Día» y «Semana», y pulsa una cita para ver su detalle.',
-          'Para cambiar la fecha, la hora o el estado, pulsa el lápiz.',
+          'Para cambiar la fecha, la hora o el estado, pulsa el lápiz. En el calendario también puedes arrastrar una cita pendiente a otra hora libre; en «Semana», además, a otro día. Al paciente le llega un correo con la nueva fecha, y puedes avisarle también por WhatsApp.',
           'Para enviar la ubicación de la sucursal al paciente, usa el botón de WhatsApp. Si la cita es a distancia, le manda el enlace de la videollamada; si es a domicilio, el de la visita.',
         ],
         consejos: ['En una visita a domicilio, el botón del punto de mapa muestra el lugar y, cuando el doctor sale, por dónde va. «Aproximado» quiere decir que el paciente no ha confirmado el punto.', 'Una cita «Vencida» ya pasó y sigue pendiente: ponle «Atendida», «No asistió» o una fecha nueva.', 'En una cita a distancia, el paciente entra con el enlace y su fecha de nacimiento, sin cuenta. Debajo de «A distancia» ves si ya lo abrió.', 'Si es una urgencia a distancia, marca las dos casillas: los dos pueden entrar en cuanto guardas la cita.'],

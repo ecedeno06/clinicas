@@ -6,6 +6,8 @@ export interface OpcionesConfirmar {
   mensaje?: string;
   // Que va a pasar al aceptar ("Eliminar", "Enviar correo"), no "Aceptar".
   aceptar: string;
+  // Etiqueta del boton de no seguir, si «Cancelar» no encaja.
+  cancelar?: string;
   // Boton rojo, y el foco inicial en Cancelar: para lo que borra o quita algo.
   peligroso?: boolean;
 }

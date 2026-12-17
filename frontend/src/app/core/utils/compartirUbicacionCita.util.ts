@@ -23,32 +23,42 @@ export function puedeCompartirUbicacionCita(c: Cita): boolean {
   return c.es_virtual ? puedeEnviarEnlaceVideo(c) : !!c.sucursal_google_maps_url;
 }
 
+// Para avisar de una fecha nueva basta con poder escribirle.
+export function puedeAvisarPorWhatsapp(c: Cita): boolean {
+  return !!c.paciente_telefono && !!c.paciente_acepta_whatsapp;
+}
+
 // wa.me abre WhatsApp Web/app con el mensaje precargado para ese numero
 // -- no requiere API ni cuenta de WhatsApp Business.
-export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null): string {
+export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null, reprogramada = false): string {
   const telefono = (c.paciente_telefono || '').replace(/\D/g, '');
 
+  const tipo = `${c.es_virtual ? 'consulta a distancia, por video,' : c.es_domicilio ? 'visita a domicilio' : 'cita'}${empresaNombre ? ` en ${empresaNombre}` : ''}`;
+
   const lineas = [
-    `Hola ${c.paciente_nombre}, te confirmamos los datos de tu ${c.es_virtual ? 'consulta a distancia, por video,' : c.es_domicilio ? 'visita a domicilio' : 'cita'}${empresaNombre ? ` en ${empresaNombre}` : ''}:`,
+    reprogramada
+      ? `Hola ${c.paciente_nombre}, tu ${tipo} cambió de fecha u hora. Estos son los *nuevos datos*:`
+      : `Hola ${c.paciente_nombre}, te confirmamos los datos de tu ${tipo}:`,
     '',
     `Fecha: ${formatearFechaCorta(c.fecha)}`,
     `Hora: ${formatoAmPm(c.hora_inicio)}`,
     `Doctor: ${c.doctor_nombre}${c.especialidad_nombre ? ` (${c.especialidad_nombre})` : ''}`,
   ];
-  if (c.es_virtual) {
+  if (c.es_virtual && c.enlace_video) {
     lineas.push(
       '', '*Entra a la videollamada AQUÍ:*', `${location.origin}/v/${c.enlace_video}`,
       '', c.es_urgencia ? 'Ya puedes entrar: solo te pedirá tu fecha de nacimiento.' : 'Se abre desde 15 minutos antes y te pedirá tu fecha de nacimiento.',
     );
     return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   }
-  if (c.es_domicilio) {
+  if (c.es_domicilio && c.enlace_visita) {
     lineas.push(
       '', '*Confirma AQUÍ dónde te visitamos:*', `${location.origin}/m/${c.enlace_visita}`,
       '', 'Te pedirá tu fecha de nacimiento. El día de la visita verás ahí mismo por dónde viene el doctor.',
     );
     return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   }
+  if (c.es_virtual || c.es_domicilio) return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   lineas.push(`Sucursal: ${c.sucursal_nombre}`);
   if (c.sucursal_direccion) lineas.push(c.sucursal_direccion);
   if (c.sucursal_hora_apertura && c.sucursal_hora_cierre) {
@@ -57,7 +67,7 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
   if (c.sucursal_telefono) {
     lineas.push(`Telefono: ${c.sucursal_telefono}${c.sucursal_acepta_whatsapp ? ' (WhatsApp)' : ''}`);
   }
-  lineas.push('', `Ubicacion (Google Maps): ${c.sucursal_google_maps_url}`);
+  if (c.sucursal_google_maps_url) lineas.push('', `Ubicacion (Google Maps): ${c.sucursal_google_maps_url}`);
 
   // Waze es muy usado en la region junto a Google Maps -- si se puede
   // extraer lat/lng del enlace guardado, se ofrece tambien el link

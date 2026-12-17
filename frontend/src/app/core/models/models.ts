@@ -526,6 +526,9 @@ export interface Cita {
   paciente_cumple?: string | null;
   paciente_telefono?: string | null;
   paciente_acepta_whatsapp?: boolean;
+  paciente_email?: string | null;
+  // Solo al responder a un cambio de fecha u hora: si se aviso al paciente por correo.
+  aviso_correo?: 'enviado' | 'fallo' | 'sin_correo';
   paciente_foto?: string | null;
   paciente_identificacion?: string | null;
   doctor_id: string;
