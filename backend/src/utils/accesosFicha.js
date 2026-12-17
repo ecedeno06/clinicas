@@ -20,7 +20,7 @@ const PACIENTE = {
           and exists (select 1 from pacientes_empresas pe where pe.paciente_id = c.paciente_id and pe.empresa_id = $1))`,
 };
 
-async function guardar(req, recurso, por, id, total) {
+async function guardar(req, recurso, por, id, total, empresaId = req.empresaId) {
   await pool.query(
     `with p as (select ${PACIENTE[por]} as id)
      insert into accesos_ficha (empresa_id, usuario_id, usuario_nombre, rol, paciente_id, recurso, total, ip)
@@ -31,8 +31,20 @@ async function guardar(req, recurso, por, id, total) {
          where a.usuario_id = $2 and a.empresa_id = $1 and a.recurso = $6
            and a.paciente_id is not distinct from p.id
            and a.created_at > now() - interval '${REPETIDO_MIN} minutes')`,
-    [req.empresaId, req.usuario.id, String(req.usuario.nombre || req.usuario.email || '').slice(0, 200), id, req.usuario.rol || null, recurso, total ?? null, ipDe(req) || null]
+    [empresaId, req.usuario.id, String(req.usuario.nombre || req.usuario.email || '').slice(0, 200), id, req.usuario.rol || null, recurso, total ?? null, ipDe(req) || null]
   );
+}
+
+function avisarFallo(err) {
+  if (err.code !== TABLA_INEXISTENTE) return console.error('[Accesos] No se pudo guardar:', err.message);
+  if (!avisado) console.warn('[Accesos] Falta aplicar la migracion 067: no se esta guardando quien consulta las fichas.');
+  avisado = true;
+}
+
+// Una lista con pacientes de varias clinicas: cada una ve el acceso a los suyos.
+// porClinica: Map empresa_id -> cuantos pacientes.
+function registrarListaPorClinica(req, recurso, porClinica) {
+  Promise.all([...porClinica].map(([empresaId, total]) => guardar(req, recurso, 'paciente', null, total, empresaId))).catch(avisarFallo);
 }
 
 // por: 'paciente' (req.params.id) o 'cita' (req.params.citaId). El controller
@@ -45,14 +57,10 @@ function registrarAcceso(recurso, por = 'paciente') {
       // 304: el navegador ya lo tenia guardado, pero lo esta mirando otra vez.
       if (![200, 304].includes(res.statusCode) || dato === false) return;
       const id = dato ? dato.pacienteId ?? null : por === 'cita' ? req.params.citaId : req.params.id;
-      guardar(req, recurso, dato ? 'paciente' : por, id, dato?.total).catch((err) => {
-        if (err.code !== TABLA_INEXISTENTE) return console.error('[Accesos] No se pudo guardar:', err.message);
-        if (!avisado) console.warn('[Accesos] Falta aplicar la migracion 067: no se esta guardando quien consulta las fichas.');
-        avisado = true;
-      });
+      guardar(req, recurso, dato ? 'paciente' : por, id, dato?.total).catch(avisarFallo);
     });
     next();
   };
 }
 
-module.exports = { registrarAcceso };
+module.exports = { registrarAcceso, registrarListaPorClinica };

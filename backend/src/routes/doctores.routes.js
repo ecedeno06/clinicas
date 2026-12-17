@@ -11,6 +11,7 @@ router.get('/buscar', ctrl.buscarPorIdentificacion);
 // Portal del doctor: sus propios datos + en que clinicas tiene rol
 // 'doctor' -- antes de "/:id" para que "mi-perfil" no se confunda con un id.
 router.get('/mi-perfil', ctrl.miPerfil);
+router.get('/mis-pacientes', requirePermiso('citas.ver'), ctrl.misPacientes);
 router.get('/:id', ctrl.obtener);
 router.post('/', requirePermiso('doctores.crear'), ctrl.crear);
 router.put('/:id', requirePermiso('doctores.editar'), ctrl.actualizar);

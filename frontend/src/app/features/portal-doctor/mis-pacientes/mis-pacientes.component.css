@@ -1,0 +1,26 @@
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; text-align: left; font: inherit; background: var(--white); color: var(--slate-500); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.kpi span { font-size: 12px; font-weight: 600; }
+.kpi strong { font-family: var(--font-display); font-size: 24px; font-weight: 600; color: var(--slate-950); font-variant-numeric: tabular-nums; }
+button.kpi:enabled { cursor: pointer; }
+button.kpi:hover:enabled, .kpi[aria-pressed='true'] { border-color: var(--teal-500); }
+.kpi[aria-pressed='true'] { background: var(--tint-teal-bg); }
+.kpi:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; }
+
+.filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 12px; padding: 14px 16px; background: var(--white); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 180px; font-size: 12px; font-weight: 600; color: var(--slate-500); }
+.filtros .buscar { flex: 1; max-width: 420px; }
+.filtros .input { font-size: 13px; font-weight: 400; }
+
+.tabla { border-radius: 16px; }
+.paciente { display: flex; align-items: center; gap: 10px; min-width: 180px; }
+.paciente strong { font-weight: 600; }
+.avatar { display: grid; place-items: center; flex: 0 0 34px; height: 34px; overflow: hidden; border-radius: 50%; background: var(--slate-100); color: var(--slate-900); font-size: 12px; font-weight: 600; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sub { font-size: 12px; color: var(--slate-500); }
+.sub a { color: var(--text-on-tint-teal); }
+.clinicas { display: flex; flex-wrap: wrap; gap: 4px; }
+.clinicas .badge { text-transform: none; white-space: nowrap; }
+.nota { margin: 10px 0 0; }
+.aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-left: 4px solid #d97706; }
+@media (max-width: 640px) { .kpi { padding: 10px 12px; } .filtros label { min-width: 100%; } }

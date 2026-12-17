@@ -85,6 +85,7 @@ export const routes: Routes = [
       { path: 'portal/citas', component: CitasPacienteComponent },
       { path: 'portal/clinicas', component: MisClinicasComponent },
       { path: 'portal-doctor/perfil', component: PerfilDoctorComponent },
+      { path: 'portal-doctor/pacientes', canActivate: [permisoGuard], data: { permiso: 'citas.ver' }, loadComponent: () => import('./features/portal-doctor/mis-pacientes/mis-pacientes.component').then((m) => m.MisPacientesComponent) },
     ],
   },
   { path: '**', redirectTo: '' },

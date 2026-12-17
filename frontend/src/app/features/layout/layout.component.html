@@ -42,6 +42,14 @@
           </span>
           <span class="nav-label">Mi Perfil</span>
         </a>
+        @if (auth.puede('citas.ver')) {
+        <a routerLink="/portal-doctor/pacientes" routerLinkActive="active" title="Mis pacientes">
+          <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6"/><path d="M17.5 21s-4-2.2-4-5a2.2 2.2 0 0 1 4-1.3 2.2 2.2 0 0 1 4 1.3c0 2.8-4 5-4 5Z"/></svg>
+          </span>
+          <span class="nav-label">Mis pacientes</span>
+        </a>
+        }
       }
       @if (auth.puede('dashboard.ver')) {
       <a routerLink="/dashboard" routerLinkActive="active" title="Resumen">

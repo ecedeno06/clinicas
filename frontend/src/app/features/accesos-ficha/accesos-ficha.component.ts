@@ -64,6 +64,7 @@ export class AccesosFichaComponent implements OnInit {
     return a.paciente_nombre ?? (a.total ? `Lista de pacientes (${a.total})` : 'Paciente eliminado');
   }
   que(a: AccesoFicha): string {
+    if (a.total && a.recursos.every((r) => r === 'mis_pacientes')) return 'Nombres y contacto de los pacientes que atiende';
     return a.total ? 'Nombres, contacto, alergias y antecedentes' : a.recursos.map((r) => RECURSOS[r] ?? r).join(', ');
   }
 

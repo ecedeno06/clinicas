@@ -1,0 +1,62 @@
+<div class="page-header">
+  <div>
+    <h1>Mis pacientes</h1>
+    <div class="desc">Todos los que atiendes, en cualquiera de tus clínicas</div>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="card aviso" role="alert">{{ error() }} <button type="button" class="btn btn-outline btn-sm" (click)="cargar()">Reintentar</button></div>
+} @else if (pacientes()) {
+  <div class="kpis">
+    <button type="button" class="kpi" (click)="limpiar()" title="Ver todos"><span>Pacientes</span><strong>{{ total() }}</strong></button>
+    <button type="button" class="kpi" [attr.aria-pressed]="soloProxima()" [disabled]="!conProxima() && !soloProxima()" (click)="soloProxima.set(!soloProxima())" title="Ver solo los que tienen una cita próxima"><span>Con próxima cita</span><strong>{{ conProxima() }}</strong></button>
+    <div class="kpi"><span>Clínicas</span><strong>{{ clinicas().length }}</strong></div>
+  </div>
+
+  <div class="filtros">
+    <label class="buscar">Buscar<input class="input" type="search" placeholder="Nombre, cédula o teléfono" [ngModel]="buscar()" (ngModelChange)="buscar.set($event)" /></label>
+    @if (clinicas().length > 1) {
+      <label>Clínica
+        <select class="input" [ngModel]="clinica()" (ngModelChange)="clinica.set($event)">
+          <option value="">Todas</option>
+          @for (c of clinicas(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+        </select>
+      </label>
+    }
+    <button type="button" class="btn btn-outline" [disabled]="!hayFiltros()" (click)="limpiar()">Limpiar</button>
+  </div>
+
+  <div class="table-wrap table-wrap-scroll-viewport tabla" style="--table-scroll-offset: 330px;">
+    <table class="data-table">
+      <thead><tr><th>Paciente</th><th>Teléfono</th><th>Clínicas</th><th>Última atención</th><th>Próxima cita</th><th></th></tr></thead>
+      <tbody>
+        @for (p of visibles(); track p.id) {
+          <tr>
+            <td>
+              <div class="paciente">
+                <span class="avatar" aria-hidden="true">@if (p.foto) { <img [src]="p.foto" alt="" /> } @else { {{ iniciales(p.nombre) }} }</span>
+                <div><strong>{{ p.nombre }}</strong><div class="sub">@if (p.edad !== null) { {{ p.edad }} {{ p.edad === 1 ? 'año' : 'años' }} } @if (p.identificacion) { &middot; {{ p.identificacion }} }</div></div>
+              </div>
+            </td>
+            <td>@if (p.telefono) { {{ p.telefono }} @if (p.acepta_whatsapp) { <div class="sub"><a [href]="whatsapp(p)" target="_blank" rel="noopener">WhatsApp</a></div> } } @else { - }</td>
+            <td><div class="clinicas">@for (c of p.clinicas; track c.empresa_id) { <span class="badge" [class]="c.empresa_id === clinicaActiva() ? 'badge-teal' : 'badge-slate'" [title]="c.atendidas + (c.atendidas === 1 ? ' consulta atendida' : ' consultas atendidas')">{{ c.empresa_nombre }} &middot; {{ c.atendidas }}</span> }</div></td>
+            <td>@if (p.ultima; as u) { {{ fecha(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { <span class="sub">Sin consultas aún</span> }</td>
+            <td>@if (p.proxima; as u) { {{ fecha(u.cuando) }}, {{ hora(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { - }</td>
+            <td class="table-actions">
+              @if (p.aqui) { <a class="btn btn-outline btn-sm" routerLink="/citas" [queryParams]="{ paciente: p.nombre }" [attr.aria-label]="'Ver citas de ' + p.nombre">Ver citas</a> }
+              @else { <span class="sub" title="Para atenderlo, cierra sesión y entra eligiendo esa clínica">En otra clínica</span> }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6"><div class="empty-state">{{ hayFiltros() ? 'Ningún paciente coincide con los filtros.' : 'Aquí aparecerán tus pacientes cuando tengas tu primera cita.' }}</div></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (clinicas().length > 1) {
+    <p class="sub nota">El número junto a cada clínica son las consultas que has atendido allí. Para atender a alguien de otra clínica, cierra sesión y entra eligiendo esa clínica.</p>
+  }
+} @else {
+  <p class="sub">Cargando tus pacientes...</p>
+}

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Doctor, Disponibilidad, DoctorHorario, PerfilDoctor } from '../models/models';
+import { Doctor, Disponibilidad, DoctorHorario, MiPaciente, PerfilDoctor } from '../models/models';
 
 export type ViaInvitacion = 'correo' | 'whatsapp';
 
@@ -67,5 +67,10 @@ export class DoctoresService {
   // Portal del doctor: sus datos + en que clinicas tiene rol 'doctor'.
   miPerfil(): Observable<PerfilDoctor> {
     return this.http.get<PerfilDoctor>(`${this.base}/mi-perfil`);
+  }
+
+  // Los de todas las clinicas donde atiende, no solo la activa.
+  misPacientes(): Observable<MiPaciente[]> {
+    return this.http.get<MiPaciente[]>(`${this.base}/mis-pacientes`);
   }
 }

@@ -5,6 +5,7 @@ const { olvidarIntentos } = require('../utils/intentosLogin');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
 const { nuevoToken } = require('../utils/tokenEnlace');
+const { registrarListaPorClinica } = require('../utils/accesosFicha');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
 
 // true si la cuenta vinculada a este doctor (doctores.usuario_id) ya tiene
@@ -623,4 +624,51 @@ async function miPerfil(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listar, obtener, buscarPorIdentificacion, crear, actualizar, eliminar, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, miPerfil };
+// GET /api/doctores/mis-pacientes (solo rol doctor)
+// Los pacientes con cita con este doctor en CUALQUIERA de las clinicas donde hoy
+// tiene acceso y esta activo: si deja una, pierde de inmediato a esos pacientes.
+// Solo quien es y cuando lo atiende; lo clinico sigue en cada clinica.
+async function misPacientes(req, res, next) {
+  try {
+    if (req.usuario.rol !== 'doctor') return res.status(403).json({ mensaje: 'Solo para doctores' });
+    const { rows: [doctor] } = await pool.query('select id from doctores where usuario_id = $1', [req.usuario.id]);
+    if (!doctor) return res.status(404).json({ mensaje: 'Tu cuenta no está enlazada con tu ficha de doctor. Pide a un administrador que la enlace desde «Doctores».' });
+
+    const { rows } = await pool.query(
+      `with clinicas as (
+         select e.id, e.nombre from empresas e
+         join doctores_empresas de on de.empresa_id = e.id and de.doctor_id = $1 and de.activo
+         where e.activo and exists (
+           select 1 from usuarios_empresas_rol uer where uer.usuario_id = $2 and uer.empresa_id = e.id and uer.rol = 'doctor')
+       ), por_clinica as (
+         select c.paciente_id, k.id as empresa_id, k.nombre as empresa_nombre,
+                count(*) filter (where c.estado = 'atendida')::int as atendidas,
+                max(c.fecha + c.hora_inicio) filter (where c.estado = 'atendida') as ultima,
+                min(c.fecha + c.hora_inicio) filter (where c.estado in ('pendiente', 'confirmada')
+                  and (c.fecha + c.hora_fin) >= (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as proxima
+         from citas c
+         join clinicas k on k.id = c.empresa_id
+         join sucursales s on s.id = c.sucursal_id
+         where c.doctor_id = $1 and c.estado <> 'cancelada'
+         group by c.paciente_id, k.id, k.nombre
+       )
+       select p.id, p.nombre, p.identificacion, p.telefono, p.acepta_whatsapp, p.foto,
+              date_part('year', age(p.fecha_nacimiento))::int as edad,
+              json_agg(json_build_object(
+                'empresa_id', pc.empresa_id, 'empresa_nombre', pc.empresa_nombre, 'atendidas', pc.atendidas,
+                'ultima', to_char(pc.ultima, 'YYYY-MM-DD"T"HH24:MI'), 'proxima', to_char(pc.proxima, 'YYYY-MM-DD"T"HH24:MI')
+              ) order by pc.empresa_nombre) as clinicas
+       from por_clinica pc join pacientes p on p.id = pc.paciente_id
+       group by p.id
+       order by p.nombre`,
+      [doctor.id, req.usuario.id]
+    );
+
+    const porClinica = new Map();
+    for (const c of rows.flatMap((p) => p.clinicas)) porClinica.set(c.empresa_id, (porClinica.get(c.empresa_id) ?? 0) + 1);
+    registrarListaPorClinica(req, 'mis_pacientes', porClinica);
+    res.json(rows);
+  } catch (err) { next(err); }
+}
+
+module.exports = { misPacientes, listar, obtener, buscarPorIdentificacion, crear, actualizar, eliminar, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, miPerfil };

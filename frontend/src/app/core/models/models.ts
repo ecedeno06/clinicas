@@ -417,6 +417,18 @@ export interface PerfilDoctor {
   empresas: { empresa_id: string; empresa_nombre: string; activo: boolean }[];
 }
 
+// Un paciente del doctor, con lo suyo en cada clinica donde atiende. Fechas: AAAA-MM-DDTHH:MM.
+export interface MiPaciente {
+  id: string;
+  nombre: string;
+  identificacion: string | null;
+  telefono: string | null;
+  acepta_whatsapp: boolean;
+  foto: string | null;
+  edad: number | null;
+  clinicas: { empresa_id: string; empresa_nombre: string; atendidas: number; ultima: string | null; proxima: string | null }[];
+}
+
 export interface DoctorHorario {
   id: string;
   doctor_id: string;

@@ -230,6 +230,19 @@ const GUIA: SeccionGuia[] = [
         imagenes: [img('perfil-doctor', 'Tus datos y tu horario semanal.')],
         ruta: '/portal-doctor/perfil', menu: 'Mi Perfil',
       },
+      {
+        id: 'mis-pacientes', permiso: 'citas.ver', roles: ['doctor'], titulo: 'Encuentra a tus pacientes', opcional: true,
+        resumen: 'Todos los que atiendes, en cualquiera de tus clínicas.',
+        pasos: [
+          'Entra a «Mis pacientes».',
+          'Busca por nombre, cédula o teléfono, o elige una clínica.',
+          'Mira cuándo lo atendiste por última vez y cuándo es su próxima cita.',
+          'Con «Ver citas» pasas a sus citas en la clínica donde has entrado.',
+        ],
+        consejos: ['Para atender a un paciente de otra clínica, cierra sesión y entra eligiendo esa clínica.'],
+        imagenes: [],
+        ruta: '/portal-doctor/pacientes', menu: 'Mis pacientes',
+      },
     ],
   },
   {
