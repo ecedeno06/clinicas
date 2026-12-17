@@ -1,3 +1,4 @@
+import type { Observable } from 'rxjs';
 // Los cuatro primeros son del sistema; los demas se crean en Roles y permisos.
 export type Rol = 'admin' | 'doctor' | 'recepcionista' | 'paciente' | (string & {});
 
@@ -471,6 +472,14 @@ export interface EventoCitaLog {
   nota: string;
   anterior?: string | null;
   nuevo?: string | null;
+}
+
+// Videollamada de una cita: entrar, y saber si sigue activa (deja de estarlo
+// cuando el doctor finaliza la consulta).
+export interface EstadoVideollamada { activa: boolean; estado: EstadoCita; }
+export interface SalaVideollamada {
+  entrar: Observable<AccesoVideollamada>;
+  estado: Observable<EstadoVideollamada>;
 }
 
 // Lo que hace falta para entrar a la videollamada de una cita; con = nombre de

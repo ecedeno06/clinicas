@@ -33,7 +33,8 @@ async function crear(req, res, next) {
 
     const { motivo_consulta, diagnostico, tratamiento, notas, estado } = req.body;
     const c = cita.rows[0];
-    const nuevoEstado = ESTADOS_VALIDOS_DESDE_CONSULTA.includes(estado) ? estado : 'atendida';
+    // El mismo que ya tiene: se guarda sin finalizar (a media videollamada).
+    const nuevoEstado = ESTADOS_VALIDOS_DESDE_CONSULTA.includes(estado) || estado === c.estado ? estado : 'atendida';
 
     const { rows } = await pool.query(
       `insert into historias_clinicas (empresa_id, cita_id, paciente_id, doctor_id, motivo_consulta, diagnostico, tratamiento, notas)

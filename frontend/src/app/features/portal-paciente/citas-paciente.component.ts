@@ -1,10 +1,10 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable } from 'rxjs';
+import { ToastService } from '../../core/services/toast.service';
 import { VideollamadaComponent } from '../../core/components/videollamada/videollamada.component';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
-import { AccesoVideollamada, EstadoCita, HistoriaClinica, OrdenLaboratorio, PacienteAntecedente, Receta, SignosVitales } from '../../core/models/models';
+import { SalaVideollamada, EstadoCita, HistoriaClinica, OrdenLaboratorio, PacienteAntecedente, Receta, SignosVitales } from '../../core/models/models';
 import { formatoFechaCorta } from '../../core/utils/pdf.util';
 import { formatoAmPm } from '../../core/utils/hora12.util';
 import { clasificarImc } from '../../core/utils/imc.util';
@@ -42,10 +42,10 @@ export class CitasPacienteComponent implements OnInit {
 
   // Citas a distancia a las que se puede entrar, o se podra: la mas proxima primero.
   citasPorVideo = computed(() => this.historial().filter((h) => h.video_vigente).reverse());
-  videollamada = signal<Observable<AccesoVideollamada> | null>(null);
+  videollamada = signal<SalaVideollamada | null>(null);
 
   entrarVideollamada(h: HistoriaClinica): void {
-    this.videollamada.set(this.srv.entrarVideollamada(h.cita_id!));
+    this.videollamada.set(this.srv.salaVideollamada(h.cita_id!));
   }
 
   antecedentes = signal<PacienteAntecedente[]>([]);
@@ -111,14 +111,25 @@ export class CitasPacienteComponent implements OnInit {
   ordenesLaboratorioSeleccionadas = signal<OrdenLaboratorio[]>([]);
   cargandoLaboratorioSeleccionado = signal(false);
 
-  constructor(private srv: PortalPacienteService) {}
+  constructor(private srv: PortalPacienteService, private toast: ToastService) {}
 
-  ngOnInit(): void {
-    this.cargandoHistorial.set(true);
+  // El doctor finalizo la consulta (o se cancelo, o paso la hora).
+  alTerminarVideo(): void {
+    this.videollamada.set(null);
+    this.toast.exito('La consulta terminó.');
+    this.cargarHistorial();
+  }
+
+  private cargarHistorial(): void {
     this.srv.historial().subscribe({
       next: (data) => { this.historial.set(data); this.cargandoHistorial.set(false); },
       error: (err) => { this.error.set(err?.error?.mensaje || 'No se pudo cargar tu historial'); this.cargandoHistorial.set(false); },
     });
+  }
+
+  ngOnInit(): void {
+    this.cargandoHistorial.set(true);
+    this.cargarHistorial();
 
     this.srv.perfil().subscribe({
       next: (p) => {

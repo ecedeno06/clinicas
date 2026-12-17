@@ -16,7 +16,7 @@ import { AntecedentesPatologicosService } from '../../core/services/antecedentes
 import { PacienteAntecedentesService } from '../../core/services/pacienteAntecedentes.service';
 import { CategoriasExamenesLaboratorioService } from '../../core/services/categoriasExamenesLaboratorio.service';
 import { ExamenesLaboratorioCatalogoService } from '../../core/services/examenesLaboratorioCatalogo.service';
-import { AccesoVideollamada, Campana, CampanaDoctor, Cita, Disponibilidad, Doctor, Especialidad, EstadoCita, EstadoCitaMostrado, EstadoLaboratorio, ExamenLaboratorio, FamiliarPaciente, FranjaHoraria, HistoriaClinica, OrdenLaboratorio, Paciente, PacienteAntecedente, Receta, SignosVitales, Sucursal, CategoriaAntecedente, AntecedentePatologico, CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
+import { EstadoVideollamada, SalaVideollamada, Campana, CampanaDoctor, Cita, Disponibilidad, Doctor, Especialidad, EstadoCita, EstadoCitaMostrado, EstadoLaboratorio, ExamenLaboratorio, FamiliarPaciente, FranjaHoraria, HistoriaClinica, OrdenLaboratorio, Paciente, PacienteAntecedente, Receta, SignosVitales, Sucursal, CategoriaAntecedente, AntecedentePatologico, CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
 import { clasificarImc } from '../../core/utils/imc.util';
 import { clasificarPresion } from '../../core/utils/presion.util';
 import { clasificarGlucosa } from '../../core/utils/glucosa.util';
@@ -141,14 +141,33 @@ export class CitasComponent implements OnInit {
   // ---------- Cita a distancia ----------
   // Por que no se pueden dar citas a distancia; '' cuando si se puede.
   motivoSinVideo = signal('Comprobando el servicio de video...');
-  videollamada = signal<Observable<AccesoVideollamada> | null>(null);
+  videollamada = signal<SalaVideollamada | null>(null);
+  // Al abrir la consulta todavia hay videollamada: guardar no la finaliza
+  // mientras no se elija otro estado.
+  sinFinalizar = signal(false);
 
   puedeEntrarVideo(c: Cita): boolean {
     return !!c.video_vigente && c.doctor_id === this.miDoctorId();
   }
 
   entrarVideollamada(c: Cita): void {
-    this.videollamada.set(this.srv.entrarVideollamada(c.id));
+    this.videollamada.set(this.srv.salaVideollamada(c.id));
+  }
+
+  // Se finalizo o cancelo desde otro lado, o paso la hora: se cierra el video y
+  // la consulta queda abierta, por si hay algo sin guardar.
+  alTerminarVideo({ estado }: EstadoVideollamada): void {
+    this.videollamada.set(null);
+    const c = this.citaHistoria();
+    if (c) {
+      this.citaHistoria.set({ ...c, estado, video_vigente: false });
+      if (estado !== c.estado) {
+        this.sinFinalizar.set(false);
+        this.historiaForm.patchValue({ estado: estado === 'cancelada' || estado === 'reagendar' ? estado : 'atendida' });
+      }
+    }
+    this.toast.exito('La videollamada terminó.');
+    this.cargar();
   }
 
   // Desde la lista o el calendario: la consulta abierta y el video encima.
@@ -1528,7 +1547,8 @@ export class CitasComponent implements OnInit {
     const estadosValidos: EstadoCita[] = this.citaVigente(c)
       ? ['pendiente', 'atendida', 'cancelada', 'reagendar']
       : ['atendida', 'cancelada', 'reagendar'];
-    const estadoInicial = estadosValidos.includes(c.estado) ? c.estado : 'atendida';
+    this.sinFinalizar.set(!!c.video_vigente);
+    const estadoInicial = c.video_vigente || estadosValidos.includes(c.estado) ? c.estado : 'atendida';
     // Si todavia no existe historia clinica para esta cita, se precarga el
     // motivo que ya quedo anotado al agendarla (c.motivo) para que el
     // doctor no tenga que volver a escribirlo -- si ya hay una historia
@@ -1743,8 +1763,9 @@ export class CitasComponent implements OnInit {
         this.toast.exito('Historia clínica guardada.');
         this.historia.set(h);
         this.cargar(); // refleja el cambio de estado a "atendida" en la tabla
-        // En plena videollamada se guarda sin salir.
-        if (!this.videollamada()) this.cerrarHistoria();
+        // En plena videollamada se guarda sin salir; si se finalizo, se cierra
+        // aqui y, al salir de la sala, tambien en el dispositivo del paciente.
+        if (!this.videollamada() || data.estado !== cita.estado) this.cerrarHistoria();
       },
       error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la historia clinica'),
     });

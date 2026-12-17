@@ -16,7 +16,8 @@ const DESPUES_MIN = 60;
 const UID = { doctor: 1, paciente: 2 };
 const NOTA = { doctor: 'El doctor entró a la videollamada', paciente: 'El paciente entró a la videollamada' };
 
-const SIN_VIDEO = ['cancelada', 'no_asistio', 'reagendar'];
+// Finalizada la consulta (atendida) ya no se vuelve a entrar.
+const SIN_VIDEO = ['atendida', 'cancelada', 'no_asistio', 'reagendar'];
 const AHORA = "(now() at time zone coalesce(s.zona_horaria, 'America/Panama'))";
 const CIERRE = `(c.fecha + c.hora_fin + interval '${DESPUES_MIN} minutes')`;
 
@@ -55,6 +56,7 @@ async function permisoParaEntrar(citaId, quien, usuario) {
   );
   const no = (estado, mensaje) => ({ estado, cuerpo: { mensaje } });
   if (!c.es_virtual) return no(400, 'Esta cita no es a distancia.');
+  if (c.estado === 'atendida') return no(409, 'Esta consulta ya finalizó.');
   if (SIN_VIDEO.includes(c.estado)) return no(409, 'Esta cita ya no está activa.');
   if (c.temprano) return no(409, `Podrás entrar ${ANTES_MIN} minutos antes de la cita: ${c.fecha_texto}, ${formatoAmPm(c.hora_inicio)}`);
   if (c.segundos <= 0) return no(409, 'La hora de esta cita ya pasó.');
@@ -79,4 +81,14 @@ async function permisoParaEntrar(citaId, quien, usuario) {
   };
 }
 
-module.exports = { VIDEO_VIGENTE, motivoSinVideo, permisoParaEntrar };
+// Lo consulta cada lado durante la llamada: cuando deja de estar activa (el
+// doctor finalizo la consulta, se cancelo, paso la hora) su ventana se cierra.
+async function estadoSala(citaId) {
+  const { rows: [c] } = await pool.query(
+    `select c.estado, ${VIDEO_VIGENTE} from citas c join sucursales s on s.id = c.sucursal_id where c.id = $1`,
+    [citaId]
+  );
+  return { activa: c.video_vigente, estado: c.estado };
+}
+
+module.exports = { VIDEO_VIGENTE, motivoSinVideo, permisoParaEntrar, estadoSala };

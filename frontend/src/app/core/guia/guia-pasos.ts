@@ -337,7 +337,7 @@ const GUIA: SeccionGuia[] = [
           'En la pestaña «Consulta», escribe el motivo, el diagnóstico, el tratamiento y tus notas.',
           'Pulsa «Registrar consulta».',
           'Si la cita es a distancia, pulsa «Entrar a la videollamada» (el botón de la cámara en la lista): queda en una esquina y puedes seguir escribiendo.',
-          'Al terminar, pulsa «Finalizar consulta». Con «Imprimir resumen» obtienes el PDF para el paciente.',
+          'Al terminar, pulsa «Finalizar consulta». Si había videollamada, se cierra para los dos y ya no se puede volver a entrar. Con «Imprimir resumen» obtienes el PDF para el paciente.',
         ],
         imagenes: [img('consulta', 'Consulta médica.')],
         ruta: '/citas', menu: 'Citas',
@@ -500,7 +500,7 @@ const GUIA: SeccionGuia[] = [
           'Abajo, cambia de pestaña: signos vitales, recetas, laboratorio y evaluación.',
         ],
         consejos: [
-          'Si tienes una consulta a distancia, arriba aparece «Entrar a la videollamada». Puedes entrar desde 15 minutos antes.',
+          'Si tienes una consulta a distancia, arriba aparece «Entrar a la videollamada». Puedes entrar desde 15 minutos antes, hasta que el doctor finalice la consulta.',
           'La primera vez te pedirá autorizarla en «Mis Clinicas» y permitir la cámara y el micrófono.',
           'Para pedir, cambiar o cancelar una cita, comunícate con tu clínica.',
         ],

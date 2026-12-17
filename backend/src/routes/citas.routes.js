@@ -23,6 +23,7 @@ router.delete('/:id', requirePermiso('citas.eliminar'), ctrl.eliminar);
 
 // Videollamada de una cita virtual. El controller exige ademas ser el doctor de la cita.
 router.get('/videollamada/disponible', requirePermiso('citas.ver'), videollamadaCtrl.disponible);
+router.get('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.estado);
 router.post('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.entrar);
 
 // Historia clinica de una cita puntual: confidencial, solo admin y doctor.

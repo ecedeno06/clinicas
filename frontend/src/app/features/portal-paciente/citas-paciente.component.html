@@ -5,8 +5,8 @@
   </div>
 </div>
 
-@if (videollamada(); as acceso) {
-  <app-videollamada [acceso]="acceso" (cerrar)="videollamada.set(null)"></app-videollamada>
+@if (videollamada(); as sala) {
+  <app-videollamada [sala]="sala" (cerrar)="videollamada.set(null)" (terminada)="alTerminarVideo()"></app-videollamada>
 }
 
 @for (h of citasPorVideo(); track h.cita_id) {

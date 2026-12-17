@@ -1,9 +1,9 @@
 import { Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Observable, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import type { IAgoraRTC, IAgoraRTCClient, ICameraVideoTrack, IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
 import { SessionService } from '../../services/session.service';
-import { AccesoVideollamada } from '../../models/models';
+import { EstadoVideollamada, SalaVideollamada } from '../../models/models';
 
 type Estado = 'conectando' | 'esperando' | 'en_llamada' | 'salio' | 'error';
 
@@ -18,9 +18,11 @@ type Estado = 'conectando' | 'esperando' | 'en_llamada' | 'salio' | 'error';
   styleUrl: './videollamada.component.css',
 })
 export class VideollamadaComponent implements OnInit, OnDestroy {
-  @Input({ required: true }) acceso!: Observable<AccesoVideollamada>;
+  @Input({ required: true }) sala!: SalaVideollamada;
   @Input() flotante = false;
   @Output() cerrar = new EventEmitter<void>();
+  // La consulta se finalizo (o cancelo, o paso la hora): ya no se puede volver.
+  @Output() terminada = new EventEmitter<EstadoVideollamada>();
 
   @ViewChild('otro', { static: true }) private otro!: ElementRef<HTMLElement>;
   @ViewChild('yo', { static: true }) private yo!: ElementRef<HTMLElement>;
@@ -48,6 +50,7 @@ export class VideollamadaComponent implements OnInit, OnDestroy {
   private intento = 0;
 
   private actividad?: ReturnType<typeof setInterval>;
+  private vigilancia?: ReturnType<typeof setInterval>;
 
   constructor(private sesion: SessionService) {}
 
@@ -58,11 +61,26 @@ export class VideollamadaComponent implements OnInit, OnDestroy {
     this.actividad = setInterval(() => {
       if (this.estado() === 'en_llamada' || this.estado() === 'esperando') this.sesion.extenderSesion();
     }, 30_000);
+    this.vigilancia = setInterval(() => this.comprobar(), 10_000);
   }
 
   ngOnDestroy(): void {
     clearInterval(this.actividad);
+    clearInterval(this.vigilancia);
     this.soltar();
+  }
+
+  // Cada 10 segundos y en cuanto el otro sale: quien finaliza la consulta sale
+  // despues de guardarla, asi que al otro se le cierra al momento.
+  private async comprobar(): Promise<void> {
+    const n = this.intento;
+    if (this.estado() === 'error') return;
+    try {
+      const e = await firstValueFrom(this.sala.estado);
+      if (n !== this.intento || e.activa) return;
+      this.soltar();
+      this.terminada.emit(e);
+    } catch { /* sin internet por un momento: se vuelve a intentar */ }
   }
 
   async conectar(): Promise<void> {
@@ -74,7 +92,7 @@ export class VideollamadaComponent implements OnInit, OnDestroy {
     this.otroConVideo.set(false);
     this.reconectando.set(false);
     try {
-      const acceso = await firstValueFrom(this.acceso);
+      const acceso = await firstValueFrom(this.sala.entrar);
       this.con.set(acceso.con);
       // Pesa mucho: se descarga solo al entrar a una videollamada.
       const Agora = (await import('agora-rtc-sdk-ng')).default;
@@ -109,6 +127,7 @@ export class VideollamadaComponent implements OnInit, OnDestroy {
       if (!vigente()) return;
       this.otroConVideo.set(false);
       this.estado.set('salio');
+      this.comprobar();
     });
     cliente.on('user-published', async (usuario, tipo) => {
       try {

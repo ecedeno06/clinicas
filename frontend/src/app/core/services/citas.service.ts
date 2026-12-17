@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AccesoVideollamada, Cita, HistoriaClinica, LaboratorioPendiente, OrdenLaboratorio, Receta, SignosVitales } from '../models/models';
+import { AccesoVideollamada, EstadoVideollamada, SalaVideollamada, Cita, HistoriaClinica, LaboratorioPendiente, OrdenLaboratorio, Receta, SignosVitales } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class CitasService {
@@ -23,8 +23,9 @@ export class CitasService {
   videollamadaDisponible(): Observable<{ disponible: boolean; motivo: string | null }> {
     return this.http.get<{ disponible: boolean; motivo: string | null }>(`${this.base}/videollamada/disponible`);
   }
-  entrarVideollamada(citaId: string): Observable<AccesoVideollamada> {
-    return this.http.post<AccesoVideollamada>(`${this.base}/${citaId}/videollamada`, {});
+  salaVideollamada(citaId: string): SalaVideollamada {
+    const url = `${this.base}/${citaId}/videollamada`;
+    return { entrar: this.http.post<AccesoVideollamada>(url, {}), estado: this.http.get<EstadoVideollamada>(url) };
   }
 
   obtenerHistoria(citaId: string): Observable<HistoriaClinica> {

@@ -14,6 +14,7 @@ router.get('/citas', ctrl.citas);
 router.get('/citas/:citaId/signos-vitales', ctrl.signosVitalesDeCita);
 router.get('/citas/:citaId/recetas', ctrl.recetasDeCita);
 router.get('/citas/:citaId/laboratorio', ctrl.laboratorioDeCita);
+router.get('/citas/:citaId/videollamada', ctrl.estadoVideollamada);
 router.post('/citas/:citaId/videollamada', ctrl.entrarVideollamada);
 router.get('/consentimientos', ctrl.consentimientos);
 router.post('/consentimientos/:documento', ctrl.cambiarConsentimiento);

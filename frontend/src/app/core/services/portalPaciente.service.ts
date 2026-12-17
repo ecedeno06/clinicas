@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AccesoVideollamada, ClinicaConsentimiento, ConsentimientoPaciente, HistoriaClinica, OrdenLaboratorio, Paciente, Receta, SignosVitales } from '../models/models';
+import { AccesoVideollamada, EstadoVideollamada, SalaVideollamada, ClinicaConsentimiento, ConsentimientoPaciente, HistoriaClinica, OrdenLaboratorio, Paciente, Receta, SignosVitales } from '../models/models';
 
 // Portal del rol 'paciente': solo ve (y puede editar su propia ficha) su
 // propia informacion, resuelta server-side a partir del usuario
@@ -18,8 +18,9 @@ export class PortalPacienteService {
   perfil(): Observable<Paciente> { return this.http.get<Paciente>(`${this.base}/perfil`); }
   actualizar(data: any): Observable<Paciente> { return this.http.put<Paciente>(`${this.base}/perfil`, data); }
   historial(): Observable<HistoriaClinica[]> { return this.http.get<HistoriaClinica[]>(`${this.base}/citas`); }
-  entrarVideollamada(citaId: string): Observable<AccesoVideollamada> {
-    return this.http.post<AccesoVideollamada>(`${this.base}/citas/${citaId}/videollamada`, {});
+  salaVideollamada(citaId: string): SalaVideollamada {
+    const url = `${this.base}/citas/${citaId}/videollamada`;
+    return { entrar: this.http.post<AccesoVideollamada>(url, {}), estado: this.http.get<EstadoVideollamada>(url) };
   }
   signosVitalesDeCita(citaId: string): Observable<SignosVitales> {
     return this.http.get<SignosVitales>(`${this.base}/citas/${citaId}/signos-vitales`);

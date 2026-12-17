@@ -1,5 +1,5 @@
 const { pool } = require('../config/db');
-const { motivoSinVideo, permisoParaEntrar } = require('../utils/videollamada');
+const { motivoSinVideo, permisoParaEntrar, estadoSala } = require('../utils/videollamada');
 
 // GET /api/citas/videollamada/disponible
 async function disponible(req, res, next) {
@@ -28,4 +28,13 @@ async function entrar(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { disponible, entrar };
+// GET /api/citas/:citaId/videollamada
+async function estado(req, res, next) {
+  try {
+    const { rows } = await pool.query('select 1 from citas where id = $1 and empresa_id = $2', [req.params.citaId, req.empresaId]);
+    if (!rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    res.json(await estadoSala(req.params.citaId));
+  } catch (err) { next(err); }
+}
+
+module.exports = { disponible, entrar, estado };

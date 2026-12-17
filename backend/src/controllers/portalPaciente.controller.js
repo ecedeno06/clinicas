@@ -3,7 +3,7 @@ const { enviarSolicitudConsentimiento, enviarSolicitudRevocacion } = require('..
 const { estadoConsentimientos } = require('../utils/consentimientosPaciente');
 const { CONSENTIMIENTOS } = require('../utils/textosLegales');
 const { tipoSangreInvalido } = require('../utils/fichaMedica');
-const { VIDEO_VIGENTE, permisoParaEntrar } = require('../utils/videollamada');
+const { VIDEO_VIGENTE, permisoParaEntrar, estadoSala } = require('../utils/videollamada');
 const { ipDe } = require('../utils/intentosLogin');
 
 // Portal del rol 'paciente': a diferencia de pacientes.controller.js (uso
@@ -260,6 +260,16 @@ async function entrarVideollamada(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// GET /api/portal-paciente/citas/:citaId/videollamada
+async function estadoVideollamada(req, res, next) {
+  try {
+    if (!(await citaPropiaAutorizada(req.usuario.id, req.params.citaId))) {
+      return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    }
+    res.json(await estadoSala(req.params.citaId));
+  } catch (err) { next(err); }
+}
+
 // GET /api/portal-paciente/citas/:citaId/signos-vitales
 async function signosVitalesDeCita(req, res, next) {
   try {
@@ -456,4 +466,4 @@ async function cambiarConsentimiento(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { consentimientos, cambiarConsentimiento, perfil, actualizar, citas, entrarVideollamada, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };
+module.exports = { consentimientos, cambiarConsentimiento, perfil, actualizar, citas, entrarVideollamada, estadoVideollamada, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };
