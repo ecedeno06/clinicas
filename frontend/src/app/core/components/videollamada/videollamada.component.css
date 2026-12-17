@@ -1,0 +1,27 @@
+.video { position: fixed; inset: 0; z-index: 70; overflow: hidden; background: #0f172a; color: #fff; }
+/* Encima de la consulta, por debajo de confirmaciones y mensajes. */
+.video.flotante { inset: auto 20px 20px auto; width: min(360px, calc(100vw - 32px)); height: 300px; border-radius: 16px; box-shadow: 0 16px 40px rgb(15 23 42 / .4); }
+.video.ampliada { inset: 4vh 4vw; width: auto; height: auto; }
+
+.otro { position: absolute; inset: 0; }
+.yo { position: absolute; top: 14px; right: 14px; width: min(24%, 220px); min-width: 92px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 2px rgb(255 255 255 / .7); }
+.oculto { visibility: hidden; }
+
+.mensaje { position: absolute; inset: 0 0 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; }
+.mensaje strong { font-size: 18px; max-width: 46ch; }
+.mensaje span { color: #cbd5e1; font-size: 14px; max-width: 46ch; }
+.flotante:not(.ampliada) .mensaje strong { font-size: 14.5px; }
+.flotante:not(.ampliada) .mensaje span { font-size: 12.5px; }
+
+.aviso { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 8px 14px; border: 0; border-radius: 14px; background: #fef3c7; color: #78350f; font: inherit; font-size: 13px; font-weight: 600; }
+button.aviso { cursor: pointer; }
+
+.controles { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 10px; }
+.controles button { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgb(51 65 85 / .92); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.controles button:hover { background: #475569; }
+.controles button:focus-visible, .aviso:focus-visible { outline: 2px solid #5eead4; outline-offset: 2px; }
+.controles button:disabled { opacity: .6; }
+.controles .apagado { background: #fff; color: #b91c1c; }
+.controles .apagado:hover { background: #e2e8f0; }
+.controles .salir { padding: 0 20px; background: #b91c1c; }
+.controles .salir:hover { background: #991b1b; }

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Cita, HistoriaClinica, LaboratorioPendiente, OrdenLaboratorio, Receta, SignosVitales } from '../models/models';
+import { AccesoVideollamada, Cita, HistoriaClinica, LaboratorioPendiente, OrdenLaboratorio, Receta, SignosVitales } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class CitasService {
@@ -19,6 +19,13 @@ export class CitasService {
   crear(data: any): Observable<Cita> { return this.http.post<Cita>(this.base, data); }
   actualizar(id: string, data: any): Observable<Cita> { return this.http.put<Cita>(`${this.base}/${id}`, data); }
   eliminar(id: string): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
+
+  videollamadaDisponible(): Observable<{ disponible: boolean; motivo: string | null }> {
+    return this.http.get<{ disponible: boolean; motivo: string | null }>(`${this.base}/videollamada/disponible`);
+  }
+  entrarVideollamada(citaId: string): Observable<AccesoVideollamada> {
+    return this.http.post<AccesoVideollamada>(`${this.base}/${citaId}/videollamada`, {});
+  }
 
   obtenerHistoria(citaId: string): Observable<HistoriaClinica> {
     return this.http.get<HistoriaClinica>(`${this.base}/${citaId}/historia`);

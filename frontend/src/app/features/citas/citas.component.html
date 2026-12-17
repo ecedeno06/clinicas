@@ -204,6 +204,8 @@
     [puedeEliminar]="auth.puede('citas.eliminar')"
     [puedeVerHistoria]="puedeVerHistoria()"
     [puedeRegistrarSignos]="puedeRegistrarSignos()"
+    [puedeVideo]="!!citaPopover() && puedeEntrarVideo(citaPopover()!)"
+    (entrarVideo)="cerrarPopover(); abrirConVideo($event)"
     [whatsappHref]="citaPopover() && puedeCompartirUbicacion(citaPopover()!) ? whatsappUrl(citaPopover()!) : null"
     (cerrar)="cerrarPopover()"
     (cambiarEstado)="cambiarEstadoDesdePopover($event)"
@@ -313,12 +315,17 @@
             }
             </td>
             <td><strong>{{ c.doctor_nombre }}</strong><div class="lista-sub">{{ c.especialidad_nombre }}</div></td>
-            <td>{{ c.sucursal_nombre }}</td>
+            <td>{{ c.sucursal_nombre }}@if (c.es_virtual) { <div><span class="badge badge-teal">A distancia</span></div> }</td>
             <td>
               <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">{{ etiquetaEstado(estadoEfectivo(c)) }}</span>
               @if (c.campana_nombre) { <div class="lista-sub" title="Campaña">{{ c.campana_nombre }}</div> }
             </td>
             <td class="table-actions">
+              @if (puedeEntrarVideo(c)) {
+                <button type="button" class="btn-icon btn-icon-green" title="Entrar a la videollamada" aria-label="Entrar a la videollamada" (click)="abrirConVideo(c)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10.5 7-4v11l-7-4"/></svg>
+                </button>
+              }
               @if (puedeVerHistoria()) {
                 <button type="button" class="btn-icon" [class.boton-urgencia]="c.es_urgencia && c.estado !== 'atendida' && c.estado !== 'cancelada'" title="Consulta" aria-label="Consulta" (click)="abrirHistoria(c)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M9 11h6M9 15h4"/></svg>
@@ -522,7 +529,26 @@
             </div>
 
             <div class="form-group">
-              <label class="flex items-center gap-8"><input type="checkbox" formControlName="es_domicilio" [attr.disabled]="editando() && editando()!.estado !== 'pendiente' ? true : null" /> Visita a domicilio del paciente</label>
+              <label class="flex items-center gap-8"><input type="checkbox" formControlName="es_virtual" (change)="alMarcar('es_virtual')" /> Cita a distancia, por video</label>
+              <div class="text-muted text-sm mt-8">
+                @if (motivoSinVideo()) {
+                  No disponible: {{ motivoSinVideo() }}
+                } @else {
+                  El doctor entra desde la consulta y el paciente desde «Mis Citas» en su portal.
+                }
+                @if (editando() && editando()!.estado !== 'pendiente') {
+                  <div>Ya no se puede cambiar: la cita dejó de estar pendiente.</div>
+                }
+              </div>
+              @if (form.get('es_virtual')?.value && pacienteSeleccionado(); as p) {
+                @if (!p.tiene_acceso_esta_clinica) {
+                  <div class="bento-aviso-doctor" role="status">{{ p.nombre }} no tiene acceso al portal, así que no podrá entrar. Invítalo desde Pacientes antes de la cita.</div>
+                }
+              }
+            </div>
+
+            <div class="form-group">
+              <label class="flex items-center gap-8"><input type="checkbox" formControlName="es_domicilio" (change)="alMarcar('es_domicilio')" /> Visita a domicilio del paciente</label>
               <div class="text-muted text-sm mt-8">
                 La sucursal sigue siendo la sede que organiza la cita; permite compartir la ubicacion del paciente con el doctor desde su historial.
                 @if (editando() && editando()!.estado !== 'pendiente') {
@@ -701,12 +727,13 @@
               <div><dt>Teléfono</dt><dd class="bento-mono">{{ pacienteSeleccionado()?.telefono || '—' }}</dd></div>
               <div><dt>Fecha</dt><dd class="bento-mono">{{ fechaResumen() }}</dd></div>
               <div><dt>Horario</dt><dd class="bento-mono">{{ horarioResumen() }}</dd></div>
-              @if (form.get('es_urgencia')?.value || form.get('es_domicilio')?.value || campanaSeleccionada()) {
+              @if (form.get('es_urgencia')?.value || form.get('es_domicilio')?.value || form.get('es_virtual')?.value || campanaSeleccionada()) {
                 <div>
                   <dt>Tipo</dt>
                   <dd>
                     @if (form.get('es_urgencia')?.value) { <span class="badge badge-red">Urgencia</span> }
                     @if (form.get('es_domicilio')?.value) { <span class="badge badge-teal">Domicilio</span> }
+                    @if (form.get('es_virtual')?.value) { <span class="badge badge-teal">A distancia</span> }
                     @if (campanaSeleccionada(); as camp) { <span class="badge badge-violet">{{ camp.nombre }}</span> }
                   </dd>
                 </div>
@@ -766,21 +793,32 @@
   </div>
 }
 
+@if (videollamada(); as acceso) {
+  <app-videollamada [acceso]="acceso" [flotante]="true" (cerrar)="videollamada.set(null)"></app-videollamada>
+}
+
 @if (citaHistoria(); as c) {
   <div class="overlay overlay-bento">
     <div class="bento-modal consulta">
       <section class="bento-card bento-header">
         <div class="bento-header-titulo">
-          <button type="button" class="bento-volver" (click)="cerrarHistoria()" aria-label="Volver a citas">&larr;</button>
+          <button type="button" class="bento-volver" (click)="salirDeHistoria()" aria-label="Volver a citas">&larr;</button>
           <div>
             <div class="consulta-titulo">
               <h2>Consulta Médica</h2>
+              @if (c.es_virtual) { <span class="badge badge-teal">A distancia</span> }
               <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">{{ etiquetaEstado(estadoEfectivo(c)) }}</span>
             </div>
             <p class="text-muted text-sm">{{ c.paciente_nombre }} &middot; {{ c.doctor_nombre }} &middot; {{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</p>
           </div>
         </div>
         <div class="consulta-botones">
+          @if (puedeEntrarVideo(c) && !videollamada()) {
+            <button type="button" class="btn btn-outline" (click)="entrarVideollamada(c)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10.5 7-4v11l-7-4"/></svg>
+              Entrar a la videollamada
+            </button>
+          }
           <button type="button" class="btn btn-outline" [disabled]="!historia() && !signosVitales()" [title]="!historia() && !signosVitales() ? 'Todavía no hay nada guardado en esta consulta' : ''" (click)="imprimirResumenConsulta()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             Imprimir resumen
@@ -883,7 +921,7 @@
               </div>
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary">{{ historia() ? 'Guardar cambios' : 'Registrar consulta' }}</button>
-                <button type="button" class="btn btn-outline" (click)="cerrarHistoria()">Cerrar</button>
+                <button type="button" class="btn btn-outline" (click)="salirDeHistoria()">Cerrar</button>
               </div>
             </form>
           }
@@ -1126,6 +1164,9 @@
                   <div class="flex items-center" style="justify-content: space-between;">
                     <div class="text-muted text-sm">{{ r.fecha_cita | date:'dd/MM/yyyy':'UTC' }} &middot; {{ r.doctor_nombre }}</div>
                     <div class="flex gap-6">
+                      <button type="button" class="btn-icon btn-icon-green" [disabled]="!!motivoSinWhatsapp()" [title]="motivoSinWhatsapp() || 'Enviar al paciente por WhatsApp'" aria-label="Enviar al paciente por WhatsApp" (click)="enviarReceta(r)">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
+                      </button>
                       <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirReceta(r)">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                       </button>
@@ -1152,6 +1193,7 @@
                   @if (r.indicaciones_generales) {
                     <div class="text-muted text-sm mt-16">{{ r.indicaciones_generales }}</div>
                   }
+                  <app-estado-enlace [enlace]="enlaces()[r.id]" (anular)="anularEnlace($event)"></app-estado-enlace>
                 </div>
               } @empty {
                 <div class="empty-state">Este paciente todavia no tiene recetas registradas.</div>
@@ -1220,14 +1262,12 @@
                       [class.badge-red]="o.estado === 'cancelada'">
                       {{ o.estado }}
                     </span>
+                    <button type="button" class="btn-icon btn-icon-green" [disabled]="!!motivoSinWhatsapp()" [title]="motivoSinWhatsapp() || 'Enviar al paciente por WhatsApp'" aria-label="Enviar al paciente por WhatsApp" (click)="enviarOrdenLaboratorio(o)">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
+                    </button>
                     <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirOrdenLaboratorio(o)">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                     </button>
-                    @if (puedeEnviarWhatsappLaboratorio()) {
-                      <a [href]="whatsappOrdenLaboratorioUrl(o)" target="_blank" rel="noopener" class="btn-icon" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp" style="color:#25D366;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
-                      </a>
-                    }
                   </div>
                 </div>
                 <div class="table-wrap mt-16">
@@ -1248,6 +1288,7 @@
                 @if (o.observaciones) {
                   <div class="text-muted text-sm mt-16">{{ o.observaciones }}</div>
                 }
+                <app-estado-enlace [enlace]="enlaces()[o.id]" (anular)="anularEnlace($event)"></app-estado-enlace>
               </div>
             } @empty {
               <div class="empty-state">Este paciente todavia no tiene ordenes de laboratorio.</div>
@@ -1398,6 +1439,9 @@
             <div class="flex items-center" style="justify-content: space-between;">
               <div class="text-muted text-sm">{{ r.created_at | date:'dd/MM/yyyy HH:mm' }}</div>
               <div class="flex gap-6">
+                <button type="button" class="btn-icon btn-icon-green" [disabled]="!!motivoSinWhatsapp()" [title]="motivoSinWhatsapp() || 'Enviar al paciente por WhatsApp'" aria-label="Enviar al paciente por WhatsApp" (click)="enviarReceta(r)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
+                </button>
                 <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirReceta(r)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 </button>
@@ -1424,6 +1468,7 @@
             @if (r.indicaciones_generales) {
               <div class="text-muted text-sm mt-16">{{ r.indicaciones_generales }}</div>
             }
+            <app-estado-enlace [enlace]="enlaces()[r.id]" (anular)="anularEnlace($event)"></app-estado-enlace>
           </div>
         } @empty {
           <div class="empty-state">Esta cita todavia no tiene recetas registradas.</div>
@@ -1513,14 +1558,12 @@
                 </span>
               </div>
               <div class="flex gap-6">
+                <button type="button" class="btn-icon btn-icon-green" [disabled]="!!motivoSinWhatsapp()" [title]="motivoSinWhatsapp() || 'Enviar al paciente por WhatsApp'" aria-label="Enviar al paciente por WhatsApp" (click)="enviarOrdenLaboratorio(o)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
+                </button>
                 <button type="button" class="btn-icon" title="Imprimir" aria-label="Imprimir" (click)="imprimirOrdenLaboratorio(o)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 </button>
-                @if (puedeEnviarWhatsappLaboratorio()) {
-                  <a [href]="whatsappOrdenLaboratorioUrl(o)" target="_blank" rel="noopener" class="btn-icon" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp" style="color:#25D366;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
-                  </a>
-                }
                 <button type="button" class="btn-icon" title="Editar" aria-label="Editar" (click)="editarOrdenLaboratorio(o)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
@@ -1547,6 +1590,7 @@
             @if (o.observaciones) {
               <div class="text-muted text-sm mt-16">{{ o.observaciones }}</div>
             }
+            <app-estado-enlace [enlace]="enlaces()[o.id]" (anular)="anularEnlace($event)"></app-estado-enlace>
           </div>
         } @empty {
           <div class="empty-state">Esta cita todavia no tiene ordenes de laboratorio.</div>

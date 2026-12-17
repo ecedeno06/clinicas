@@ -1,0 +1,60 @@
+<div class="auth-screen">
+  <div class="auth-card">
+    @if (documento(); as d) {
+      @if (d.empresa_logo) { <img [src]="d.empresa_logo" alt="" style="height:56px; max-width:160px; object-fit:contain;" /> }
+      <h1>{{ d.receta ? 'Tu receta médica' : 'Tu orden de laboratorio' }}</h1>
+      <p class="text-muted text-sm">{{ d.empresa_nombre }} &middot; {{ d.doctor_nombre }} &middot; {{ d.fecha_cita | date:'dd/MM/yyyy':'UTC' }}</p>
+      <p><strong>{{ d.paciente_nombre }}</strong></p>
+
+      @if (d.receta; as r) {
+        <ul style="margin:12px 0 0; padding-left:18px; text-align:left;">
+          @for (m of r.medicamentos; track $index) {
+            <li style="margin-bottom:10px;">
+              <strong>{{ m.medicamento }}</strong>
+              @if (m.dosis) { &middot; {{ m.dosis }} }
+              @if (m.frecuencia) { &middot; {{ m.frecuencia }} }
+              @if (m.duracion) { &middot; {{ m.duracion }} }
+              @if (m.indicaciones) { <div class="text-muted text-sm">{{ m.indicaciones }}</div> }
+            </li>
+          }
+        </ul>
+        @if (r.indicaciones_generales) { <p class="text-sm" style="text-align:left; white-space:pre-line;">{{ r.indicaciones_generales }}</p> }
+      }
+      @if (d.orden; as o) {
+        @for (g of porCategoria(o.examenes); track g[0]) {
+          <h3 style="margin:16px 0 4px; text-align:left;">{{ g[0] }}</h3>
+          <ul style="margin:0; padding-left:18px; text-align:left;">
+            @for (e of g[1]; track $index) {
+              <li>
+                {{ e.nombre_examen }}
+                @if (e.resultado) { : <strong>{{ e.resultado }} {{ e.unidad }}</strong> }
+                @if (e.resultado && e.valor_referencia) { <span class="text-muted text-sm">(referencia: {{ e.valor_referencia }})</span> }
+              </li>
+            }
+          </ul>
+        }
+        @if (o.observaciones) { <p class="text-sm" style="text-align:left; white-space:pre-line;">{{ o.observaciones }}</p> }
+      }
+
+      @if (error()) { <div class="auth-error mt-16" role="alert">{{ error() }}</div> }
+      <button type="button" class="btn btn-primary w-full mt-16" style="justify-content:center;" [disabled]="descargando()" (click)="descargar()">{{ descargando() ? 'Preparando...' : 'Descargar PDF' }}</button>
+      <p class="text-muted text-sm mt-16">Este enlace vence el {{ d.expira_en | date:'dd/MM/yyyy' }}. Guarda el PDF si lo vas a necesitar después.</p>
+    } @else if (sinEnlace()) {
+      <div class="auth-logo">GC</div>
+      <h1>No se puede abrir</h1>
+      <div class="auth-error mt-16" role="alert">{{ error() }}</div>
+    } @else {
+      <div class="auth-logo">GC</div>
+      <h1>Tu documento médico</h1>
+      <p class="text-muted text-sm">Para proteger tus datos, escribe tu fecha de nacimiento.</p>
+      <form (ngSubmit)="abrir()">
+        <div class="form-group mt-16">
+          <label for="doc-nacimiento">Fecha de nacimiento</label>
+          <input id="doc-nacimiento" class="input" type="date" name="nacimiento" autocomplete="bday" min="1900-01-01" [max]="hoy" [ngModel]="fechaNacimiento()" (ngModelChange)="fechaNacimiento.set($event)" />
+        </div>
+        @if (error()) { <div class="auth-error mt-16" role="alert">{{ error() }}</div> }
+        <button type="submit" class="btn btn-primary w-full mt-16" style="justify-content:center;" [disabled]="!fechaNacimiento() || cargando()">{{ cargando() ? 'Abriendo...' : 'Ver documento' }}</button>
+      </form>
+    }
+  </div>
+</div>

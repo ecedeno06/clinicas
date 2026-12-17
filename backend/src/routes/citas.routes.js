@@ -4,6 +4,7 @@ const historiaCtrl = require('../controllers/historiasClinicas.controller');
 const signosVitalesCtrl = require('../controllers/signosVitales.controller');
 const recetasCtrl = require('../controllers/recetas.controller');
 const laboratorioCtrl = require('../controllers/laboratorio.controller');
+const videollamadaCtrl = require('../controllers/videollamada.controller');
 const { requireAuth, requireEmpresa, requirePermiso } = require('../middleware/auth');
 const { registrarAcceso } = require('../utils/accesosFicha');
 
@@ -19,6 +20,10 @@ router.post('/', requirePermiso('citas.crear'), ctrl.crear);
 // que solo sea una cita propia.
 router.put('/:id', requirePermiso('citas.editar'), ctrl.actualizar);
 router.delete('/:id', requirePermiso('citas.eliminar'), ctrl.eliminar);
+
+// Videollamada de una cita virtual. El controller exige ademas ser el doctor de la cita.
+router.get('/videollamada/disponible', requirePermiso('citas.ver'), videollamadaCtrl.disponible);
+router.post('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.entrar);
 
 // Historia clinica de una cita puntual: confidencial, solo admin y doctor.
 router.get('/:citaId/historia', requirePermiso('historia_clinica.ver'), registrarAcceso('consulta', 'cita'), historiaCtrl.obtenerPorCita);

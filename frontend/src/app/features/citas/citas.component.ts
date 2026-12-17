@@ -1,7 +1,7 @@
 import { Component, HostListener, OnInit, ViewChild, signal, computed, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
@@ -16,7 +16,7 @@ import { AntecedentesPatologicosService } from '../../core/services/antecedentes
 import { PacienteAntecedentesService } from '../../core/services/pacienteAntecedentes.service';
 import { CategoriasExamenesLaboratorioService } from '../../core/services/categoriasExamenesLaboratorio.service';
 import { ExamenesLaboratorioCatalogoService } from '../../core/services/examenesLaboratorioCatalogo.service';
-import { Campana, CampanaDoctor, Cita, Disponibilidad, Doctor, Especialidad, EstadoCita, EstadoCitaMostrado, EstadoLaboratorio, ExamenLaboratorio, FamiliarPaciente, FranjaHoraria, HistoriaClinica, OrdenLaboratorio, Paciente, PacienteAntecedente, Receta, SignosVitales, Sucursal, CategoriaAntecedente, AntecedentePatologico, CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
+import { AccesoVideollamada, Campana, CampanaDoctor, Cita, Disponibilidad, Doctor, Especialidad, EstadoCita, EstadoCitaMostrado, EstadoLaboratorio, ExamenLaboratorio, FamiliarPaciente, FranjaHoraria, HistoriaClinica, OrdenLaboratorio, Paciente, PacienteAntecedente, Receta, SignosVitales, Sucursal, CategoriaAntecedente, AntecedentePatologico, CategoriaExamenLaboratorio, ExamenLaboratorioCatalogo } from '../../core/models/models';
 import { clasificarImc } from '../../core/utils/imc.util';
 import { clasificarPresion } from '../../core/utils/presion.util';
 import { clasificarGlucosa } from '../../core/utils/glucosa.util';
@@ -31,12 +31,16 @@ import { extraerLatLng } from '../../core/components/mapa-selector/mapa-selector
 import { puedeCompartirUbicacionCita, whatsappUrlUbicacionCita } from '../../core/utils/compartirUbicacionCita.util';
 import { direccionPrincipal } from '../../core/utils/direccion.util';
 import { generarPdf, encabezadoClinica, formatoFechaCorta } from '../../core/utils/pdf.util';
+import { ContextoDocumento, pdfOrdenLaboratorio, pdfReceta } from '../../core/utils/documentosPdf.util';
+import { DocumentosCompartidosService, EnlaceDocumento, TipoDocumento } from '../../core/services/documentosCompartidos.service';
+import { EstadoEnlaceComponent } from '../../core/components/estado-enlace/estado-enlace.component';
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { MiniCalendarioMesComponent } from './calendario/mini-calendario-mes.component';
 import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario-dia.component';
 import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { VideollamadaComponent } from '../../core/components/videollamada/videollamada.component';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 
@@ -56,6 +60,8 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
     CalendarioDiaComponent,
     CalendarioSemanaComponent,
     CitaDetallePopoverComponent,
+    VideollamadaComponent,
+    EstadoEnlaceComponent,
   ],
   templateUrl: './citas.component.html',
   styleUrls: ['./citas.component.css', './cita-form-bento.css', './calendario-bento.css', './citas-lista-bento.css', './consulta-bento.css'],
@@ -63,6 +69,7 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
 export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly documentosSrv = inject(DocumentosCompartidosService);
   private readonly destroyRef = inject(DestroyRef);
 
   citas = signal<Cita[]>([]);
@@ -130,6 +137,54 @@ export class CitasComponent implements OnInit {
   tabHistoria = signal<'consulta' | 'signos' | 'antecedentes' | 'recetas' | 'laboratorios' | 'familiares'>('consulta');
   pacienteDeHistoria = signal<Paciente | null>(null);
   antecedenteSeleccionado = signal<PacienteAntecedente | null>(null);
+
+  // ---------- Cita a distancia ----------
+  // Por que no se pueden dar citas a distancia; '' cuando si se puede.
+  motivoSinVideo = signal('Comprobando el servicio de video...');
+  videollamada = signal<Observable<AccesoVideollamada> | null>(null);
+
+  puedeEntrarVideo(c: Cita): boolean {
+    return !!c.video_vigente && c.doctor_id === this.miDoctorId();
+  }
+
+  entrarVideollamada(c: Cita): void {
+    this.videollamada.set(this.srv.entrarVideollamada(c.id));
+  }
+
+  // Desde la lista o el calendario: la consulta abierta y el video encima.
+  abrirConVideo(c: Cita): void {
+    this.abrirHistoria(c);
+    this.entrarVideollamada(c);
+  }
+
+  // Una cita es presencial, a domicilio o a distancia: marcar una desmarca la otra.
+  alMarcar(marcada: 'es_virtual' | 'es_domicilio'): void {
+    if (this.form.get(marcada)?.value) this.form.get(marcada === 'es_virtual' ? 'es_domicilio' : 'es_virtual')?.setValue(false);
+  }
+
+  // Se deshabilita el control: [attr.disabled] no sirve, el formulario lo pisa.
+  private aplicarBloqueoModalidad(): void {
+    const cita = this.editando();
+    const fija = !!cita && cita.estado !== 'pendiente';
+    const bloquear = (nombre: string, si: boolean) => {
+      const control = this.form.get(nombre)!;
+      if (si) control.disable({ emitEvent: false });
+      else control.enable({ emitEvent: false });
+    };
+    bloquear('es_domicilio', fija);
+    // Sin servicio de video no se puede marcar, pero si quitar.
+    bloquear('es_virtual', fija || (!!this.motivoSinVideo() && !cita?.es_virtual));
+  }
+
+  // Salir de la consulta corta la llamada: se pregunta antes.
+  async salirDeHistoria(): Promise<void> {
+    if (this.videollamada() && !(await this.confirm.confirmar({
+      titulo: '¿Salir de la consulta?',
+      mensaje: 'La videollamada se cerrará.',
+      aceptar: 'Salir',
+    }))) return;
+    this.cerrarHistoria();
+  }
 
   // ---------- Alergias, tipo de sangre y medicacion desde la consulta ----------
   readonly tiposSangre = TIPOS_SANGRE;
@@ -676,6 +731,7 @@ export class CitasComponent implements OnInit {
     campana_id: [''],
     es_domicilio: [false],
     es_urgencia: [false],
+    es_virtual: [false],
     // Solo controla si al guardar se abre el chat de WhatsApp con el
     // mensaje de confirmacion -- no es un campo de la cita en si, se
     // saca del payload antes de enviarlo al backend (ver guardar()).
@@ -761,6 +817,13 @@ export class CitasComponent implements OnInit {
     if (this.auth.puede('campanas.ver')) this.campanasSrv.listar().subscribe((data) => {
       this.campanasElegibles.set(data.filter((c) => c.estado === 'aprobada' || c.estado === 'en_curso'));
     });
+
+    if (this.auth.puede('citas.crear') || this.auth.puede('citas.editar')) {
+      this.srv.videollamadaDisponible().subscribe({
+        next: (r) => { this.motivoSinVideo.set(r.motivo ?? ''); this.aplicarBloqueoModalidad(); },
+        error: () => this.motivoSinVideo.set('No se pudo comprobar el servicio de video.'),
+      });
+    }
 
     this.form.get('doctor_id')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
     this.form.get('fecha')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
@@ -1321,8 +1384,9 @@ export class CitasComponent implements OnInit {
     // sola vez, ya con el formulario completo, justo debajo.
     // En el calendario manda la sucursal que se esta mirando.
     const sucursalId = (this.vista() === 'calendario' && this.filtroCalSucursal()) || this.sucursales()[0]?.id || '';
-    this.form.reset({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente' }, { emitEvent: false });
+    this.form.reset({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, es_virtual: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente' }, { emitEvent: false });
     this.aplicarBloqueoCamposDoctor();
+    this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
     this.panelAbierto.set(true);
     this.actualizarDisponibilidad();
@@ -1359,6 +1423,7 @@ export class CitasComponent implements OnInit {
       campana_id: c.campana_id ?? '',
       es_domicilio: c.es_domicilio ?? false,
       es_urgencia: c.es_urgencia ?? false,
+      es_virtual: c.es_virtual ?? false,
       enviar_whatsapp: false,
       fecha: c.fecha.substring(0, 10),
       hora_inicio: c.hora_inicio?.substring(0, 5),
@@ -1368,6 +1433,7 @@ export class CitasComponent implements OnInit {
       estado: c.estado,
     }, { emitEvent: false });
     this.aplicarBloqueoCamposDoctor();
+    this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
     this.panelAbierto.set(true);
     this.actualizarDisponibilidad();
@@ -1501,6 +1567,7 @@ export class CitasComponent implements OnInit {
       error: () => this.cargandoSignosHistoria.set(false),
     });
 
+    this.cargarEnlaces(c.paciente_id);
     this.recargarRecetasDeHistoria(c);
     this.mostrarFormularioReceta.set(false);
     this.recetaEditando.set(null);
@@ -1535,6 +1602,7 @@ export class CitasComponent implements OnInit {
   }
 
   cerrarHistoria(): void {
+    this.videollamada.set(null);
     this.citaHistoria.set(null);
   }
 
@@ -1569,7 +1637,7 @@ export class CitasComponent implements OnInit {
     const sinDiagnostico = !this.historiaForm.value.diagnostico?.trim();
     if (!(await this.confirm.confirmar({
       titulo: '¿Finalizar la consulta?',
-      mensaje: `Se guarda la consulta y la cita de ${cita.paciente_nombre} queda como atendida.${sinDiagnostico ? ' No has escrito un diagnóstico.' : ''}`,
+      mensaje: `Se guarda la consulta y la cita de ${cita.paciente_nombre} queda como atendida.${this.videollamada() ? ' La videollamada se cerrará.' : ''}${sinDiagnostico ? ' No has escrito un diagnóstico.' : ''}`,
       aceptar: 'Finalizar',
     }))) return;
     this.historiaForm.patchValue({ estado: 'atendida' });
@@ -1675,7 +1743,8 @@ export class CitasComponent implements OnInit {
         this.toast.exito('Historia clínica guardada.');
         this.historia.set(h);
         this.cargar(); // refleja el cambio de estado a "atendida" en la tabla
-        this.cerrarHistoria();
+        // En plena videollamada se guarda sin salir.
+        if (!this.videollamada()) this.cerrarHistoria();
       },
       error: (err) => this.toast.errorHttp(err, 'No se pudo guardar la historia clinica'),
     });
@@ -1791,6 +1860,7 @@ export class CitasComponent implements OnInit {
 
   abrirRecetas(c: Cita): void {
     this.citaReceta.set(c);
+    this.cargarEnlaces(c.paciente_id);
     this.recetas.set([]);
     this.mostrarFormularioReceta.set(false);
     this.recetaEditando.set(null);
@@ -1869,149 +1939,107 @@ export class CitasComponent implements OnInit {
   }
 
   imprimirReceta(r: Receta): void {
-    const empresa = this.auth.empresaActiva();
-    const doctorNombre = r.doctor_nombre || this.citaReceta()?.doctor_nombre || '';
-    const especialidad = this.citaReceta()?.especialidad_nombre;
-    const pacienteNombre = this.citaReceta()?.paciente_nombre || this.pacienteDeHistoria()?.nombre || '';
-
-    const filas = r.medicamentos.map((m) => [
-      m.medicamento,
-      m.dosis || '-',
-      m.frecuencia || '-',
-      m.duracion || '-',
-      m.indicaciones || '-',
-    ]);
-
-    const doc: TDocumentDefinitions = {
-      pageMargins: [30, 30, 30, 30],
-      content: [
-        ...(encabezadoClinica(empresa?.empresa_logo, empresa?.empresa_nombre, 'Receta médica') as any[]),
-        { text: especialidad ? `${doctorNombre}  ·  ${especialidad}` : doctorNombre, margin: [0, 0, 0, 2] },
-        { text: `Paciente: ${pacienteNombre}`, margin: [0, 0, 0, 2] },
-        { text: `Fecha: ${r.created_at ? formatoFechaCorta(r.created_at) : ''}`, color: '#64748b', margin: [0, 0, 0, 10] },
-        {
-          table: {
-            headerRows: 1,
-            widths: ['*', 'auto', 'auto', 'auto', '*'],
-            body: [
-              ['Medicamento', 'Dosis', 'Frecuencia', 'Duración', 'Indicaciones'].map((t) => ({ text: t, bold: true })),
-              ...filas,
-            ],
-          },
-          layout: 'lightHorizontalLines',
-        },
-        ...(r.indicaciones_generales ? [{ text: `Indicaciones generales: ${r.indicaciones_generales}`, margin: [0, 10, 0, 0] as [number, number, number, number] }] : []),
-      ],
-      defaultStyle: { fontSize: 9 },
-    };
-
-    generarPdf(doc);
+    generarPdf(pdfReceta(r, this.contextoDocumento(r, this.citaReceta()?.especialidad_nombre)));
   }
 
   imprimirOrdenLaboratorio(o: OrdenLaboratorio): void {
+    const categorias = new Map(this.examenesLabCatalogo().map((e) => [e.id, e.categoria_nombre]));
+    const examenes = o.examenes.map((e) => ({ ...e, categoria_nombre: e.examen_id ? categorias.get(e.examen_id) : null }));
+    const fecha_cita = o.fecha_cita || this.citaLaboratorio()?.fecha;
+    generarPdf(pdfOrdenLaboratorio({ ...o, examenes, fecha_cita }, this.contextoDocumento(o)));
+  }
+
+  private contextoDocumento(d: { doctor_nombre?: string }, especialidad?: string): ContextoDocumento {
     const empresa = this.auth.empresaActiva();
-    const citaCtx = this.citaLaboratorio();
-    const doctorNombre = o.doctor_nombre || citaCtx?.doctor_nombre || this.citaHistoria()?.doctor_nombre || '';
-    const pacienteNombre = citaCtx?.paciente_nombre || this.pacienteDeHistoria()?.nombre || '';
-    const fecha = o.fecha_cita || citaCtx?.fecha || o.created_at;
-    const idCorto = o.id.slice(0, 8).toUpperCase();
-
-    const body: any[] = [
-      ['Examen', 'Valor de referencia', 'Resultado', 'Unidad'].map((t) => ({ text: t, bold: true })),
-    ];
-    for (const [categoria, examenes] of this.agruparExamenesPorCategoria(o.examenes)) {
-      body.push([{ text: categoria, colSpan: 4, bold: true, fillColor: '#f1f5f9', margin: [0, 3, 0, 3] }, {}, {}, {}]);
-      for (const e of examenes) {
-        body.push([e.nombre_examen, e.valor_referencia || '-', e.resultado || '-', e.unidad || '-']);
-      }
-    }
-
-    const doc: TDocumentDefinitions = {
-      pageMargins: [30, 30, 30, 30],
-      content: [
-        ...(encabezadoClinica(empresa?.empresa_logo, empresa?.empresa_nombre, 'Orden de laboratorio') as any[]),
-        { text: `Orden: #${idCorto}`, margin: [0, 0, 0, 2] },
-        { text: doctorNombre, margin: [0, 0, 0, 2] },
-        { text: `Paciente: ${pacienteNombre}`, margin: [0, 0, 0, 2] },
-        { text: `Fecha: ${fecha ? formatoFechaCorta(fecha) : ''}`, color: '#64748b', margin: [0, 0, 0, 10] },
-        {
-          table: {
-            headerRows: 1,
-            widths: ['*', 'auto', 'auto', 'auto'],
-            body,
-          },
-          layout: 'lightHorizontalLines',
-        },
-        ...(o.observaciones ? [{ text: `Observaciones: ${o.observaciones}`, margin: [0, 10, 0, 0] as [number, number, number, number] }] : []),
-      ],
-      defaultStyle: { fontSize: 9 },
+    const c = this.citaDelDocumento();
+    return {
+      empresa_nombre: empresa?.empresa_nombre,
+      empresa_logo: empresa?.empresa_logo,
+      doctor_nombre: d.doctor_nombre || c?.doctor_nombre || '',
+      especialidad,
+      paciente_nombre: c?.paciente_nombre || '',
     };
-
-    generarPdf(doc);
   }
 
-  // Agrupa los examenes de una orden por categoria del catalogo (mismo
-  // criterio que el checklist al crearla y que el PDF impreso) -- los
-  // examenes fuera del catalogo (sin examen_id) caen en un grupo aparte.
-  private agruparExamenesPorCategoria(examenes: ExamenLaboratorio[]): [string, ExamenLaboratorio[]][] {
-    const categoriaPorExamenId = new Map(this.examenesLabCatalogo().map((e) => [e.id, e.categoria_nombre || 'Otros']));
-    const grupos = new Map<string, ExamenLaboratorio[]>();
-    for (const e of examenes) {
-      const categoria = (e.examen_id && categoriaPorExamenId.get(e.examen_id)) || 'Otros examenes';
-      if (!grupos.has(categoria)) grupos.set(categoria, []);
-      grupos.get(categoria)!.push(e);
-    }
-    return [...grupos.entries()];
+  // Los paneles de Receta y Laboratorio se abren sobre la lista; si no, es la consulta.
+  private citaDelDocumento(): Cita | null {
+    return this.citaReceta() ?? this.citaLaboratorio() ?? this.citaHistoria();
   }
 
-  // Solo tiene sentido ofrecer "enviar por WhatsApp" si hay a donde
-  // mandarlo -- mismo criterio que puedeCompartirUbicacion(), pero el
-  // telefono/paciente puede venir de la cita (drawer de Laboratorio) o del
-  // paciente de la consulta (tab Laboratorios del historial).
-  puedeEnviarWhatsappLaboratorio(): boolean {
-    const c = this.citaLaboratorio();
-    const p = this.pacienteDeHistoria();
-    const telefono = c?.paciente_telefono || p?.telefono;
-    const aceptaWhatsapp = c?.paciente_acepta_whatsapp ?? p?.acepta_whatsapp;
-    return !!telefono && !!aceptaWhatsapp;
+  // ---------- Enviar una receta u orden por WhatsApp, con un enlace ----------
+  // Los enlaces vigentes del paciente, por id de la receta u orden.
+  enlaces = signal<Record<string, EnlaceDocumento>>({});
+
+  private cargarEnlaces(pacienteId: string): void {
+    this.enlaces.set({});
+    this.documentosSrv.listar(pacienteId).subscribe({
+      next: (lista) => this.enlaces.set(Object.fromEntries(lista.map((e) => [e.documento_id, e]))),
+      error: () => {}, // solo informa; sin esto igual se puede enviar
+    });
   }
 
-  // wa.me abre WhatsApp Web/app con el mensaje precargado -- no requiere
-  // API ni cuenta de WhatsApp Business (mismo mecanismo que whatsappUrl()).
-  whatsappOrdenLaboratorioUrl(o: OrdenLaboratorio): string {
-    const c = this.citaLaboratorio();
-    const p = this.pacienteDeHistoria();
-    const telefono = (c?.paciente_telefono || p?.telefono || '').replace(/\D/g, '');
-    const empresa = this.auth.empresaActiva()?.empresa_nombre;
-    const pacienteNombre = c?.paciente_nombre || p?.nombre || '';
-    const doctorNombre = o.doctor_nombre || c?.doctor_nombre || this.citaHistoria()?.doctor_nombre || '';
-    const sucursalNombre = c?.sucursal_nombre || this.citaHistoria()?.sucursal_nombre || '';
-    const fecha = o.fecha_cita || c?.fecha || o.created_at;
-    const idCorto = o.id.slice(0, 8).toUpperCase();
+  // Por que no se le puede mandar un documento por WhatsApp; '' si se puede.
+  motivoSinWhatsapp(): string {
+    const c = this.citaDelDocumento();
+    if (!this.auth.puede('historia_clinica.crear')) return 'Tu rol no puede enviar documentos';
+    if (!this.soloDigitos(c?.paciente_telefono)) return 'El paciente no tiene teléfono registrado';
+    return c?.paciente_acepta_whatsapp ? '' : 'El paciente no tiene marcado que recibe WhatsApp';
+  }
 
-    const lineas = [
-      `Hola ${pacienteNombre}, esta es tu orden de laboratorio de ${empresa}:`,
-      '',
-      `Orden: #${idCorto}`,
-      `Doctor: ${doctorNombre}`,
-      ...(sucursalNombre ? [`Sucursal: ${sucursalNombre}`] : []),
-      `Fecha: ${fecha ? formatoFechaCorta(fecha) : ''}`,
-      '',
-    ];
-    for (const [categoria, examenes] of this.agruparExamenesPorCategoria(o.examenes)) {
-      // Sin negrita (*texto*): con varias categorias en un mismo mensaje
-      // WhatsApp a veces no cierra bien cada negrita y deja asteriscos
-      // sueltos en medio de las palabras.
-      lineas.push(categoria.toUpperCase());
-      for (const e of examenes) {
-        const resultado = e.resultado ? `: ${e.resultado}${e.unidad ? ' ' + e.unidad : ''}` : '';
-        lineas.push(`- ${e.nombre_examen}${resultado}`);
-      }
-      lineas.push('');
-    }
-    if (o.observaciones) lineas.push(`Observaciones: ${o.observaciones}`);
+  enviarReceta(r: Receta): Promise<void> { return this.enviarPorWhatsapp('receta', r); }
+  enviarOrdenLaboratorio(o: OrdenLaboratorio): Promise<void> { return this.enviarPorWhatsapp('orden', o); }
 
-    return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
+  private async enviarPorWhatsapp(tipo: TipoDocumento, d: { id: string; fecha_cita?: string; doctor_nombre?: string }): Promise<void> {
+    const c = this.citaDelDocumento();
+    if (!c || this.motivoSinWhatsapp()) return;
+    const que = tipo === 'receta' ? 'la receta' : 'la orden de laboratorio';
+    if (!(await this.confirm.confirmar({
+      titulo: `¿Enviar ${que} por WhatsApp?`,
+      mensaje: `Se abre el chat de ${c.paciente_nombre} (${c.paciente_telefono}) con un enlace para verla y descargarla en PDF. Vence en 7 días y pide su fecha de nacimiento.${this.enlaces()[d.id] ? ' El enlace anterior dejará de funcionar.' : ''}`,
+      aceptar: 'Abrir WhatsApp',
+    }))) return;
+
+    // La ventana se abre ya, con el clic: despues de esperar al servidor el
+    // navegador la bloquearia.
+    const ventana = window.open('', '_blank');
+    this.documentosSrv.crear(tipo, d.id).subscribe({
+      next: (e) => {
+        this.enlaces.update((m) => ({ ...m, [d.id]: e }));
+        const vence = new Date(e.expira_en).toLocaleDateString('en-GB');
+        const texto = [
+          `Hola ${c.paciente_nombre}, aquí tienes ${que} de tu consulta del ${formatoFechaCorta(d.fecha_cita || c.fecha)} con ${d.doctor_nombre || c.doctor_nombre}:`,
+          `${location.origin}/documento#${e.token}`,
+          `Para abrirla, escribe tu fecha de nacimiento. El enlace vence el ${vence}.`,
+        ].join('\n\n');
+        const url = `https://wa.me/${this.soloDigitos(c.paciente_telefono)}?text=${encodeURIComponent(texto)}`;
+        if (ventana) {
+          ventana.opener = null;
+          ventana.location.href = url;
+        } else {
+          this.toast.advertencia('El navegador bloqueó la ventana de WhatsApp. Permite las ventanas emergentes de esta página e inténtalo de nuevo.');
+        }
+      },
+      error: (err) => {
+        ventana?.close();
+        this.toast.errorHttp(err, 'No se pudo crear el enlace');
+      },
+    });
+  }
+
+  async anularEnlace(e: EnlaceDocumento): Promise<void> {
+    if (!(await this.confirm.confirmar({
+      titulo: '¿Anular este enlace?',
+      mensaje: 'El paciente ya no podrá abrirlo. Puedes enviarle otro cuando quieras.',
+      aceptar: 'Anular',
+      peligroso: true,
+    }))) return;
+    this.documentosSrv.anular(e.id).subscribe({
+      next: () => {
+        this.enlaces.update(({ [e.documento_id]: _, ...resto }) => resto);
+        this.toast.exito('Enlace anulado.');
+      },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo anular el enlace'),
+    });
   }
 
   crearExamenGroup(e?: Partial<{ examen_id: string | null; nombre_examen: string; valor_referencia: string; resultado: string; unidad: string }>) {
@@ -2061,6 +2089,7 @@ export class CitasComponent implements OnInit {
 
   abrirLaboratorio(c: Cita): void {
     this.citaLaboratorio.set(c);
+    this.cargarEnlaces(c.paciente_id);
     this.ordenesLaboratorio.set([]);
     this.mostrarFormularioLaboratorio.set(false);
     this.laboratorioEditando.set(null);

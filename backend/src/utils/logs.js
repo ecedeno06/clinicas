@@ -23,7 +23,7 @@ const TABLA_INEXISTENTE = '42P01';
 // el super-admin de todas las clinicas y no son parte del expediente.
 const CAMPOS_VISIBLES = new Set([
   'id', 'estado', 'fecha', 'fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin',
-  'es_urgencia', 'es_domicilio', 'activo', 'rol', 'niveles', 'dias_retencion',
+  'es_urgencia', 'es_domicilio', 'es_virtual', 'activo', 'rol', 'niveles', 'dias_retencion',
 ]);
 const esVisible = (clave) => CAMPOS_VISIBLES.has(clave) || /_ids?$/.test(clave);
 // De estos no se guarda ni el largo.

@@ -1,3 +1,5 @@
+.cita-video { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+
 /* Lista de consultas (tab Consultas): no mas de 5 filas visibles, el resto
    con scroll. Alto medido con datos reales (encabezado+filtros ~82px, fila
    ~55px por el subtitulo de especialidad debajo del doctor) -- mismo patron

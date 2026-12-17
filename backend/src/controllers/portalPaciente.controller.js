@@ -3,6 +3,7 @@ const { enviarSolicitudConsentimiento, enviarSolicitudRevocacion } = require('..
 const { estadoConsentimientos } = require('../utils/consentimientosPaciente');
 const { CONSENTIMIENTOS } = require('../utils/textosLegales');
 const { tipoSangreInvalido } = require('../utils/fichaMedica');
+const { VIDEO_VIGENTE, permisoParaEntrar } = require('../utils/videollamada');
 const { ipDe } = require('../utils/intentosLogin');
 
 // Portal del rol 'paciente': a diferencia de pacientes.controller.js (uso
@@ -199,7 +200,7 @@ async function citas(req, res, next) {
               c.paciente_id, c.doctor_id,
               hc.motivo_consulta, hc.diagnostico, hc.tratamiento, hc.notas, hc.created_at,
               c.fecha as fecha_cita, c.hora_inicio as hora_cita, c.hora_fin as hora_fin_cita,
-              c.motivo as motivo_cita, c.estado, c.es_domicilio,
+              c.motivo as motivo_cita, c.estado, c.es_domicilio, c.es_virtual, ${VIDEO_VIGENTE},
               d.nombre as doctor_nombre,
               coalesce(
                 (select esp.nombre from especialidades esp where esp.id = c.especialidad_id),
@@ -241,6 +242,22 @@ async function citaPropiaAutorizada(usuarioId, citaId) {
     [usuarioId, citaId]
   );
   return !!rows[0];
+}
+
+// POST /api/portal-paciente/citas/:citaId/videollamada
+// Antes de entrar tiene que haber autorizado la consulta a distancia.
+async function entrarVideollamada(req, res, next) {
+  try {
+    if (!(await citaPropiaAutorizada(req.usuario.id, req.params.citaId))) {
+      return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    }
+    const autorizacion = (await estadoConsentimientos(await miPacienteId(req.usuario.id))).find((c) => c.documento === 'telemedicina');
+    if (autorizacion && autorizacion.estado !== 'autorizado') {
+      return res.status(403).json({ mensaje: 'Antes de entrar, autoriza la consulta a distancia.', codigo: 'falta_autorizacion' });
+    }
+    const { estado, cuerpo } = await permisoParaEntrar(req.params.citaId, 'paciente', req.usuario);
+    res.status(estado).json(cuerpo);
+  } catch (err) { next(err); }
 }
 
 // GET /api/portal-paciente/citas/:citaId/signos-vitales
@@ -439,4 +456,4 @@ async function cambiarConsentimiento(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { consentimientos, cambiarConsentimiento, perfil, actualizar, citas, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };
+module.exports = { consentimientos, cambiarConsentimiento, perfil, actualizar, citas, entrarVideollamada, signosVitalesDeCita, recetasDeCita, laboratorioDeCita, clinicas, solicitarRevocacion, solicitarConsentimiento };

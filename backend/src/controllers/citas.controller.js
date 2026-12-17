@@ -5,6 +5,7 @@ const { hayChoqueCampanaParaCita } = require('../utils/choqueCampana');
 const { enviarCorreo } = require('../utils/correo');
 const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
+const { VIDEO_VIGENTE, motivoSinVideo } = require('../utils/videollamada');
 const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
@@ -54,12 +55,14 @@ async function enviarCorreoConfirmacionCita(info) {
     `Fecha: ${formatearFechaLarga(info.fecha)}`,
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
     `Doctor: ${info.doctor_nombre}${info.especialidad_nombre ? ' (' + info.especialidad_nombre + ')' : ''}`,
-    `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
+    info.es_virtual
+      ? `Consulta a distancia, por video. Entra desde «Mis Citas» en tu portal: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/portal/citas`
+      : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
   if (info.sucursal_telefono) {
     lineas.push(`Telefono: ${info.sucursal_telefono}${info.sucursal_acepta_whatsapp ? ' (WhatsApp)' : ''}`);
   }
-  if (info.sucursal_google_maps_url) {
+  if (info.sucursal_google_maps_url && !info.es_virtual) {
     lineas.push('', `Ubicacion (Google Maps): ${info.sucursal_google_maps_url}`);
   }
   const texto = lineas.join('\n');
@@ -109,6 +112,7 @@ async function listar(req, res, next) {
                 when exists(select 1 from ordenes_laboratorio ol where ol.cita_id = c.id and ol.estado = 'cancelada') then 'cancelada'
               end) as estado_laboratorio,
               (case when p.fecha_nacimiento is not null then date_part('year', age(c.fecha, p.fecha_nacimiento))::int end) as paciente_edad,
+              ${VIDEO_VIGENTE},
               (c.estado = 'pendiente' and (c.fecha + c.hora_fin) < (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as vencida
        from citas c
        join pacientes p on p.id = c.paciente_id
@@ -210,7 +214,7 @@ async function hayChoqueDePaciente({ empresaId, pacienteId, fecha, horaInicio, h
 // POST /api/citas
 async function crear(req, res, next) {
   try {
-    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia } = req.body;
+    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia, es_virtual } = req.body;
     let { doctor_id } = req.body;
 
     // Un doctor solo puede crear citas para SI MISMO -- se ignora
@@ -227,6 +231,12 @@ async function crear(req, res, next) {
     }
     if (hora_fin <= hora_inicio) {
       return res.status(400).json({ mensaje: 'La hora de fin debe ser posterior a la hora de inicio.' });
+    }
+
+    if (es_virtual) {
+      if (es_domicilio) return res.status(400).json({ mensaje: 'Una cita a distancia no puede ser también a domicilio.' });
+      const motivoVideo = await motivoSinVideo();
+      if (motivoVideo) return res.status(400).json({ mensaje: `No se pueden dar citas a distancia. ${motivoVideo}` });
     }
 
     const paciente = await pool.query('select 1 from pacientes_empresas where paciente_id = $1 and empresa_id = $2', [paciente_id, req.empresaId]);
@@ -327,9 +337,9 @@ async function crear(req, res, next) {
 
     const log = primerEventoLog(req.usuario?.nombre, 'Cita creada');
     const { rows } = await pool.query(
-      `insert into citas (empresa_id, sucursal_id, paciente_id, doctor_id, campana_id, especialidad_id, es_domicilio, es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, coalesce($14, 'pendiente'), $15::jsonb) returning *`,
-      [req.empresaId, sucursalId, paciente_id, doctor_id, campana_id || null, especialidad_id || null, !!es_domicilio, !!es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log]
+      `insert into citas (empresa_id, sucursal_id, paciente_id, doctor_id, campana_id, especialidad_id, es_domicilio, es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, es_virtual)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, coalesce($14, 'pendiente'), $15::jsonb, $16) returning *`,
+      [req.empresaId, sucursalId, paciente_id, doctor_id, campana_id || null, especialidad_id || null, !!es_domicilio, !!es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, !!es_virtual]
     );
 
     const { rows: detalle } = await pool.query(SELECT_CITA_DETALLE, [rows[0].id]);
@@ -344,7 +354,7 @@ async function crear(req, res, next) {
 // PUT /api/citas/:id
 async function actualizar(req, res, next) {
   try {
-    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia } = req.body;
+    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual } = req.body;
 
     const actual = await pool.query('select * from citas where id = $1 and empresa_id = $2', [req.params.id, req.empresaId]);
     if (!actual.rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
@@ -423,11 +433,19 @@ async function actualizar(req, res, next) {
       nuevoEstado = 'pendiente';
     }
 
-    // Visita a domicilio y urgencia solo se pueden corregir mientras la
+    // Visita a domicilio, urgencia y a distancia solo se pueden corregir mientras la
     // cita sigue pendiente -- una vez confirmada/atendida/cancelada/etc.
     // quedan fijas (evita cambiar retroactivamente algo que ya paso).
     const esDomicilioNuevo = es_domicilio !== undefined && cita.estado === 'pendiente' ? es_domicilio : null;
     const esUrgenciaNuevo = es_urgencia !== undefined && cita.estado === 'pendiente' ? es_urgencia : null;
+    const esVirtualNuevo = es_virtual !== undefined && cita.estado === 'pendiente' ? es_virtual : null;
+    if ((esVirtualNuevo ?? cita.es_virtual) && (esDomicilioNuevo ?? cita.es_domicilio)) {
+      return res.status(400).json({ mensaje: 'Una cita a distancia no puede ser también a domicilio.' });
+    }
+    if (esVirtualNuevo && !cita.es_virtual) {
+      const motivoVideo = await motivoSinVideo();
+      if (motivoVideo) return res.status(400).json({ mensaje: `No se pueden dar citas a distancia. ${motivoVideo}` });
+    }
 
     await pool.query(
       `update citas set
@@ -439,9 +457,10 @@ async function actualizar(req, res, next) {
          observaciones = coalesce($6, observaciones),
          sucursal_id = coalesce($7, sucursal_id),
          es_domicilio = coalesce($8, es_domicilio),
-         es_urgencia = coalesce($9, es_urgencia)
+         es_urgencia = coalesce($9, es_urgencia),
+         es_virtual = coalesce($12, es_virtual)
        where id = $10 and empresa_id = $11`,
-      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId]
+      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo]
     );
 
     const eventos = [];
@@ -472,6 +491,9 @@ async function actualizar(req, res, next) {
     }
     if (esUrgenciaNuevo !== null && esUrgenciaNuevo !== cita.es_urgencia) {
       eventos.push({ nota: 'Urgencia', anterior: cita.es_urgencia ? 'Si' : 'No', nuevo: esUrgenciaNuevo ? 'Si' : 'No' });
+    }
+    if (esVirtualNuevo !== null && esVirtualNuevo !== cita.es_virtual) {
+      eventos.push({ nota: 'A distancia', anterior: cita.es_virtual ? 'Si' : 'No', nuevo: esVirtualNuevo ? 'Si' : 'No' });
     }
     // (motivo || '') !== (cita.motivo || ''): el formulario reenvia '' para
     // "sin motivo" pero en la base puede estar guardado como null -- sin

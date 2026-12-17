@@ -1,8 +1,10 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
+import { VideollamadaComponent } from '../../core/components/videollamada/videollamada.component';
 import { PortalPacienteService } from '../../core/services/portalPaciente.service';
-import { EstadoCita, HistoriaClinica, OrdenLaboratorio, PacienteAntecedente, Receta, SignosVitales } from '../../core/models/models';
+import { AccesoVideollamada, EstadoCita, HistoriaClinica, OrdenLaboratorio, PacienteAntecedente, Receta, SignosVitales } from '../../core/models/models';
 import { formatoFechaCorta } from '../../core/utils/pdf.util';
 import { formatoAmPm } from '../../core/utils/hora12.util';
 import { clasificarImc } from '../../core/utils/imc.util';
@@ -22,7 +24,7 @@ import { clasificarGlucosa } from '../../core/utils/glucosa.util';
 @Component({
   selector: 'app-citas-paciente',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, VideollamadaComponent],
   templateUrl: './citas-paciente.component.html',
   styleUrl: './citas-paciente.component.css',
 })
@@ -37,6 +39,14 @@ export class CitasPacienteComponent implements OnInit {
   historial = signal<HistoriaClinica[]>([]);
   cargandoHistorial = signal(true);
   error = signal<string | null>(null);
+
+  // Citas a distancia a las que se puede entrar, o se podra: la mas proxima primero.
+  citasPorVideo = computed(() => this.historial().filter((h) => h.video_vigente).reverse());
+  videollamada = signal<Observable<AccesoVideollamada> | null>(null);
+
+  entrarVideollamada(h: HistoriaClinica): void {
+    this.videollamada.set(this.srv.entrarVideollamada(h.cita_id!));
+  }
 
   antecedentes = signal<PacienteAntecedente[]>([]);
   alergias = signal<string | null>(null);

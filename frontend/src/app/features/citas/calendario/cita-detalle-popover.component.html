@@ -24,7 +24,7 @@
           <span class="badge badge-orange">Vencida</span>
         }
       </div>
-      <div class="text-muted text-sm">{{ c.sucursal_nombre }}</div>
+      <div class="text-muted text-sm">{{ c.sucursal_nombre }}@if (c.es_virtual) { &middot; A distancia, por video }</div>
       @if (c.paciente_telefono) {
         <div class="text-muted text-sm">{{ c.paciente_telefono }}</div>
       }
@@ -48,6 +48,13 @@
         >{{ e }}</button>
       }
     </div>
+
+    @if (puedeVideo) {
+      <button type="button" class="btn btn-accent btn-sm mt-16" style="width:100%; justify-content:center;" (click)="entrarVideo.emit(c)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10.5 7-4v11l-7-4"/></svg>
+        Entrar a la videollamada
+      </button>
+    }
 
     @if (whatsappHref) {
       <a [href]="whatsappHref" target="_blank" rel="noopener" class="btn btn-outline btn-sm mt-16" style="color:#25D366; width:100%; justify-content:center;">

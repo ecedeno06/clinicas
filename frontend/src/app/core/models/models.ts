@@ -473,6 +473,16 @@ export interface EventoCitaLog {
   nuevo?: string | null;
 }
 
+// Lo que hace falta para entrar a la videollamada de una cita; con = nombre de
+// la otra persona.
+export interface AccesoVideollamada {
+  app_id: string;
+  canal: string;
+  uid: number;
+  token: string;
+  con: string;
+}
+
 export interface Cita {
   id: string;
   empresa_id?: string;
@@ -501,6 +511,10 @@ export interface Cita {
   especialidad_nombre?: string;
   es_domicilio?: boolean;
   es_urgencia?: boolean;
+  // A distancia, por video. video_vigente (solo en los listados): todavia se
+  // puede entrar a la videollamada, o se podra cuando llegue la hora.
+  es_virtual?: boolean;
+  video_vigente?: boolean;
   fecha: string;
   hora_inicio: string;
   hora_fin: string;
@@ -548,6 +562,8 @@ export interface HistoriaClinica {
   especialidad_nombre?: string;
   sucursal_nombre?: string;
   es_domicilio?: boolean;
+  es_virtual?: boolean;
+  video_vigente?: boolean;
   tiene_receta?: boolean;
   tiene_laboratorio?: boolean;
   estado_laboratorio?: EstadoLaboratorio | null;

@@ -27,8 +27,12 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
     `Fecha: ${formatearFechaCorta(c.fecha)}`,
     `Hora: ${formatoAmPm(c.hora_inicio)}`,
     `Doctor: ${c.doctor_nombre}${c.especialidad_nombre ? ` (${c.especialidad_nombre})` : ''}`,
-    `Sucursal: ${c.sucursal_nombre}`,
   ];
+  if (c.es_virtual) {
+    lineas.push('', `Es una consulta a distancia, por video. Entra desde «Mis Citas» en tu portal: ${location.origin}/portal/citas`);
+    return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
+  }
+  lineas.push(`Sucursal: ${c.sucursal_nombre}`);
   if (c.sucursal_direccion) lineas.push(c.sucursal_direccion);
   if (c.sucursal_hora_apertura && c.sucursal_hora_cierre) {
     lineas.push(`Horario de atencion de la sucursal: ${formatoAmPm(c.sucursal_hora_apertura)} - ${formatoAmPm(c.sucursal_hora_cierre)}`);

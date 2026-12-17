@@ -71,7 +71,7 @@ const autorDe = (autor) => autor.nombre || 'Alguien';
 
 async function datosCita(citaId) {
   const { rows } = await pool.query(
-    `select c.id, c.empresa_id, c.fecha, c.hora_inicio, c.hora_fin, c.estado,
+    `select c.id, c.empresa_id, c.fecha, c.hora_inicio, c.hora_fin, c.estado, c.es_virtual,
             p.nombre as paciente_nombre, p.usuario_id as paciente_usuario_id,
             d.nombre as doctor_nombre, d.usuario_id as doctor_usuario_id,
             s.nombre as sucursal_nombre, s.zona_horaria, e.nombre as empresa_nombre
@@ -126,14 +126,14 @@ async function notificarCita(tipo, citaId, autor, datos) {
           usuarioId,
           audiencia: 'staff',
           titulo: `${evento.alStaff}: ${c.paciente_nombre}`,
-          mensaje: `${autorDe(autor)}: ${cuando} con ${c.doctor_nombre} · ${c.sucursal_nombre}`,
+          mensaje: `${autorDe(autor)}: ${cuando} con ${c.doctor_nombre} · ${c.es_virtual ? 'A distancia' : c.sucursal_nombre}`,
           enlace: eliminada ? null : enlaceCita(c),
         })),
         {
           usuarioId: c.paciente_usuario_id,
           audiencia: 'paciente',
           titulo: evento.alPaciente,
-          mensaje: `${cuando} con ${c.doctor_nombre} · ${c.empresa_nombre}, ${c.sucursal_nombre}`,
+          mensaje: `${cuando} con ${c.doctor_nombre} · ${c.empresa_nombre}, ${c.es_virtual ? 'a distancia' : c.sucursal_nombre}`,
           enlace: eliminada ? null : '/portal/citas',
         },
       ],
