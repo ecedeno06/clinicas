@@ -209,6 +209,15 @@ async function hayChoqueDeHorario({ doctorId, fecha, horaInicio, horaFin, exclui
   return !!rows[0];
 }
 
+const MENSAJE_YA_PASO = 'No se puede agendar una cita en una fecha u hora que ya pasó.';
+
+// Contra la hora de la SUCURSAL, no la del servidor (en produccion, UTC). Una
+// urgencia empieza «ahora» y se guarda minutos despues: vale hasta que termina.
+async function yaPaso({ sucursalId, fecha, horaInicio, horaFin, urgencia }) {
+  const { rows } = await pool.query('select zona_horaria from sucursales where id = $1', [sucursalId]);
+  return esFechaHoraPasada(fecha.substring(0, 10), (urgencia ? horaFin : horaInicio).substring(0, 5), rows[0]?.zona_horaria);
+}
+
 // Con estos estados el paciente ya quedo libre, aunque la hora no haya pasado:
 // tras una consulta que termino antes le puede surgir una urgencia.
 const CITA_TERMINADA = ['cancelada', 'atendida', 'no_asistio'];
@@ -326,6 +335,10 @@ async function crear(req, res, next) {
     const sucursalId = await resolverSucursal(sucursal_id, req.empresaId);
     if (!sucursalId) return res.status(400).json({ mensaje: 'La sucursal indicada no existe o no pertenece a esta clinica.' });
 
+    if (await yaPaso({ sucursalId, fecha, horaInicio: hora_inicio, horaFin: hora_fin, urgencia: es_urgencia })) {
+      return res.status(400).json({ mensaje: MENSAJE_YA_PASO });
+    }
+
     // Una cita de campana sigue siendo una cita normal (mismo insert de
     // siempre) -- solo se valida que la campana este aprobada o en_curso
     // (permite pre-agendar antes del dia del evento, una vez aprobada) y
@@ -353,16 +366,6 @@ async function crear(req, res, next) {
             mensaje: `El horario de la cita debe estar dentro del horario de la campana (${campanaHoraInicio.substring(0, 5)} - ${campanaHoraFin.substring(0, 5)}).`,
           });
         }
-      }
-
-      // No se puede agendar una cita de campana en una fecha/hora que ya
-      // paso (a diferencia de una cita normal, que si se puede reagendar
-      // libremente hacia atras si hiciera falta corregir un registro). Se
-      // compara contra la hora actual en la zona horaria DE LA SUCURSAL, no
-      // la del servidor (en produccion corre en UTC).
-      const zonaSucursal = await pool.query('select zona_horaria from sucursales where id = $1', [sucursalId]);
-      if (esFechaHoraPasada(fecha, hora_inicio, zonaSucursal.rows[0]?.zona_horaria)) {
-        return res.status(400).json({ mensaje: 'No se puede agendar una cita de campana en una fecha/hora que ya paso.' });
       }
 
       const invitado = await pool.query(
@@ -477,6 +480,17 @@ async function actualizar(req, res, next) {
       (hora_fin && hora_fin.substring(0, 5) !== cita.hora_fin.substring(0, 5));
     if (cita.estado === 'reagendar' && estado === 'reagendar' && (fechaCambio || horaCambio)) {
       nuevoEstado = 'pendiente';
+    }
+
+    // Mover una cita tampoco puede dejarla en el pasado. Si no se mueve (solo se
+    // cambia el estado o el motivo), o ya termino y se corrige el registro, si.
+    const inicioCambio = fechaCambio || (hora_inicio && hora_inicio.substring(0, 5) !== cita.hora_inicio.substring(0, 5));
+    if (inicioCambio && !CITA_TERMINADA.includes(nuevoEstado || cita.estado)
+      && await yaPaso({
+        sucursalId: sucursalId || cita.sucursal_id, fecha: fecha || fechaComoTexto(cita.fecha),
+        horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin, urgencia: urgenciaEfectiva,
+      })) {
+      return res.status(400).json({ mensaje: MENSAJE_YA_PASO });
     }
 
     // Visita a domicilio, urgencia y a distancia solo se pueden corregir mientras la

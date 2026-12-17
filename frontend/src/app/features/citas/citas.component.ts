@@ -23,7 +23,7 @@ import { clasificarGlucosa } from '../../core/utils/glucosa.util';
 import { clasificarTemperatura } from '../../core/utils/temperatura.util';
 import { combinar12, combinarHoraFin12, formatoAmPm, HORAS_12, MINUTOS_60, partes12 } from '../../core/utils/hora12.util';
 import { TIPOS_SANGRE } from '../../core/utils/fichaMedica.util';
-import { hoyISO } from '../../core/utils/fecha.util';
+import { hoyISO, yaPaso } from '../../core/utils/fecha.util';
 import { BuscadorAntecedenteComponent } from '../../core/components/buscador-antecedente/buscador-antecedente.component';
 import { BuscadorPacienteComponent } from '../../core/components/buscador-paciente/buscador-paciente.component';
 import { PacienteRapidoFormComponent } from '../../core/components/paciente-rapido-form/paciente-rapido-form.component';
@@ -1291,6 +1291,19 @@ export class CitasComponent implements OnInit {
       && v.fecha === original.fecha?.substring(0, 10)
       && v.hora_inicio === original.hora_inicio?.substring(0, 5)
       && v.hora_fin === original.hora_fin?.substring(0, 5);
+  }
+
+  readonly hoyISO = hoyISO;
+
+  // Ni una cita nueva ni una que se mueve pueden quedar en el pasado (el servidor
+  // valida lo mismo). Una urgencia empieza «ahora»: vale hasta que termina.
+  horaPasada(): boolean {
+    const v = this.form.getRawValue();
+    const original = this.editando();
+    if (!v.fecha || !v.hora_inicio || !v.hora_fin) return false;
+    if (original && (['atendida', 'cancelada', 'no_asistio'].includes(v.estado!)
+      || (v.fecha === original.fecha.substring(0, 10) && v.hora_inicio === original.hora_inicio.substring(0, 5)))) return false;
+    return yaPaso(v.fecha, v.es_urgencia ? v.hora_fin : v.hora_inicio);
   }
 
   // Solo bloquea Guardar cuando el doctor SI tiene un horario configurado

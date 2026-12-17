@@ -17,6 +17,7 @@ import {
   posicionBloque,
   redondearInicioDisponible,
 } from './calendario.util';
+import { hoyISO, yaPaso } from '../../../core/utils/fecha.util';
 import { ToastService } from '../../../core/services/toast.service';
 
 export interface CeldaVaciaClick {
@@ -65,6 +66,8 @@ export class CalendarioDiaComponent {
 
   @Input() set citas(v: Cita[]) { this._citas.set(v ?? []); }
   get citas(): Cita[] { return this._citas(); }
+  // Dia mostrado: las horas que ya pasaron no admiten citas.
+  @Input() fecha = hoyISO();
   @Input() set doctores(v: Doctor[]) { this._doctores.set(v ?? []); }
   get doctores(): Doctor[] { return this._doctores(); }
   // Disponibilidad de cada doctor visible para el dia mostrado (una
@@ -183,6 +186,14 @@ export class CalendarioDiaComponent {
     });
   });
 
+  // Alto de la franja que ya paso: nada, hasta la hora actual, o el dia entero.
+  altoPasado(): number {
+    const { inicioMin, finMin } = this.eje();
+    const d = new Date();
+    const hasta = this.fecha < hoyISO() ? finMin : this.fecha > hoyISO() ? inicioMin : d.getHours() * 60 + d.getMinutes();
+    return Math.max(0, Math.min(hasta, finMin) - inicioMin) * PX_POR_MINUTO;
+  }
+
   topDeMarca(minutos: number): number {
     return (minutos - this.eje().inicioMin) * PX_POR_MINUTO + PADDING_VERTICAL;
   }
@@ -190,6 +201,13 @@ export class CalendarioDiaComponent {
   onCitaClick(cita: Cita, event: MouseEvent): void {
     event.stopPropagation();
     this.citaClick.emit({ cita, origen: event.currentTarget as HTMLElement });
+  }
+
+  // Las horas libres tampoco incluyen las que ya pasaron: se dice cual de las dos es.
+  private motivoNoDisponible(minutos: number): string {
+    return yaPaso(this.fecha, minutosAHora(Math.floor(minutos)))
+      ? 'Esa hora ya pasó: elige una más adelante.'
+      : 'Este doctor no atiende en este horario segun su horario configurado.';
   }
 
   onCeldaVaciaClick(doctorId: string, event: MouseEvent): void {
@@ -205,7 +223,12 @@ export class CalendarioDiaComponent {
     const libres = this.rangosLibresPorDoctor().get(doctorId) ?? null;
     const inicioRedondeado = redondearInicioDisponible(minutosClickeados, PASO_SLOT_MIN, libres, PASO_SLOT_MIN);
     if (inicioRedondeado === null) {
-      this.toast.advertencia('Este doctor no atiende en este horario segun su horario configurado.');
+      this.toast.advertencia(this.motivoNoDisponible(minutosClickeados));
+      return;
+    }
+
+    if (yaPaso(this.fecha, minutosAHora(inicioRedondeado))) {
+      this.toast.advertencia('Esa hora ya pasó: elige una más adelante.');
       return;
     }
 
@@ -266,11 +289,16 @@ export class CalendarioDiaComponent {
       // muestra) porque todavia esta cerrando la operacion de drag-and-drop
       // -- diferirlo al siguiente tick asegura que si se vea, en vez de que
       // la cita solo "regrese" a su lugar sin ninguna explicacion.
-      setTimeout(() => this.toast.advertencia('Este doctor no atiende en este horario segun su horario configurado.'));
+      setTimeout(() => this.toast.advertencia(this.motivoNoDisponible(minutosSoltado)));
       return;
     }
 
     if (inicioRedondeado === minutosDesdeMedianoche(cita.hora_inicio)) return; // solto en el mismo lugar
+
+    if (yaPaso(this.fecha, minutosAHora(inicioRedondeado))) {
+      setTimeout(() => this.toast.advertencia('Esa hora ya pasó: elige una más adelante.'));
+      return;
+    }
 
     const fin = inicioRedondeado + duracionMin;
     this.citaMovida.emit({ cita, hora_inicio: minutosAHora(inicioRedondeado), hora_fin: minutosAHora(fin) });

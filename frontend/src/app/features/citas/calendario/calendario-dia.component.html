@@ -44,6 +44,9 @@
           @for (s of col.sombreado; track s.top) {
             <div class="cal-dia-sombreado" [style.top.px]="s.top" [style.height.px]="s.height" title="Fuera del horario configurado del doctor"></div>
           }
+          @if (altoPasado(); as alto) {
+            <div class="cal-dia-sombreado cal-dia-pasado" [style.top.px]="topDeMarca(eje().inicioMin)" [style.height.px]="alto" title="Esta hora ya pasó"></div>
+          }
           @for (b of col.bloques; track b.cita.id) {
             <button
               type="button"

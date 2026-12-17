@@ -21,7 +21,7 @@
         [class.seleccionado]="dia.fecha === fechaSeleccionada"
         [class.con-citas]="tieneCitas(dia.fecha)"
         [class.en-rango]="enRango(dia.fecha)"
-        [disabled]="deshabilitado"
+        [disabled]="deshabilitado || dia.fecha < minimo"
         [attr.aria-pressed]="dia.fecha === fechaSeleccionada"
         (click)="elegir(dia.fecha)"
       >

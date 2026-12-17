@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Cita } from '../../../core/models/models';
-import { hoyISO } from '../../../core/utils/fecha.util';
+import { hoyISO, yaPaso } from '../../../core/utils/fecha.util';
 import { formatoAmPm } from '../../../core/utils/hora12.util';
 import { colorEstadoCita, estadoEfectivo, etiquetaHora, minutosDesdeMedianoche, minutosAHora } from './calendario.util';
 
@@ -93,8 +93,10 @@ export class CalendarioSemanaComponent implements OnChanges {
     return this.conteoPorDia.get(fecha) ?? 0;
   }
 
-  esPasado(fecha: string): boolean {
-    return fecha < this.hoy;
+  // La primera media hora de la celda que todavia no pasa: a las 10:20, la de las
+  // 10:00 ofrece las 10:30. null = toda la celda ya paso y no se puede agendar.
+  huecoLibre(fecha: string, minutos: number): number | null {
+    return [minutos, minutos + 30].find((m) => !yaPaso(fecha, minutosAHora(m))) ?? null;
   }
 
   apellidoDoctor(nombre: string | undefined): string {
@@ -108,7 +110,8 @@ export class CalendarioSemanaComponent implements OnChanges {
   }
 
   clicCelda(fecha: string, minutos: number): void {
-    if (!this.puedeCrear || this.esPasado(fecha)) return;
-    this.celdaClick.emit({ fecha, hora_inicio: minutosAHora(minutos), hora_fin: minutosAHora(minutos + 30) });
+    const inicio = this.huecoLibre(fecha, minutos);
+    if (!this.puedeCrear || inicio === null) return;
+    this.celdaClick.emit({ fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + 30) });
   }
 }

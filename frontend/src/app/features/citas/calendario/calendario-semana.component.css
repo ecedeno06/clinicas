@@ -43,7 +43,7 @@
 }
 .sem-celda:hover .sem-agendar { opacity: 1; }
 .sem-celda.sem-hoy { background: color-mix(in srgb, var(--teal-500) 5%, transparent); }
-.sem-celda.sem-pasado { cursor: default; }
+.sem-celda.sem-pasado { cursor: not-allowed; background: repeating-linear-gradient(135deg, var(--slate-100), var(--slate-100) 6px, transparent 6px, transparent 12px); }
 .sem-agendar {
   margin: auto;
   font-size: 11px; font-weight: 600;

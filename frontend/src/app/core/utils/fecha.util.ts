@@ -14,6 +14,13 @@ export function hoyISO(): string {
   return `${anio}-${mes}-${dia}`;
 }
 
+// Si esa fecha (YYYY-MM-DD) y hora (HH:mm) ya pasaron, segun el reloj local.
+export function yaPaso(fecha: string, hora: string): boolean {
+  const d = new Date();
+  const ahora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${fecha}T${hora}` <= `${hoyISO()}T${ahora}`;
+}
+
 // "Hace N dias" (fecha LOCAL, mismo criterio que hoyISO) -- para
 // defaults de filtros de rango como el de Auditoria.
 export function haceDiasISO(dias: number): string {

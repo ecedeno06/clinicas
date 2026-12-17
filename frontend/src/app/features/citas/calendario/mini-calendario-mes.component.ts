@@ -22,6 +22,8 @@ export class MiniCalendarioMesComponent implements OnChanges {
   // Formulario de cita: fecha fijada por una campana (se puede mirar otros
   // meses, pero no elegir dia).
   @Input() deshabilitado = false;
+  // Los dias anteriores a este no se pueden elegir.
+  @Input() minimo = '';
   // Celdas bajas y sin las semanas finales que son enteras del mes siguiente.
   @Input() compacto = false;
   @Output() fechaElegida = new EventEmitter<string>();

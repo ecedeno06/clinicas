@@ -191,6 +191,7 @@
           ></app-calendario-semana>
         } @else {
           <app-calendario-dia
+            [fecha]="fechaCalendario()"
             [citas]="citasCalendarioFiltradas()"
             [doctores]="doctoresVisiblesCalendario()"
             [disponibilidadPorDoctor]="disponibilidadCalendarioPorDoctor()"
@@ -470,6 +471,7 @@
                 <app-mini-calendario-mes
                   [fechaSeleccionada]="fechaFormulario()"
                   [compacto]="true"
+                  [minimo]="hoyISO()"
                   [deshabilitado]="!!form.get('fecha')?.disabled"
                   (fechaElegida)="elegirFecha($event)"
                 ></app-mini-calendario-mes>
@@ -797,12 +799,15 @@
               }
             </dl>
 
+            @if (horaPasada()) {
+              <div class="error-text" role="alert">Esa hora ya pasó: elige una más adelante.</div>
+            }
             @if (errorGuardar()) {
               <div class="error-text">{{ errorGuardar() }}</div>
             }
 
             <div class="bento-acciones">
-              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || sinDisponibilidad()">&#10003; {{ editando() ? 'Guardar cambios' : 'Confirmar y guardar cita' }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || sinDisponibilidad() || horaPasada()">&#10003; {{ editando() ? 'Guardar cambios' : 'Confirmar y guardar cita' }}</button>
               <button type="button" class="btn btn-outline" (click)="cerrarPanel()">Cancelar</button>
             </div>
           </section>

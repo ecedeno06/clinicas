@@ -300,7 +300,7 @@ const GUIA: SeccionGuia[] = [
           'Entra a «Citas» y pulsa «+ Nueva cita».',
           'Paso 1: elige la fecha en el calendario y busca al paciente.',
           'Paso 2: elige la sucursal y el doctor. Los que salen en gris no atienden ese día.',
-          'Paso 3: elige la hora y escribe el motivo.',
+          'Paso 3: elige la hora y escribe el motivo. No se puede agendar en una fecha u hora que ya pasó.',
           'Revisa el resumen y pulsa «Confirmar y guardar cita».',
         ],
         consejos: [
