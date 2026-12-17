@@ -510,6 +510,8 @@ export interface Cita {
   paciente_id: string;
   paciente_nombre?: string;
   paciente_edad?: number | null;
+  // MM-DD, solo en los listados.
+  paciente_cumple?: string | null;
   paciente_telefono?: string | null;
   paciente_acepta_whatsapp?: boolean;
   paciente_foto?: string | null;

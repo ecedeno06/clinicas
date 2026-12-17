@@ -132,6 +132,7 @@ async function listar(req, res, next) {
                 when exists(select 1 from ordenes_laboratorio ol where ol.cita_id = c.id and ol.estado = 'cancelada') then 'cancelada'
               end) as estado_laboratorio,
               (case when p.fecha_nacimiento is not null then date_part('year', age(c.fecha, p.fecha_nacimiento))::int end) as paciente_edad,
+              to_char(p.fecha_nacimiento, 'MM-DD') as paciente_cumple,
               ${VIDEO_VIGENTE}, ${ENLACE_VIDEO}, ${DATOS_VISITA},
               (c.estado = 'pendiente' and (c.fecha + c.hora_fin) < (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as vencida
        from citas c

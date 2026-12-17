@@ -1,0 +1,51 @@
+<section class="graficos" aria-label="Gráficos de citas. Pulsa un elemento para filtrar la lista.">
+  <div class="tarjeta">
+    <h2>Citas por estado</h2>
+    <ul>
+      @for (e of porEstado(); track e.estado) {
+        <li>
+          <button type="button" class="fila" [title]="e.detalle" [attr.aria-label]="e.detalle" [attr.aria-pressed]="estado() === e.estado"
+            [disabled]="!e.n && estado() !== e.estado" (click)="estadoElegido.emit(estado() === e.estado ? '' : e.estado)">
+            <span class="nom estado">{{ e.nombre }}</span>
+            <span class="pista"><span class="barra" [class]="'c-' + e.color" [style.width.%]="e.pct"></span></span>
+            <span class="val">{{ e.n }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Pacientes más frecuentes <span class="nota">Top 10</span></h2>
+    <ol class="top">
+      @for (p of top(); track p.id) {
+        <li>
+          <button type="button" class="fila" [title]="p.detalle" [attr.aria-label]="p.detalle" [attr.aria-pressed]="pacienteId() === p.id" (click)="elegirPaciente(p)">
+            <span class="puesto">{{ $index + 1 }}</span>
+            <span class="nom">{{ p.nombre }}</span>
+            <span class="pista"><span class="barra c-teal" [style.width.%]="p.pct"></span></span>
+            <span class="val">{{ p.n }}</span>
+          </button>
+        </li>
+      } @empty { <li class="vacio">No hay citas con estos filtros.</li> }
+    </ol>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Cumpleaños</h2>
+    <div class="chips">
+      <button type="button" class="chip" [attr.aria-pressed]="cumple() === 'hoy'" [disabled]="!cumplenHoy() && cumple() !== 'hoy'" (click)="cumpleElegido.emit(cumple() === 'hoy' ? '' : 'hoy')">Hoy <strong>{{ cumplenHoy() }}</strong></button>
+      <button type="button" class="chip" [attr.aria-pressed]="cumple() === 'mes'" [disabled]="!cumpleaneros().length && cumple() !== 'mes'" (click)="cumpleElegido.emit(cumple() === 'mes' ? '' : 'mes')">En {{ mes() }} <strong>{{ cumpleaneros().length }}</strong></button>
+    </div>
+    <ul class="cumples">
+      @for (p of cumpleaneros(); track p.id) {
+        <li>
+          <button type="button" class="fila" [attr.aria-label]="p.nombre + ', cumple el ' + p.dia + ' de ' + mes()" [attr.aria-pressed]="pacienteId() === p.id" (click)="elegirPaciente(p)">
+            <span class="dia" [class.hoy]="p.hoy">{{ p.hoy ? 'Hoy' : p.dia }}</span>
+            <span class="nom">{{ p.nombre }}</span>
+          </button>
+        </li>
+      } @empty { <li class="vacio">Ningún paciente de estas citas cumple años en {{ mes() }}.</li> }
+    </ul>
+  </div>
+</section>

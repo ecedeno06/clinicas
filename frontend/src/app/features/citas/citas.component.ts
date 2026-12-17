@@ -40,6 +40,7 @@ import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario
 import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { CitasIndicadoresComponent, FiltroCumple, PacienteElegido, cumpleEn } from './indicadores/citas-indicadores.component';
 import { SolicitudCita, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
 import { VisitasService } from '../../core/services/visitas.service';
 import { LugarElegido, LugarVisitaComponent } from './lugar-visita/lugar-visita.component';
@@ -53,6 +54,7 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
   selector: 'app-citas',
   standalone: true,
   imports: [
+    CitasIndicadoresComponent,
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
@@ -366,6 +368,29 @@ export class CitasComponent implements OnInit {
   filtroSucursal = signal('');
   filtroCampana = signal('');
   filtroEstado = signal('');
+  // Desde los graficos: el paciente exacto (el campo de texto busca por nombre) y los cumpleaños.
+  filtroPacienteId = signal<string | null>(null);
+  filtroCumple = signal<FiltroCumple>('');
+
+  graficosVisibles = signal(localStorage.getItem('clinica_citas_graficos') !== 'ocultos');
+
+  alternarGraficos(): void {
+    const ver = !this.graficosVisibles();
+    this.graficosVisibles.set(ver);
+    // El filtro de cumpleaños solo se ve en su grafico.
+    if (!ver) this.filtroCumple.set('');
+    localStorage.setItem('clinica_citas_graficos', ver ? 'visibles' : 'ocultos');
+  }
+
+  buscarPaciente(texto: string): void {
+    this.filtroPaciente.set(texto);
+    this.filtroPacienteId.set(null);
+  }
+
+  elegirPacienteGrafico(p: PacienteElegido | null): void {
+    this.filtroPaciente.set(p?.nombre ?? '');
+    this.filtroPacienteId.set(p?.id ?? null);
+  }
 
   // Selector rapido en el encabezado de la Lista: "Todas" (default, sin
   // acotar por fecha) o "Rango de fechas" (desde/hasta, ambos inclusive --
@@ -387,11 +412,12 @@ export class CitasComponent implements OnInit {
   sinFicha = signal(false);
   filtroDoctorBloqueado = computed(() => this.auth.usuario()?.rol === 'doctor');
 
-  hayFiltros = computed(() => !!(this.filtroFecha() || this.filtroPaciente() || (!this.filtroDoctorBloqueado() && this.filtroDoctor()) || this.filtroSucursal() || this.filtroCampana() || this.filtroEstado()));
+  hayFiltros = computed(() => !!(this.filtroFecha() || this.filtroPaciente() || (!this.filtroDoctorBloqueado() && this.filtroDoctor()) || this.filtroSucursal() || this.filtroCampana() || this.filtroEstado() || this.filtroCumple()));
 
   limpiarFiltros(): void {
     this.filtroFecha.set('');
-    this.filtroPaciente.set('');
+    this.buscarPaciente('');
+    this.filtroCumple.set('');
     if (!this.filtroDoctorBloqueado()) this.filtroDoctor.set('');
     this.filtroSucursal.set('');
     this.filtroCampana.set('');
@@ -717,13 +743,23 @@ export class CitasComponent implements OnInit {
   abrirRecetasDesdePopover(c: Cita): void { this.cerrarPopover(); this.abrirRecetas(c); }
   abrirLaboratorioDesdePopover(c: Cita): void { this.cerrarPopover(); this.abrirLaboratorio(c); }
 
-  citasFiltradas = computed(() => {
+  citasFiltradas = computed(() => this.filtrarLista());
+  citasGraficoEstado = computed(() => this.filtrarLista('estado'));
+  citasGraficoPacientes = computed(() => this.filtrarLista('paciente'));
+  citasGraficoCumple = computed(() => this.filtrarLista('cumple'));
+
+  // sin: el grafico que las pide, para no aplicarle su propio filtro.
+  private filtrarLista(sin?: 'estado' | 'paciente' | 'cumple'): Cita[] {
     const fecha = this.filtroFecha(); // aaaa-mm-dd
-    const paciente = this.filtroPaciente().trim().toLowerCase();
+    // La tarjeta de cumpleaños tambien elige pacientes.
+    const conPaciente = sin !== 'paciente' && sin !== 'cumple';
+    const paciente = conPaciente ? this.filtroPaciente().trim().toLowerCase() : '';
+    const pacienteId = conPaciente ? this.filtroPacienteId() : null;
+    const cumple = sin === 'cumple' ? '' : this.filtroCumple();
     const doctor = this.filtroDoctor();
     const sucursal = this.filtroSucursal();
     const campana = this.filtroCampana();
-    const estado = this.filtroEstado();
+    const estado = sin === 'estado' ? '' : this.filtroEstado();
     const modoFecha = this.filtroFechaModo();
     const desde = this.fechaListaDesde();
     const hasta = this.fechaListaHasta();
@@ -734,14 +770,15 @@ export class CitasComponent implements OnInit {
         if (fechaCita < desde || fechaCita > hasta) return false;
       }
       if (fecha && c.fecha.substring(0, 10) !== fecha) return false;
-      if (paciente && !(c.paciente_nombre ?? '').toLowerCase().includes(paciente)) return false;
+      if (pacienteId ? c.paciente_id !== pacienteId : paciente && !(c.paciente_nombre ?? '').toLowerCase().includes(paciente)) return false;
       if (doctor && c.doctor_nombre !== doctor) return false;
       if (sucursal && c.sucursal_nombre !== sucursal) return false;
       if (campana && (c.campana_nombre || 'Normal') !== campana) return false;
       if (estado && estadoEfectivo(c) !== estado) return false;
+      if (cumple && !cumpleEn(c, cumple)) return false;
       return true;
     });
-  });
+  }
 
   kpisLista = computed(() => {
     const lista = this.citasFiltradas();
@@ -964,7 +1001,7 @@ export class CitasComponent implements OnInit {
     // El enlace trae dd/mm/aaaa; el campo de fecha usa aaaa-mm-dd.
     if (params.get('fecha')) this.filtroFecha.set(params.get('fecha')!.split('/').reverse().join('-'));
     this.filtroFechaModo.set('todas');
-    if (params.get('paciente')) this.filtroPaciente.set(params.get('paciente')!);
+    if (params.get('paciente')) this.buscarPaciente(params.get('paciente')!);
     if (params.get('doctor') && !this.filtroDoctorBloqueado()) this.filtroDoctor.set(params.get('doctor')!);
     if (params.get('sucursal')) this.filtroSucursal.set(params.get('sucursal')!);
     if (params.get('estado')) this.filtroEstado.set(params.get('estado')!);
