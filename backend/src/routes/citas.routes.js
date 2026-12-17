@@ -7,7 +7,11 @@ const laboratorioCtrl = require('../controllers/laboratorio.controller');
 const videollamadaCtrl = require('../controllers/videollamada.controller');
 const visitaCtrl = require('../controllers/visitaDomicilio.controller');
 const { requireAuth, requireEmpresa, requirePermiso } = require('../middleware/auth');
+const { soloCitaPropia } = require('../middleware/citaPropia');
 const { registrarAcceso } = require('../utils/accesosFicha');
+
+// Leer queda abierto a toda la clinica; escribir, solo en la cita propia.
+const citaPropia = soloCitaPropia('cita', 'citaId');
 
 // Router de gestion clinica (staff): el rol 'paciente' no accede aqui.
 router.use(requireAuth, requireEmpresa);
@@ -25,7 +29,7 @@ router.delete('/:id', requirePermiso('citas.eliminar'), ctrl.eliminar);
 // Videollamada de una cita virtual. El controller exige ademas ser el doctor de la cita.
 router.get('/videollamada/disponible', requirePermiso('citas.ver'), videollamadaCtrl.disponible);
 router.get('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.estado);
-router.post('/:citaId/videollamada/enlace', requirePermiso('citas.editar'), videollamadaCtrl.renovarEnlace);
+router.post('/:citaId/videollamada/enlace', requirePermiso('citas.editar'), citaPropia, videollamadaCtrl.renovarEnlace);
 router.post('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.entrar);
 
 // Visita a domicilio: el lugar y el viaje del doctor.
@@ -40,23 +44,23 @@ router.post('/:citaId/visita/ubicacion', deSuDoctor, visitaCtrl.ubicacion);
 
 // Historia clinica de una cita puntual: confidencial, solo admin y doctor.
 router.get('/:citaId/historia', requirePermiso('historia_clinica.ver'), registrarAcceso('consulta', 'cita'), historiaCtrl.obtenerPorCita);
-router.post('/:citaId/historia', requirePermiso('historia_clinica.crear'), historiaCtrl.crear);
-router.put('/:citaId/historia', requirePermiso('historia_clinica.editar'), historiaCtrl.actualizar);
+router.post('/:citaId/historia', requirePermiso('historia_clinica.crear'), citaPropia, historiaCtrl.crear);
+router.put('/:citaId/historia', requirePermiso('historia_clinica.editar'), citaPropia, historiaCtrl.actualizar);
 
 // Signos vitales de una cita puntual: los toma recepcion/enfermeria al llegar
 // el paciente, independiente de si el doctor ya creo la historia clinica.
 router.get('/:citaId/signos-vitales', requirePermiso('signos_vitales.ver'), registrarAcceso('signos', 'cita'), signosVitalesCtrl.obtenerPorCita);
-router.post('/:citaId/signos-vitales', requirePermiso('signos_vitales.crear'), signosVitalesCtrl.crear);
-router.put('/:citaId/signos-vitales', requirePermiso('signos_vitales.editar'), signosVitalesCtrl.actualizar);
+router.post('/:citaId/signos-vitales', requirePermiso('signos_vitales.crear'), citaPropia, signosVitalesCtrl.crear);
+router.put('/:citaId/signos-vitales', requirePermiso('signos_vitales.editar'), citaPropia, signosVitalesCtrl.actualizar);
 
 // Recetas de una cita puntual: confidencial, solo admin y doctor (igual que
 // la historia clinica). Una cita puede tener varias recetas.
 router.get('/:citaId/recetas', requirePermiso('historia_clinica.ver'), registrarAcceso('recetas', 'cita'), recetasCtrl.listarPorCita);
-router.post('/:citaId/recetas', requirePermiso('historia_clinica.crear'), recetasCtrl.crear);
+router.post('/:citaId/recetas', requirePermiso('historia_clinica.crear'), citaPropia, recetasCtrl.crear);
 
 // Ordenes de laboratorio de una cita puntual: confidencial, solo admin y
 // doctor (igual que recetas). Una cita puede tener varias ordenes.
 router.get('/:citaId/laboratorio', requirePermiso('historia_clinica.ver'), registrarAcceso('laboratorio', 'cita'), laboratorioCtrl.listarPorCita);
-router.post('/:citaId/laboratorio', requirePermiso('historia_clinica.crear'), laboratorioCtrl.crear);
+router.post('/:citaId/laboratorio', requirePermiso('historia_clinica.crear'), citaPropia, laboratorioCtrl.crear);
 
 module.exports = router;
