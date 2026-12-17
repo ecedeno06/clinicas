@@ -2,6 +2,7 @@ const { pool } = require('../config/db');
 const { formatoAmPm } = require('./formatoFecha');
 const { esFechaHoraPasada } = require('./zonaHoraria');
 const { TABLA_INEXISTENTE } = require('./logs');
+const { videollamadasPorRecordar } = require('./videollamada');
 
 // Notificaciones dentro de la app (campanita y avisos fijos). Se crean como
 // efecto de otra accion y se disparan SIN await: si fallan, la accion no se
@@ -14,7 +15,7 @@ const { TABLA_INEXISTENTE } = require('./logs');
 // Tipos que ademas salen como aviso fijo en pantalla, hasta que el
 // usuario los cierre o los abra: lo que cambia la agenda o espera una accion.
 const TIPOS_AVISO = [
-  'cita_urgente', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
+  'cita_urgente', 'videollamada_por_empezar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
   'laboratorio_listo', 'campana_por_aprobar', 'campana_invitacion',
 ];
 
@@ -138,6 +139,30 @@ async function notificarCita(tipo, citaId, autor, datos) {
         },
       ],
     });
+  } catch (err) { fallaNotificacion(tipo, err); }
+}
+
+// Recordatorio de las citas a distancia, 5 minutos antes. Se crea cuando el
+// doctor consulta su campanita (cada 30 s): no depende de una tarea programada,
+// que no correria con el servidor dormido.
+async function recordarVideollamadas(usuarioId, empresaId) {
+  const tipo = 'videollamada_por_empezar';
+  try {
+    for (const id of await videollamadasPorRecordar(usuarioId, empresaId)) {
+      const c = await datosCita(id);
+      await crear({
+        empresaId,
+        tipo,
+        citaId: id,
+        destinos: [{
+          usuarioId,
+          audiencia: 'staff',
+          titulo: `Videollamada a las ${formatoAmPm(c.hora_inicio)}: ${c.paciente_nombre}`,
+          mensaje: 'Tu cita a distancia está por empezar. Ya puedes entrar.',
+          enlace: enlaceCita(c),
+        }],
+      });
+    }
   } catch (err) { fallaNotificacion(tipo, err); }
 }
 
@@ -284,6 +309,6 @@ async function notificarConsentimiento(registro, respuesta) {
 }
 
 module.exports = {
-  TIPOS_AVISO, datosCita, notificarCita, tipoPorCambio, notificarLaboratorio,
+  TIPOS_AVISO, datosCita, notificarCita, recordarVideollamadas, tipoPorCambio, notificarLaboratorio,
   notificarEstadoCampana, notificarInvitacionCampana, notificarRespuestaDoctor, notificarConsentimiento,
 };

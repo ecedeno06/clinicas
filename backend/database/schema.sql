@@ -1148,7 +1148,9 @@ create table if not exists enlaces_video (
     token       text not null unique,
     intentos    integer not null default 0,
     abierto_en  timestamptz,
-    created_at  timestamptz not null default now()
+    created_at  timestamptz not null default now(),
+    -- Hora de la cita de la que ya se le recordo al doctor (un aviso por horario).
+    recordado_para timestamp
 );
 
 -- ---------------------------------------------------------

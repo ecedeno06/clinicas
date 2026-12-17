@@ -336,7 +336,7 @@ const GUIA: SeccionGuia[] = [
           'Revisa la pestaña «Antecedentes»: alergias, tipo de sangre y medicación actual. Si algo cambió, pulsa «Editar datos médicos».',
           'En la pestaña «Consulta», escribe el motivo, el diagnóstico, el tratamiento y tus notas.',
           'Pulsa «Registrar consulta».',
-          'Si la cita es a distancia, pulsa «Entrar a la videollamada» (el botón de la cámara en la lista): queda en una esquina y puedes seguir escribiendo.',
+          'Si la cita es a distancia, pulsa «Entrar a la videollamada» (el botón de la cámara en la lista): queda en una esquina y puedes seguir escribiendo. Cinco minutos antes te avisa la campanita.',
           'Al terminar, pulsa «Finalizar consulta». Si había videollamada, se cierra para los dos y ya no se puede volver a entrar. Con «Imprimir resumen» obtienes el PDF para el paciente.',
         ],
         imagenes: [img('consulta', 'Consulta médica.')],

@@ -1,5 +1,5 @@
 const { pool } = require('../config/db');
-const { TIPOS_AVISO } = require('../utils/notificaciones');
+const { TIPOS_AVISO, recordarVideollamadas } = require('../utils/notificaciones');
 const { TABLA_INEXISTENTE } = require('../utils/logs');
 
 // Campanita y avisos fijos. Todo acotado al usuario de la sesion: nadie ve ni
@@ -23,6 +23,7 @@ function deLaSesion(req) {
 // Una sola peticion periodica sirve a la campanita y a los avisos fijos.
 async function listar(req, res, next) {
   try {
+    if (req.usuario.rol !== 'paciente' && req.usuario.empresa_id) await recordarVideollamadas(req.usuario.id, req.usuario.empresa_id);
     const { where, valores } = deLaSesion(req);
     const desde = `from notificaciones n join empresas e on e.id = n.empresa_id where ${where}`;
     const [lista, conteo, avisos] = await Promise.all([

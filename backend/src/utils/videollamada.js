@@ -20,6 +20,8 @@ const NOTA = { doctor: 'El doctor entró a la videollamada', paciente: 'El pacie
 
 // Finalizada la consulta (atendida) ya no se vuelve a entrar.
 const SIN_VIDEO = ['atendida', 'cancelada', 'no_asistio', 'reagendar'];
+// Cuanto antes se le recuerda al doctor.
+const RECORDAR_MIN = 5;
 const AHORA = "(now() at time zone coalesce(s.zona_horaria, 'America/Panama'))";
 const CIERRE = `(c.fecha + c.hora_fin + interval '${DESPUES_MIN} minutes')`;
 
@@ -104,6 +106,27 @@ async function estadoSala(citaId) {
   return { activa: c.video_vigente, estado: c.estado };
 }
 
+// Citas a distancia de este doctor que estan por empezar (o ya empezaron) y de
+// las que no se le ha avisado; las deja marcadas. Las urgencias ya avisan al
+// crearse, y si ya entro a la llamada no hace falta.
+async function videollamadasPorRecordar(usuarioId, empresaId) {
+  const { rows } = await pool.query(
+    `update enlaces_video ev set recordado_para = c.fecha + c.hora_inicio
+     from citas c
+     join doctores d on d.id = c.doctor_id
+     join sucursales s on s.id = c.sucursal_id
+     where ev.cita_id = c.id and d.usuario_id = $1 and c.empresa_id = $2
+       and c.es_virtual and not c.es_urgencia and c.estado in ('pendiente', 'confirmada')
+       and ${AHORA} >= c.fecha + c.hora_inicio - interval '${RECORDAR_MIN} minutes' and ${AHORA} < c.fecha + c.hora_fin
+       and ev.recordado_para is distinct from c.fecha + c.hora_inicio
+       and not c.log @> $3::jsonb
+     returning c.id`,
+    [usuarioId, empresaId, JSON.stringify([{ nota: NOTA.doctor }])]
+  );
+  return rows.map((r) => r.id);
+}
+
 module.exports = {
+  videollamadasPorRecordar,
   ADMITE_VIDEO, VIDEO_VIGENTE, FALTAN, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo, permisoParaEntrar, estadoSala,
 };
