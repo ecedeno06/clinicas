@@ -10,6 +10,7 @@ import { SelectorFotoComponent } from '../../core/components/selector-foto/selec
 import { InactividadComponent } from '../../core/components/inactividad/inactividad.component';
 import { CampanitaComponent } from '../../core/components/campanita/campanita.component';
 import { AvisosFijosComponent } from '../../core/components/avisos-fijos/avisos-fijos.component';
+import { PanelVisitaComponent } from '../../core/components/panel-visita/panel-visita.component';
 import { NotificacionesService } from '../../core/services/notificaciones.service';
 import { AceptarLegalesComponent } from '../../core/components/aceptar-legales/aceptar-legales.component';
 import { SeguridadComponent } from '../seguridad/seguridad.component';
@@ -25,7 +26,7 @@ const SIDEBAR_STORAGE_KEY = 'clinica_sidebar_colapsado';
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, SelectorFotoComponent, InactividadComponent, CampanitaComponent, AvisosFijosComponent, AceptarLegalesComponent, SeguridadComponent, PasswordChecklistComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterOutlet, RouterLink, RouterLinkActive, SelectorFotoComponent, InactividadComponent, CampanitaComponent, AvisosFijosComponent, PanelVisitaComponent, AceptarLegalesComponent, SeguridadComponent, PasswordChecklistComponent],
   templateUrl: './layout.component.html',
   styleUrl: './layout.component.css',
 })

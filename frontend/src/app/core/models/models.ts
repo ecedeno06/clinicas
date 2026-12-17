@@ -528,6 +528,13 @@ export interface Cita {
   enlace_video?: string | null;
   enlace_video_abierto?: string | null;
   enlace_video_bloqueado?: boolean;
+  // A domicilio: visita_lugar null = falta saber donde. enlace_visita: el del
+  // paciente (/m/<token>), para confirmar el lugar y ver por donde viene el doctor.
+  visita_vigente?: boolean;
+  visita_fase?: 'programada' | 'en_camino' | 'llego' | null;
+  visita_lugar?: 'confirmado' | 'aproximado' | null;
+  enlace_visita?: string | null;
+  enlace_visita_bloqueado?: boolean;
   fecha: string;
   hora_inicio: string;
   hora_fin: string;
@@ -575,6 +582,9 @@ export interface HistoriaClinica {
   especialidad_nombre?: string;
   sucursal_nombre?: string;
   es_domicilio?: boolean;
+  visita_vigente?: boolean;
+  visita_fase?: 'programada' | 'en_camino' | 'llego' | null;
+  enlace_visita?: string | null;
   es_virtual?: boolean;
   es_urgencia?: boolean;
   video_vigente?: boolean;

@@ -6,6 +6,7 @@ const { enviarCorreo } = require('../utils/correo');
 const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
 const { VIDEO_VIGENTE, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo } = require('../utils/videollamada');
+const { DATOS_VISITA, resolverLugar, crearVisita, guardarLugar, quitarVisita, reiniciarViaje, borrarUbicaciones } = require('../utils/visitaDomicilio');
 const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
@@ -33,13 +34,14 @@ const SELECT_CITA_DETALLE = `
          s.nombre as sucursal_nombre, s.direccion as sucursal_direccion, s.google_maps_url as sucursal_google_maps_url,
          s.telefono as sucursal_telefono, s.acepta_whatsapp as sucursal_acepta_whatsapp,
          s.hora_apertura as sucursal_hora_apertura, s.hora_cierre as sucursal_hora_cierre,
-         e.nombre as empresa_nombre, ${ENLACE_VIDEO}
+         e.nombre as empresa_nombre, ${ENLACE_VIDEO}, ${DATOS_VISITA}
   from citas c
   join pacientes p on p.id = c.paciente_id
   join doctores d on d.id = c.doctor_id
   join sucursales s on s.id = c.sucursal_id
   join empresas e on e.id = c.empresa_id
   left join enlaces_video ev on ev.cita_id = c.id
+  left join visitas_domicilio vd on vd.cita_id = c.id
   where c.id = $1
 `;
 
@@ -55,6 +57,7 @@ async function motivoPacienteSinVideo(pacienteId) {
 // (mismo criterio que el correo de recuperacion de contrasena).
 async function enviarCorreoConfirmacionCita(info) {
   if (!info.paciente_email) return;
+  const web = process.env.CORS_ORIGIN || 'http://localhost:4201';
 
   const lineas = [
     `Hola ${info.paciente_nombre}, te confirmamos los datos de tu cita en ${info.empresa_nombre}:`,
@@ -63,13 +66,15 @@ async function enviarCorreoConfirmacionCita(info) {
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
     `Doctor: ${info.doctor_nombre}${info.especialidad_nombre ? ' (' + info.especialidad_nombre + ')' : ''}`,
     info.es_virtual
-      ? `Consulta a distancia, por video. Entra aquí, ${info.es_urgencia ? 'ya está abierta,' : 'desde 15 minutos antes,'} con tu fecha de nacimiento: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/v/${info.enlace_video}`
+      ? `Consulta a distancia, por video. Entra aquí, ${info.es_urgencia ? 'ya está abierta,' : 'desde 15 minutos antes,'} con tu fecha de nacimiento: ${web}/v/${info.enlace_video}`
+      : info.es_domicilio
+      ? `Visita a domicilio: el doctor va a donde estás.${info.enlace_visita ? ` Confirma el lugar y mira ese día por dónde viene, con tu fecha de nacimiento: ${web}/m/${info.enlace_visita}` : ''}`
       : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
   if (info.sucursal_telefono) {
     lineas.push(`Telefono: ${info.sucursal_telefono}${info.sucursal_acepta_whatsapp ? ' (WhatsApp)' : ''}`);
   }
-  if (info.sucursal_google_maps_url && !info.es_virtual) {
+  if (info.sucursal_google_maps_url && !info.es_virtual && !info.es_domicilio) {
     lineas.push('', `Ubicacion (Google Maps): ${info.sucursal_google_maps_url}`);
   }
   const texto = lineas.join('\n');
@@ -119,7 +124,7 @@ async function listar(req, res, next) {
                 when exists(select 1 from ordenes_laboratorio ol where ol.cita_id = c.id and ol.estado = 'cancelada') then 'cancelada'
               end) as estado_laboratorio,
               (case when p.fecha_nacimiento is not null then date_part('year', age(c.fecha, p.fecha_nacimiento))::int end) as paciente_edad,
-              ${VIDEO_VIGENTE}, ${ENLACE_VIDEO},
+              ${VIDEO_VIGENTE}, ${ENLACE_VIDEO}, ${DATOS_VISITA},
               (c.estado = 'pendiente' and (c.fecha + c.hora_fin) < (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as vencida
        from citas c
        join pacientes p on p.id = c.paciente_id
@@ -129,6 +134,7 @@ async function listar(req, res, next) {
        left join historias_clinicas hc on hc.cita_id = c.id
        left join signos_vitales sv on sv.cita_id = c.id
        left join enlaces_video ev on ev.cita_id = c.id
+       left join visitas_domicilio vd on vd.cita_id = c.id
        ${where}
        order by c.fecha desc, c.hora_inicio desc`,
       valores
@@ -226,7 +232,7 @@ async function hayChoqueDePaciente({ empresaId, pacienteId, fecha, horaInicio, h
 // POST /api/citas
 async function crear(req, res, next) {
   try {
-    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia, es_virtual } = req.body;
+    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia, es_virtual, visita } = req.body;
     let { doctor_id } = req.body;
 
     // Un doctor solo puede crear citas para SI MISMO -- se ignora
@@ -255,6 +261,9 @@ async function crear(req, res, next) {
     if (!paciente.rows[0]) return res.status(400).json({ mensaje: 'El paciente indicado no pertenece a esta clinica' });
     const sinVideo = es_virtual && await motivoPacienteSinVideo(paciente_id);
     if (sinVideo) return res.status(400).json({ mensaje: sinVideo });
+
+    const lugar = es_domicilio && visita ? await resolverLugar(paciente_id, visita) : null;
+    if (lugar?.error) return res.status(400).json({ mensaje: lugar.error });
 
     const doctor = await pool.query('select 1 from doctores_empresas where doctor_id = $1 and empresa_id = $2', [doctor_id, req.empresaId]);
     if (!doctor.rows[0]) return res.status(400).json({ mensaje: 'El doctor indicado no pertenece a esta clinica' });
@@ -357,6 +366,8 @@ async function crear(req, res, next) {
     );
 
     if (es_virtual) await crearEnlaceVideo(rows[0].id);
+    if (es_domicilio) await crearVisita(rows[0].id);
+    if (lugar) await guardarLugar(rows[0].id, lugar);
 
     const { rows: detalle } = await pool.query(SELECT_CITA_DETALLE, [rows[0].id]);
     const citaCreada = detalle[0];
@@ -370,7 +381,7 @@ async function crear(req, res, next) {
 // PUT /api/citas/:id
 async function actualizar(req, res, next) {
   try {
-    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual } = req.body;
+    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual, visita } = req.body;
 
     const actual = await pool.query('select * from citas where id = $1 and empresa_id = $2', [req.params.id, req.empresaId]);
     if (!actual.rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
@@ -467,6 +478,11 @@ async function actualizar(req, res, next) {
       if (sinVideo) return res.status(400).json({ mensaje: sinVideo });
     }
 
+    // El lugar se puede corregir aunque la cita ya este confirmada.
+    const esDomicilio = esDomicilioNuevo ?? cita.es_domicilio;
+    const lugar = esDomicilio && visita && !CITA_TERMINADA.includes(cita.estado) ? await resolverLugar(cita.paciente_id, visita) : null;
+    if (lugar?.error) return res.status(400).json({ mensaje: lugar.error });
+
     await pool.query(
       `update citas set
          fecha = coalesce($1, fecha),
@@ -484,6 +500,11 @@ async function actualizar(req, res, next) {
     );
 
     if (esVirtualNuevo) await crearEnlaceVideo(cita.id);
+    if (esDomicilioNuevo) await crearVisita(cita.id);
+    if (lugar) await guardarLugar(cita.id, lugar);
+    if (!esDomicilio && cita.es_domicilio) await quitarVisita(cita.id);
+    if (esDomicilio && (fechaCambio || cita.estado === 'reagendar')) await reiniciarViaje(cita.id);
+    if (nuevoEstado && nuevoEstado !== cita.estado) await borrarUbicaciones();
 
     const eventos = [];
     if (fechaCambio || horaCambio) {
@@ -511,6 +532,7 @@ async function actualizar(req, res, next) {
     if (esDomicilioNuevo !== null && esDomicilioNuevo !== cita.es_domicilio) {
       eventos.push({ nota: 'Visita a domicilio', anterior: cita.es_domicilio ? 'Si' : 'No', nuevo: esDomicilioNuevo ? 'Si' : 'No' });
     }
+    if (lugar) eventos.push({ nota: 'Lugar de la visita', nuevo: lugar.direccion || 'Punto en el mapa' });
     if (esUrgenciaNuevo !== null && esUrgenciaNuevo !== cita.es_urgencia) {
       eventos.push({ nota: 'Urgencia', anterior: cita.es_urgencia ? 'Si' : 'No', nuevo: esUrgenciaNuevo ? 'Si' : 'No' });
     }

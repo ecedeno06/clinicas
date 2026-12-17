@@ -40,6 +40,8 @@ import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario
 import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { VisitasService } from '../../core/services/visitas.service';
+import { LugarElegido, LugarVisitaComponent } from './lugar-visita/lugar-visita.component';
 import { VideollamadaComponent } from '../../core/components/videollamada/videollamada.component';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmService } from '../../core/services/confirm.service';
@@ -61,6 +63,7 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
     CalendarioSemanaComponent,
     CitaDetallePopoverComponent,
     VideollamadaComponent,
+    LugarVisitaComponent,
     EstadoEnlaceComponent,
   ],
   templateUrl: './citas.component.html',
@@ -69,6 +72,7 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
 export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly visitas = inject(VisitasService);
   private readonly documentosSrv = inject(DocumentosCompartidosService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -184,12 +188,38 @@ export class CitasComponent implements OnInit {
     this.entrarVideollamada(c);
   }
 
+  // ---------- Visita a domicilio ----------
+  lugarVisita: LugarElegido = {};
+
+  // Otro doctor no ve la direccion del paciente.
+  puedeVerVisita(c: Cita): boolean {
+    return !!c.visita_vigente && !!c.visita_fase && (this.auth.usuario()?.rol !== 'doctor' || c.doctor_id === this.miDoctorId());
+  }
+
+  abrirVisita(c: Cita): void {
+    this.visitas.abierta.set({ citaId: c.id, paciente: c.paciente_nombre || '', propia: c.doctor_id === this.miDoctorId() });
+  }
+
+  textoVisita(c: Cita): string {
+    if (c.visita_fase === 'en_camino') return 'El doctor va en camino';
+    if (c.visita_fase === 'llego') return 'El doctor llegó';
+    return c.visita_lugar === 'confirmado' ? 'Lugar confirmado' : c.visita_lugar ? 'Lugar sin confirmar' : 'Falta el lugar';
+  }
+
+  // Se bloqueo por escribir mal la fecha de nacimiento.
+  renovarEnlaceVisita(c: Cita): void {
+    this.visitas.renovarEnlace(c.id).subscribe({
+      next: () => { this.toast.exito('Enlace nuevo listo. Envíaselo al paciente por WhatsApp.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo crear el enlace'),
+    });
+  }
+
   // Una cita es presencial, a domicilio o a distancia: marcar una desmarca la otra.
   alMarcar(marcada: 'es_virtual' | 'es_domicilio'): void {
     if (!this.form.get(marcada)?.value) return;
     this.form.get(marcada === 'es_virtual' ? 'es_domicilio' : 'es_virtual')?.setValue(false);
-    // El paciente necesita el enlace para entrar.
-    if (marcada === 'es_virtual') this.form.patchValue({ enviar_whatsapp: true });
+    // El paciente necesita el enlace: para entrar, o para decir donde es.
+    this.form.patchValue({ enviar_whatsapp: true });
   }
 
   // Se deshabilita el control: [attr.disabled] no sirve, el formulario lo pisa.
@@ -855,6 +885,8 @@ export class CitasComponent implements OnInit {
       });
     }
 
+    this.visitas.cambios.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cargar());
+
     this.form.get('doctor_id')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
     this.form.get('fecha')!.valueChanges.subscribe(() => this.actualizarDisponibilidad());
     this.form.get('sucursal_id')!.valueChanges.subscribe(() => this.quitarDoctorSinHorario());
@@ -1513,7 +1545,10 @@ export class CitasComponent implements OnInit {
     const esNueva = !actual;
     // enviar_whatsapp es solo una preferencia de esta pantalla, no un
     // campo de la cita -- se saca del payload antes de mandarlo al backend.
-    const { enviar_whatsapp, ...data } = this.form.getRawValue();
+    const { enviar_whatsapp, ...valores } = this.form.getRawValue();
+    const { visita, error }: LugarElegido = valores.es_domicilio ? this.lugarVisita : {};
+    if (error) return this.errorGuardar.set(error);
+    const data = { ...valores, visita };
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: (citaGuardada) => {

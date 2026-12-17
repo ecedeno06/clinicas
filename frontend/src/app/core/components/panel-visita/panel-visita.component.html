@@ -1,0 +1,86 @@
+@if (viaje.viaje(); as v) {
+  @if (!srv.abierta()) {
+    <div class="barra" [class.con-error]="viaje.error()" role="status">
+      <span class="punto" aria-hidden="true"></span>
+      <span class="barra-texto">{{ viaje.error() || 'Compartiendo tu ubicación con ' + v.paciente }}</span>
+      <button type="button" class="btn btn-outline btn-sm" (click)="verViaje()">Ver</button>
+    </div>
+  }
+}
+
+@if (srv.abierta(); as a) {
+  <div class="overlay">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="visita-titulo">
+      <div class="drawer-header">
+        <div>
+          <h2 id="visita-titulo">Visita a domicilio</h2>
+          <div class="text-muted text-sm">{{ a.paciente }}</div>
+        </div>
+        <button type="button" class="close" aria-label="Cerrar" (click)="cerrar()">&times;</button>
+      </div>
+
+      @if (error()) { <div class="auth-error" role="alert">{{ error() }}</div> }
+
+      @if (visita(); as v) {
+        <div class="estado" [class.activo]="v.fase === 'en_camino' && v.vigente" role="status">
+          @if (v.fase === 'llego') {
+            <strong>El doctor llegó</strong><span>{{ v.llegada_en | date:'shortTime' }}</span>
+          } @else if (!v.vigente) {
+            <strong>Esta visita ya no está activa</strong>
+          } @else if (v.fase === 'en_camino') {
+            <strong>{{ distanciaLegible(v) }}</strong>
+            <span>Salió a las {{ v.salida_en | date:'shortTime' }}@if (v.doctor) { &middot; <span [class.vieja]="ubicacionVieja(v)">ubicación de {{ haceCuanto(v.hace_segundos!) }}</span> }</span>
+          } @else {
+            <strong>El doctor todavía no ha salido</strong>
+          }
+        </div>
+
+        @if (v.destino) {
+          <app-mapa-visita class="mapa" [destino]="v.destino" [doctor]="v.doctor" [trazo]="v.trazo"></app-mapa-visita>
+        }
+
+        <dl class="datos">
+          <div>
+            <dt>Lugar</dt>
+            <dd>
+              @if (v.destino) {
+                {{ v.direccion || 'El punto del mapa' }}
+                @if (v.confirmada) { <span class="badge badge-green">Confirmado por el paciente</span> }
+                @else { <span class="badge badge-amber">Aproximado</span> }
+              } @else { <span class="badge badge-orange">Falta</span> }
+            </dd>
+          </div>
+          @if (v.referencias) { <div><dt>Referencias</dt><dd>{{ v.referencias }}</dd></div> }
+        </dl>
+        @if (v.vigente && v.fase !== 'llego' && !v.confirmada) {
+          <p class="text-muted text-sm">{{ v.destino ? 'El paciente no ha confirmado el punto.' : 'Todavía no se sabe a dónde ir.' }} Puede hacerlo desde el enlace que se le envía por WhatsApp. Si no lo abre, llámalo y corrige el lugar editando la cita.</p>
+        }
+
+        @if (v.destino && v.vigente && v.fase !== 'llego') {
+          <div class="botones">
+            <a class="btn btn-outline" [href]="googleMapsUrl(v)" target="_blank" rel="noopener">Abrir en Google Maps</a>
+            <a class="btn btn-outline" [href]="wazeUrl(v)" target="_blank" rel="noopener">Abrir en Waze</a>
+          </div>
+        }
+
+        @if (a.propia && v.vigente) {
+          @if (v.fase === 'programada') {
+            <button type="button" class="btn btn-accent principal" [disabled]="ocupado() || !v.destino || !v.puede_salir" (click)="salir()">Voy en camino</button>
+            @if (v.destino && !v.puede_salir) { <p class="text-muted text-sm">Podrás salir desde 4 horas antes de la cita.</p> }
+          } @else if (v.fase === 'en_camino') {
+            @if (compartiendo()) {
+              @if (viaje.error()) { <div class="auth-error" role="alert">{{ viaje.error() }}</div> }
+              <p class="text-muted text-sm">Deja esta página abierta y la pantalla encendida. Si usas Waze o Google Maps en este teléfono, tu ubicación se actualizará cuando vuelvas aquí.</p>
+            } @else {
+              <button type="button" class="btn btn-outline principal" (click)="compartir()">Compartir mi ubicación desde aquí</button>
+            }
+            <button type="button" class="btn btn-accent principal" [disabled]="ocupado()" (click)="llegar()">Llegué</button>
+            <button type="button" class="btn-link" [disabled]="ocupado()" (click)="cancelarSalida()">Todavía no salgo</button>
+          }
+        }
+      } @else if (!error()) {
+        <div class="empty-state">Cargando...</div>
+      }
+    </div>
+  </div>
+}

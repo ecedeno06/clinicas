@@ -1,0 +1,25 @@
+<div class="form-group mt-8">
+  <label for="lugar-visita">¿Dónde es la visita?</label>
+  <select id="lugar-visita" class="input" [ngModel]="opcion()" (ngModelChange)="opcion.set($event)" [ngModelOptions]="{ standalone: true }">
+    @if (actual(); as a) {
+      <option value="actual">{{ a.direccion || 'El punto elegido en el mapa' }} ({{ a.confirmada ? 'confirmado por el paciente' : 'aproximado' }})</option>
+    } @else {
+      <option value="paciente">Que lo indique el paciente desde su enlace</option>
+    }
+    @for (d of paciente()?.direcciones ?? []; track d.id) {
+      <option [value]="d.id" [disabled]="!!motivoNoSirve(d)">{{ nombre(d) }}{{ motivoNoSirve(d) ? ' (' + motivoNoSirve(d) + ')' : '' }}</option>
+    }
+    <option value="otro">Otro lugar, elegirlo en el mapa</option>
+  </select>
+
+  @if (opcion() === 'otro') {
+    <div class="flex items-center gap-8 mt-8">
+      <button type="button" class="btn btn-outline btn-sm" (click)="mapa.abrir(punto()?.url)">{{ punto() ? 'Mover el punto' : 'Elegir en el mapa' }}</button>
+      <span class="text-sm text-muted" role="status">{{ punto() ? 'Punto elegido' : 'Falta elegir el punto' }}</span>
+    </div>
+    <input class="input mt-8" type="text" maxlength="300" aria-label="Descripción del lugar" placeholder="Ej.: oficina, piso 3; casa de su mamá" [ngModel]="descripcion()" (ngModelChange)="descripcion.set($event)" [ngModelOptions]="{ standalone: true }" />
+    <label class="flex items-center gap-8 mt-8"><input type="checkbox" [ngModel]="autoriza()" (ngModelChange)="autoriza.set($event)" [ngModelOptions]="{ standalone: true }" /> El paciente autoriza compartir este lugar con el doctor</label>
+  }
+  <div class="text-muted text-sm mt-8">No tiene que ser exacto: el paciente recibe un enlace para confirmar el punto o corregirlo, y el día de la visita ve ahí por dónde viene el doctor.</div>
+</div>
+<app-mapa-selector #mapa (ubicacionSeleccionada)="punto.set($event)"></app-mapa-selector>

@@ -1,0 +1,60 @@
+<div class="auth-screen">
+  <div class="auth-card">
+    @if (!fin() && cita(); as c) {
+      <h1>Visita de {{ c.doctor_nombre }}</h1>
+      <p class="text-muted text-sm">{{ c.paciente_nombre }} &middot; {{ c.empresa_nombre }} &middot; {{ c.fecha | date:'dd/MM/yyyy':'UTC' }}, {{ formatoAmPm(c.hora_inicio) }}</p>
+
+      @if (eligiendo()) {
+        <h2 class="mt-16">¿Dónde te visitamos?</h2>
+        <p class="text-sm">{{ punto() ? 'Revisa que el punto esté en la puerta. Si no, tócalo en el mapa o arrástralo.' : 'Toca el lugar en el mapa.' }}</p>
+        <button type="button" class="btn btn-outline w-full" [disabled]="buscando()" (click)="usarMiUbicacion()">{{ buscando() ? 'Buscando...' : 'Usar mi ubicación actual' }}</button>
+        <p class="text-muted text-sm nota">Úsalo solo si ya estás en el lugar de la visita.</p>
+        @if (avisoPunto()) { <div class="auth-error" role="alert">{{ avisoPunto() }}</div> }
+        <app-mapa-visita [destino]="punto()" [editable]="true" (elegido)="punto.set($event)"></app-mapa-visita>
+        <div class="form-group mt-16">
+          <label for="visita-referencias">Referencias para llegar</label>
+          <textarea id="visita-referencias" class="input" rows="2" maxlength="300" placeholder="Casa azul, portón negro, frente al parque" [ngModel]="referencias()" (ngModelChange)="referencias.set($event)"></textarea>
+        </div>
+        @if (error()) { <div class="auth-error" role="alert">{{ error() }}</div> }
+        <button type="button" class="btn btn-primary w-full" [disabled]="!punto() || cargando()" (click)="confirmarLugar()">{{ cargando() ? 'Guardando...' : 'Confirmar este lugar' }}</button>
+        <p class="text-muted text-sm nota">Lo verán el doctor y tu clínica.</p>
+        @if (c.visita.confirmada || c.visita.fase === 'en_camino') {
+          <button type="button" class="btn btn-outline w-full" (click)="eligiendo.set(false)">Cancelar</button>
+        }
+      } @else {
+        <div class="estado" role="status">
+          @switch (c.visita.fase) {
+            @case ('llego') { <strong>El doctor llegó</strong> }
+            @case ('en_camino') {
+              <strong>{{ distanciaLegible(c.visita) }}</strong>
+              @if (c.visita.doctor) {
+                <span [class.vieja]="ubicacionVieja(c.visita)">Ubicación de {{ haceCuanto(c.visita.hace_segundos!) }}</span>
+              } @else { <span>El doctor ya salió.</span> }
+            }
+            @default { <strong>Lugar confirmado</strong><span>Cuando el doctor salga, verás aquí por dónde viene.</span> }
+          }
+        </div>
+        @if (c.visita.fase !== 'llego') {
+          <app-mapa-visita [destino]="c.visita.destino" [doctor]="c.visita.doctor" [trazo]="c.visita.trazo"></app-mapa-visita>
+          @if (c.visita.referencias) { <p class="text-sm mt-8"><strong>Referencias:</strong> {{ c.visita.referencias }}</p> }
+          <button type="button" class="btn btn-outline w-full mt-16" (click)="elegirLugar()">{{ c.visita.confirmada ? 'Cambiar el lugar' : 'Confirmar o cambiar el lugar' }}</button>
+        }
+      }
+    } @else if (fin()) {
+      <h1>Visita a domicilio</h1>
+      <p role="status">{{ fin() }}</p>
+    } @else {
+      <div class="auth-logo">GC</div>
+      <h1>Visita a domicilio</h1>
+      <p class="text-muted text-sm">Para ver tu visita, escribe tu fecha de nacimiento.</p>
+      <form (ngSubmit)="continuar()">
+        <div class="form-group mt-16">
+          <label for="visita-nacimiento">Fecha de nacimiento</label>
+          <input id="visita-nacimiento" class="input" type="date" name="nacimiento" autocomplete="bday" min="1900-01-01" [max]="hoy" [ngModel]="fechaNacimiento()" (ngModelChange)="fechaNacimiento.set($event)" />
+        </div>
+        @if (error()) { <div class="auth-error mt-16" role="alert">{{ error() }}</div> }
+        <button type="submit" class="btn btn-primary w-full mt-16" [disabled]="!fechaNacimiento() || cargando()">{{ cargando() ? 'Comprobando...' : 'Continuar' }}</button>
+      </form>
+    }
+  </div>
+</div>

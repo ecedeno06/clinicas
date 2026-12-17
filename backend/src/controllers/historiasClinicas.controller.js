@@ -1,4 +1,5 @@
 const { pool } = require('../config/db');
+const { borrarUbicaciones } = require('../utils/visitaDomicilio');
 const { registrarEventoCita } = require('../utils/citaLog');
 
 // Estados que se pueden fijar desde el dropdown de la Consulta -- no
@@ -43,6 +44,7 @@ async function crear(req, res, next) {
     );
 
     await pool.query('update citas set estado = $1 where id = $2', [nuevoEstado, c.id]);
+    await borrarUbicaciones();
     if (nuevoEstado !== c.estado) {
       await registrarEventoCita(pool, c.id, req.usuario?.nombre, 'Estado', c.estado, nuevoEstado);
     }
@@ -80,6 +82,7 @@ async function actualizar(req, res, next) {
     const { id: citaId, estado: estadoActual } = citaActual.rows[0];
     if (ESTADOS_VALIDOS_DESDE_CONSULTA.includes(estado) && estado !== estadoActual) {
       await pool.query('update citas set estado = $1 where id = $2', [estado, citaId]);
+      await borrarUbicaciones();
       await registrarEventoCita(pool, citaId, req.usuario?.nombre, 'Estado', estadoActual, estado);
     }
 

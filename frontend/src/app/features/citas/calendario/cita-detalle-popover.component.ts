@@ -30,6 +30,7 @@ export class CitaDetallePopoverComponent {
   @Input() puedeVerHistoria = false;
   @Input() puedeRegistrarSignos = false;
   @Input() puedeVideo = false;
+  @Input() puedeVisita = false;
   @Input() whatsappHref: string | null = null;
 
   @Output() cerrar = new EventEmitter<void>();
@@ -38,6 +39,7 @@ export class CitaDetallePopoverComponent {
   @Output() eliminar = new EventEmitter<Cita>();
   @Output() abrirHistoria = new EventEmitter<Cita>();
   @Output() entrarVideo = new EventEmitter<Cita>();
+  @Output() abrirVisita = new EventEmitter<Cita>();
   @Output() abrirSignos = new EventEmitter<Cita>();
   @Output() abrirRecetas = new EventEmitter<Cita>();
   @Output() abrirLaboratorio = new EventEmitter<Cita>();

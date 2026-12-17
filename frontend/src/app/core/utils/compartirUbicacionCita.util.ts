@@ -19,6 +19,7 @@ function puedeEnviarEnlaceVideo(c: Cita): boolean {
 // criterio usado en citas.component.ts y dashboard.component.ts.
 export function puedeCompartirUbicacionCita(c: Cita): boolean {
   if (!c.paciente_telefono || !c.paciente_acepta_whatsapp) return false;
+  if (c.es_domicilio) return !!c.enlace_visita && !c.enlace_visita_bloqueado && c.visita_vigente !== false;
   return c.es_virtual ? puedeEnviarEnlaceVideo(c) : !!c.sucursal_google_maps_url;
 }
 
@@ -28,7 +29,7 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
   const telefono = (c.paciente_telefono || '').replace(/\D/g, '');
 
   const lineas = [
-    `Hola ${c.paciente_nombre}, te confirmamos los datos de tu ${c.es_virtual ? 'consulta a distancia, por video,' : 'cita'}${empresaNombre ? ` en ${empresaNombre}` : ''}:`,
+    `Hola ${c.paciente_nombre}, te confirmamos los datos de tu ${c.es_virtual ? 'consulta a distancia, por video,' : c.es_domicilio ? 'visita a domicilio' : 'cita'}${empresaNombre ? ` en ${empresaNombre}` : ''}:`,
     '',
     `Fecha: ${formatearFechaCorta(c.fecha)}`,
     `Hora: ${formatoAmPm(c.hora_inicio)}`,
@@ -38,6 +39,13 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
     lineas.push(
       '', '*Entra a la videollamada AQUÍ:*', `${location.origin}/v/${c.enlace_video}`,
       '', c.es_urgencia ? 'Ya puedes entrar: solo te pedirá tu fecha de nacimiento.' : 'Se abre desde 15 minutos antes y te pedirá tu fecha de nacimiento.',
+    );
+    return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
+  }
+  if (c.es_domicilio) {
+    lineas.push(
+      '', '*Confirma AQUÍ dónde te visitamos:*', `${location.origin}/m/${c.enlace_visita}`,
+      '', 'Te pedirá tu fecha de nacimiento. El día de la visita verás ahí mismo por dónde viene el doctor.',
     );
     return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   }

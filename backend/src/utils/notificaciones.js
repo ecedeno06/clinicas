@@ -15,7 +15,7 @@ const { videollamadasPorRecordar } = require('./videollamada');
 // Tipos que ademas salen como aviso fijo en pantalla, hasta que el
 // usuario los cierre o los abra: lo que cambia la agenda o espera una accion.
 const TIPOS_AVISO = [
-  'cita_urgente', 'videollamada_por_empezar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
+  'cita_urgente', 'videollamada_por_empezar', 'visita_lugar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
   'laboratorio_listo', 'campana_por_aprobar', 'campana_invitacion',
 ];
 
@@ -66,13 +66,14 @@ async function usuariosConRol(empresaId, roles) {
   return rows.map((r) => r.usuario_id);
 }
 
+const lugarDe = (c) => (c.es_virtual ? 'A distancia' : c.es_domicilio ? 'A domicilio' : c.sucursal_nombre);
 const autorDe = (autor) => autor.nombre || 'Alguien';
 
 // ---------- Citas ----------
 
 async function datosCita(citaId) {
   const { rows } = await pool.query(
-    `select c.id, c.empresa_id, c.fecha, c.hora_inicio, c.hora_fin, c.estado, c.es_virtual,
+    `select c.id, c.empresa_id, c.fecha, c.hora_inicio, c.hora_fin, c.estado, c.es_virtual, c.es_domicilio,
             p.nombre as paciente_nombre, p.usuario_id as paciente_usuario_id,
             d.nombre as doctor_nombre, d.usuario_id as doctor_usuario_id,
             s.nombre as sucursal_nombre, s.zona_horaria, e.nombre as empresa_nombre
@@ -127,14 +128,14 @@ async function notificarCita(tipo, citaId, autor, datos) {
           usuarioId,
           audiencia: 'staff',
           titulo: `${evento.alStaff}: ${c.paciente_nombre}`,
-          mensaje: `${autorDe(autor)}: ${cuando} con ${c.doctor_nombre} · ${c.es_virtual ? 'A distancia' : c.sucursal_nombre}`,
+          mensaje: `${autorDe(autor)}: ${cuando} con ${c.doctor_nombre} · ${lugarDe(c)}`,
           enlace: eliminada ? null : enlaceCita(c),
         })),
         {
           usuarioId: c.paciente_usuario_id,
           audiencia: 'paciente',
           titulo: evento.alPaciente,
-          mensaje: `${cuando} con ${c.doctor_nombre} · ${c.empresa_nombre}, ${c.es_virtual ? 'a distancia' : c.sucursal_nombre}`,
+          mensaje: `${cuando} con ${c.doctor_nombre} · ${c.empresa_nombre} · ${lugarDe(c)}`,
           enlace: eliminada ? null : '/portal/citas',
         },
       ],
@@ -163,6 +164,37 @@ async function recordarVideollamadas(usuarioId, empresaId) {
         }],
       });
     }
+  } catch (err) { fallaNotificacion(tipo, err); }
+}
+
+// Visita a domicilio. El viaje: a recepcion y al paciente. El lugar, cuando lo
+// confirma o lo cambia el paciente: al doctor y a recepcion.
+const EVENTOS_VISITA = { visita_en_camino: 'va en camino', visita_llegando: 'está llegando' };
+async function notificarVisita(tipo, citaId, autor) {
+  try {
+    const c = await datosCita(citaId);
+    const recepcion = await usuariosConRol(c.empresa_id, ['recepcionista']);
+    if (tipo === 'visita_lugar') {
+      return await crear({
+        empresaId: c.empresa_id,
+        tipo,
+        citaId,
+        destinos: [c.doctor_usuario_id, ...recepcion].map((usuarioId) => ({
+          usuarioId, audiencia: 'staff', titulo: `${c.paciente_nombre} confirmó dónde es la visita`, mensaje: `A domicilio: ${fechaCorta(c.fecha)}, ${formatoAmPm(c.hora_inicio)} con ${c.doctor_nombre}`, enlace: enlaceCita(c),
+        })),
+      });
+    }
+    const titulo = `${c.doctor_nombre} ${EVENTOS_VISITA[tipo]}`;
+    await crear({
+      empresaId: c.empresa_id,
+      tipo,
+      actorId: autor.id,
+      citaId,
+      destinos: [
+        ...recepcion.map((usuarioId) => ({ usuarioId, audiencia: 'staff', titulo, mensaje: `Visita a domicilio de ${c.paciente_nombre}`, enlace: enlaceCita(c) })),
+        { usuarioId: c.paciente_usuario_id, audiencia: 'paciente', titulo, mensaje: `Tu visita a domicilio · ${c.empresa_nombre}`, enlace: '/portal/citas' },
+      ],
+    });
   } catch (err) { fallaNotificacion(tipo, err); }
 }
 
@@ -309,6 +341,6 @@ async function notificarConsentimiento(registro, respuesta) {
 }
 
 module.exports = {
-  TIPOS_AVISO, datosCita, notificarCita, recordarVideollamadas, tipoPorCambio, notificarLaboratorio,
+  TIPOS_AVISO, datosCita, notificarCita, recordarVideollamadas, notificarVisita, tipoPorCambio, notificarLaboratorio,
   notificarEstadoCampana, notificarInvitacionCampana, notificarRespuestaDoctor, notificarConsentimiento,
 };

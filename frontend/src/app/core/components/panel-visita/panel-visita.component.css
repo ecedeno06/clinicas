@@ -1,0 +1,29 @@
+.drawer { width: 520px; }
+.estado { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--slate-50); color: var(--slate-900); font-size: 13px; }
+.estado strong { font-size: 18px; }
+.estado.activo { border-left: 4px solid var(--teal-500); }
+.vieja { padding: 1px 6px; border-radius: 6px; background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
+.mapa { height: min(46vh, 380px); margin-top: 14px; border: 1px solid var(--slate-200); }
+.datos { display: grid; gap: 8px; margin: 14px 0 8px; font-size: 14px; }
+.datos div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+.datos dt { color: var(--slate-500); }
+.datos dd { margin: 0; overflow-wrap: anywhere; }
+.botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.btn { justify-content: center; }
+.principal { width: 100%; min-height: 46px; margin-top: 10px; }
+.btn-link { display: block; margin: 12px auto 0; }
+
+/* Abajo al centro; en pantallas angostas arriba, porque abajo estan los avisos fijos. */
+.barra {
+  position: fixed; left: 50%; bottom: 16px; z-index: 46; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 16px);
+  padding: 8px 10px 8px 16px; border: 1px solid var(--teal-500); border-radius: 999px;
+  background: var(--white); color: var(--slate-900); box-shadow: var(--shadow-md); font-size: 13px;
+}
+.barra.con-error { border-color: var(--red-600); border-radius: 14px; }
+.punto { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--teal-500); animation: late 1.6s infinite; }
+.con-error .punto { background: var(--red-600); animation: none; }
+@keyframes late { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .punto { animation: none; } }
+@media (max-width: 1100px) { .barra { top: 72px; bottom: auto; } }
+@media print { .barra { display: none; } }

@@ -206,6 +206,8 @@
     [puedeRegistrarSignos]="puedeRegistrarSignos()"
     [puedeVideo]="!!citaPopover() && puedeEntrarVideo(citaPopover()!)"
     (entrarVideo)="cerrarPopover(); abrirConVideo($event)"
+    [puedeVisita]="!!citaPopover() && puedeVerVisita(citaPopover()!)"
+    (abrirVisita)="cerrarPopover(); abrirVisita($event)"
     [whatsappHref]="citaPopover() && puedeCompartirUbicacion(citaPopover()!) ? whatsappUrl(citaPopover()!) : null"
     (cerrar)="cerrarPopover()"
     (cambiarEstado)="cambiarEstadoDesdePopover($event)"
@@ -324,6 +326,16 @@
                   } @else { {{ c.enlace_video_abierto ? 'El paciente abrió el enlace' : 'Enlace sin abrir' }} }
                 </div>
               }
+            } @else if (c.es_domicilio) {
+              <div><span class="badge badge-violet">A domicilio</span></div>
+              @if (c.visita_vigente && c.visita_fase) {
+                <div class="lista-sub">
+                  {{ textoVisita(c) }}
+                  @if (c.enlace_visita_bloqueado) {
+                    &middot; Enlace bloqueado @if (puedeEditarCita(c)) { <button type="button" class="btn-link" (click)="renovarEnlaceVisita(c)">Crear otro</button> }
+                  }
+                </div>
+              }
             }</td>
             <td>
               <span class="badge" [class]="'badge-' + colorEstadoCita(estadoEfectivo(c))">{{ etiquetaEstado(estadoEfectivo(c)) }}</span>
@@ -333,6 +345,11 @@
               @if (puedeEntrarVideo(c)) {
                 <button type="button" class="btn-icon btn-icon-green" title="Entrar a la videollamada" aria-label="Entrar a la videollamada" (click)="abrirConVideo(c)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10.5 7-4v11l-7-4"/></svg>
+                </button>
+              }
+              @if (puedeVerVisita(c)) {
+                <button type="button" class="btn-icon btn-icon-green" title="Ver la visita en el mapa" aria-label="Ver la visita en el mapa" (click)="abrirVisita(c)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 </button>
               }
               @if (puedeVerHistoria()) {
@@ -355,7 +372,7 @@
                 </button>
               }
               @if (puedeEditarCita(c) && puedeCompartirUbicacion(c)) {
-                <a [href]="whatsappUrl(c)" target="_blank" rel="noopener" class="btn-icon btn-icon-green" [title]="c.es_virtual ? 'Enviar el enlace de la videollamada por WhatsApp' : 'Compartir ubicación por WhatsApp'" [attr.aria-label]="c.es_virtual ? 'Enviar el enlace de la videollamada por WhatsApp' : 'Compartir ubicación por WhatsApp'">
+                <a [href]="whatsappUrl(c)" target="_blank" rel="noopener" class="btn-icon btn-icon-green" [title]="c.es_virtual ? 'Enviar el enlace de la videollamada por WhatsApp' : c.es_domicilio ? 'Enviar el enlace de la visita por WhatsApp' : 'Compartir ubicación por WhatsApp'" [attr.aria-label]="c.es_virtual ? 'Enviar el enlace de la videollamada por WhatsApp' : c.es_domicilio ? 'Enviar el enlace de la visita por WhatsApp' : 'Compartir ubicación por WhatsApp'">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.9 9.9 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.83 14.02c-.24.68-1.4 1.3-1.93 1.38-.49.08-1.11.11-1.79-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.81 2 .88 2.14.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.13.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.64-.14.26.09 1.65.78 1.94.92.29.14.48.21.55.33.07.12.07.68-.17 1.36Z"/></svg>
                 </a>
               }
@@ -561,11 +578,21 @@
             <div class="form-group">
               <label class="flex items-center gap-8"><input type="checkbox" formControlName="es_domicilio" (change)="alMarcar('es_domicilio')" /> Visita a domicilio del paciente</label>
               <div class="text-muted text-sm mt-8">
-                La sucursal sigue siendo la sede que organiza la cita; permite compartir la ubicacion del paciente con el doctor desde su historial.
+                La sucursal sigue siendo la sede que organiza la cita.
                 @if (editando() && editando()!.estado !== 'pendiente') {
                   <div>Ya no se puede cambiar: la cita dejo de estar pendiente.</div>
                 }
               </div>
+              @if (form.get('es_domicilio')?.value && pacienteSeleccionado(); as p) {
+                @if (!p.fecha_nacimiento) {
+                  <div class="bento-aviso-doctor" role="status">{{ p.nombre }} no tiene fecha de nacimiento registrada, y la necesita para abrir el enlace de la visita. Agrégala en su ficha, en Pacientes.</div>
+                } @else if (!p.email && !puedeEnviarWhatsappForm()) {
+                  <div class="bento-aviso-doctor" role="status">{{ p.nombre }} no tiene correo ni recibe WhatsApp, así que no hay por dónde mandarle el enlace.</div>
+                }
+                @if (!editando() || ['pendiente', 'confirmada', 'reagendar'].includes(editando()!.estado)) {
+                  <app-lugar-visita [paciente]="p" [citaId]="editando()?.es_domicilio ? editando()!.id : null" (cambio)="lugarVisita = $event"></app-lugar-visita>
+                }
+              }
             </div>
           </section>
 

@@ -7,6 +7,7 @@ const apiRoutes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const { registroActividad } = require('./middleware/registroActividad');
 const { iniciarRetencionLogs } = require('./utils/logs');
+const { borrarUbicaciones } = require('./utils/visitaDomicilio');
 const { asegurarSuperAdminInicial } = require('./utils/bootstrapSuperAdmin');
 
 const app = express();
@@ -31,5 +32,6 @@ asegurarSuperAdminInicial()
     app.listen(PORT, () => {
       console.log(`API escuchando en http://localhost:${PORT}`);
       iniciarRetencionLogs();
+      setInterval(() => borrarUbicaciones().catch((err) => console.error('No se borraron las ubicaciones viejas:', err.message)), 60 * 60 * 1000).unref();
     });
   });

@@ -1,0 +1,10 @@
+.auth-screen { padding: 16px 8px; }
+.auth-card { width: 480px; max-width: 100%; padding: 24px 20px; }
+.auth-card h2 { margin-bottom: 4px; font-size: 18px; }
+.btn { justify-content: center; min-height: 44px; }
+.nota { margin: 6px 0 12px; }
+.estado { display: flex; flex-direction: column; gap: 4px; margin: 16px 0 12px; padding: 12px 14px; border-left: 4px solid #0d9488; border-radius: 10px; background: #f1f5f9; color: #0f172a; font-size: 13px; }
+.estado strong { font-size: 20px; }
+.vieja { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: #ffedd5; color: #9a3412; }
+app-mapa-visita { height: min(48vh, 360px); border: 1px solid #cbd5e1; }
+textarea { margin-bottom: 14px; }

@@ -40,6 +40,7 @@ export const routes: Routes = [
   { path: 'consentimiento-datos', component: ConsentimientoDatosComponent },
   { path: 'recuperar-2fa', component: Recuperar2faComponent },
   { path: 'v/:token', loadComponent: () => import('./features/videollamada-paciente/videollamada-paciente.component').then((m) => m.VideollamadaPacienteComponent) },
+  { path: 'm/:token', loadComponent: () => import('./features/visita-paciente/visita-paciente.component').then((m) => m.VisitaPacienteComponent) },
   { path: 'd/:token', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
   // Los primeros enlaces que se enviaron: /documento#token.
   { path: 'documento', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },

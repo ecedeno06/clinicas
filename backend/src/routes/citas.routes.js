@@ -5,6 +5,7 @@ const signosVitalesCtrl = require('../controllers/signosVitales.controller');
 const recetasCtrl = require('../controllers/recetas.controller');
 const laboratorioCtrl = require('../controllers/laboratorio.controller');
 const videollamadaCtrl = require('../controllers/videollamada.controller');
+const visitaCtrl = require('../controllers/visitaDomicilio.controller');
 const { requireAuth, requireEmpresa, requirePermiso } = require('../middleware/auth');
 const { registrarAcceso } = require('../utils/accesosFicha');
 
@@ -26,6 +27,15 @@ router.get('/videollamada/disponible', requirePermiso('citas.ver'), videollamada
 router.get('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.estado);
 router.post('/:citaId/videollamada/enlace', requirePermiso('citas.editar'), videollamadaCtrl.renovarEnlace);
 router.post('/:citaId/videollamada', requirePermiso('historia_clinica.crear'), videollamadaCtrl.entrar);
+
+// Visita a domicilio: el lugar y el viaje del doctor.
+const deSuDoctor = [requirePermiso('citas.editar'), visitaCtrl.citaConVisita(true)];
+router.get('/:citaId/visita', requirePermiso('citas.ver'), visitaCtrl.citaConVisita(false), visitaCtrl.ver);
+router.post('/:citaId/visita/enlace', requirePermiso('citas.editar'), visitaCtrl.citaConVisita(false), visitaCtrl.renovarEnlace);
+router.post('/:citaId/visita/salir', deSuDoctor, visitaCtrl.salir);
+router.delete('/:citaId/visita/salir', deSuDoctor, visitaCtrl.cancelarSalida);
+router.post('/:citaId/visita/llegar', deSuDoctor, visitaCtrl.llegar);
+router.post('/:citaId/visita/ubicacion', deSuDoctor, visitaCtrl.ubicacion);
 
 // Historia clinica de una cita puntual: confidencial, solo admin y doctor.
 router.get('/:citaId/historia', requirePermiso('historia_clinica.ver'), registrarAcceso('consulta', 'cita'), historiaCtrl.obtenerPorCita);
