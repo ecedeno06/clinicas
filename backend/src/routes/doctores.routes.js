@@ -12,6 +12,9 @@ router.get('/buscar', ctrl.buscarPorIdentificacion);
 // 'doctor' -- antes de "/:id" para que "mi-perfil" no se confunda con un id.
 router.get('/mi-perfil', ctrl.miPerfil);
 router.get('/mis-pacientes', requirePermiso('citas.ver'), ctrl.misPacientes);
+// Bloques activos de todos los doctores, para el calendario de Citas.
+router.get('/horarios', horariosCtrl.listarDeLaClinica);
+
 router.get('/:id', ctrl.obtener);
 router.post('/', requirePermiso('doctores.crear'), ctrl.crear);
 router.put('/:id', requirePermiso('doctores.editar'), ctrl.actualizar);

@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable, finalize } from 'rxjs';
 import { DoctoresService } from '../../core/services/doctores.service';
 import { SucursalesService } from '../../core/services/sucursales.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -166,18 +167,24 @@ export class PerfilDoctorComponent implements OnInit {
     this.enviar(this.srv.actualizarHorario(h.id, { activo: !h.activo }), h.activo ? 'Bloque deshabilitado: no cuenta para dar citas.' : 'Bloque habilitado.');
   }
 
-  private enviar(peticion: ReturnType<DoctoresService['crearHorario']>, mensaje: string): void {
+  private enviar(peticion: Observable<DoctorHorario & { citas_afectadas?: number }>, mensaje: string): void {
     this.guardando.set(true);
-    peticion.subscribe({
-      next: () => { this.guardando.set(false); this.toast.exito(mensaje); this.nuevo(); this.cargarHorarios(); },
-      error: (err) => { this.guardando.set(false); this.toast.errorHttp(err, 'No se pudo guardar el bloque'); },
+    // finalize: si se cancela el aviso de citas fuera, la peticion acaba sin respuesta.
+    peticion.pipe(finalize(() => this.guardando.set(false))).subscribe({
+      next: ({ citas_afectadas }) => { this.avisar(mensaje, citas_afectadas); this.nuevo(); this.cargarHorarios(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el bloque'),
     });
+  }
+
+  private avisar(mensaje: string, n = 0): void {
+    if (n > 0) this.toast.advertencia(`${mensaje} ${n === 1 ? '1 cita pasó' : n + ' citas pasaron'} a «Por reagendar».`);
+    else this.toast.exito(mensaje);
   }
 
   async eliminar(h: DoctorHorario): Promise<void> {
     if (!(await this.confirm.confirmar({
       titulo: '¿Eliminar este bloque de horario?',
-      mensaje: 'Las citas que queden sin disponibilidad pasarán a «Por reagendar».',
+      mensaje: 'Si hay citas que quedan fuera del horario, te avisamos antes.',
       aceptar: 'Eliminar',
       peligroso: true,
     }))) return;
@@ -185,8 +192,7 @@ export class PerfilDoctorComponent implements OnInit {
       next: ({ citas_afectadas: n }) => {
         this.nuevo();
         this.cargarHorarios();
-        if (n > 0) this.toast.advertencia(`Bloque eliminado. ${n === 1 ? '1 cita quedó' : n + ' citas quedaron'} «Por reagendar».`);
-        else this.toast.exito('Bloque eliminado.');
+        this.avisar('Bloque eliminado.', n);
       },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el bloque'),
     });

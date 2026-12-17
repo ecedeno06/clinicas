@@ -15,6 +15,16 @@ export interface CeldaSemanaClick {
   fecha: string;
   hora_inicio: string;
   hora_fin: string;
+  // La del bloque en que cae, si hay horario que mirar.
+  sucursal_id?: string;
+}
+
+// Bloque de horario de alguno de los doctores a la vista, en minutos.
+export interface BloqueSemana {
+  dia: number; // 0=domingo
+  inicio: number;
+  fin: number;
+  sucursal_id: string;
 }
 
 const NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -35,6 +45,9 @@ export class CalendarioSemanaComponent implements OnChanges {
   @Input() citas: Cita[] = [];
   @Input() lunes = hoyISO();
   @Input() puedeCrear = false;
+  // Solo se ofrecen las horas de estos bloques. null = sin restriccion (alguno de los
+  // doctores a la vista no tiene horario configurado).
+  @Input() bloques: BloqueSemana[] | null = null;
   @Output() citaClick = new EventEmitter<{ cita: Cita; origen: HTMLElement }>();
   @Output() celdaClick = new EventEmitter<CeldaSemanaClick>();
 
@@ -74,12 +87,17 @@ export class CalendarioSemanaComponent implements OnChanges {
       this.porCelda.set(clave, lista);
       this.conteoPorDia.set(fecha, (this.conteoPorDia.get(fecha) ?? 0) + 1);
     }
+    for (const b of this.bloques ?? []) {
+      minHora = Math.min(minHora, Math.floor(b.inicio / 60));
+      maxHora = Math.max(maxHora, Math.ceil(b.fin / 60) - 1);
+    }
     for (const lista of this.porCelda.values()) {
       lista.sort((x, y) => x.hora_inicio.localeCompare(y.hora_inicio));
     }
 
-    // Domingo (ultimo dia) solo aparece si tiene alguna cita.
-    this.dias.set(todos.filter((dia, i) => i < 6 || (this.conteoPorDia.get(dia.fecha) ?? 0) > 0));
+    // Domingo (ultimo dia) solo aparece si tiene alguna cita o se atiende.
+    const atiendeDomingo = !!this.bloques?.some((b) => b.dia === 0);
+    this.dias.set(todos.filter((dia, i) => i < 6 || atiendeDomingo || (this.conteoPorDia.get(dia.fecha) ?? 0) > 0));
     const filas: number[] = [];
     for (let h = minHora; h <= Math.min(maxHora, 23); h++) filas.push(h * 60);
     this.horas.set(filas);
@@ -93,10 +111,21 @@ export class CalendarioSemanaComponent implements OnChanges {
     return this.conteoPorDia.get(fecha) ?? 0;
   }
 
-  // La primera media hora de la celda que todavia no pasa: a las 10:20, la de las
-  // 10:00 ofrece las 10:30. null = toda la celda ya paso y no se puede agendar.
+  // La primera media hora de la celda que todavia no pasa y en la que se atiende:
+  // a las 10:20, la de las 10:00 ofrece las 10:30. null = no se puede agendar.
   huecoLibre(fecha: string, minutos: number): number | null {
-    return [minutos, minutos + 30].find((m) => !yaPaso(fecha, minutosAHora(m))) ?? null;
+    return [0, 30, 15, 45].map((m) => minutos + m)
+      .find((m) => !yaPaso(fecha, minutosAHora(m)) && (!this.bloques || !!this.bloqueDe(fecha, m))) ?? null;
+  }
+
+  private bloqueDe(fecha: string, minutos: number): BloqueSemana | undefined {
+    const [a, m, d] = fecha.split('-').map(Number);
+    const dia = new Date(a, m - 1, d).getDay();
+    return this.bloques?.find((b) => b.dia === dia && b.inicio <= minutos && minutos + 30 <= b.fin);
+  }
+
+  motivoCerrada(fecha: string, minutos: number): string {
+    return yaPaso(fecha, minutosAHora(minutos + 30)) ? 'Esta hora ya pasó' : 'Fuera del horario de atención';
   }
 
   apellidoDoctor(nombre: string | undefined): string {
@@ -112,6 +141,6 @@ export class CalendarioSemanaComponent implements OnChanges {
   clicCelda(fecha: string, minutos: number): void {
     const inicio = this.huecoLibre(fecha, minutos);
     if (!this.puedeCrear || inicio === null) return;
-    this.celdaClick.emit({ fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + 30) });
+    this.celdaClick.emit({ fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + 30), sucursal_id: this.bloqueDe(fecha, inicio)?.sucursal_id });
   }
 }

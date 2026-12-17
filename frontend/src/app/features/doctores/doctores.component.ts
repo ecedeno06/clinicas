@@ -657,8 +657,8 @@ export class DoctoresComponent implements OnInit {
       hora_fin: v.hora_fin!,
       sucursal_id: v.sucursal_id || undefined,
     }).subscribe({
-      next: () => {
-        this.toast.exito('Horario actualizado.');
+      next: ({ citas_afectadas }) => {
+        this.avisarHorario('Horario actualizado.', citas_afectadas);
         this.horarioEditando.set(null);
         this.horarioForm.patchValue({ hora_inicio: '', hora_fin: '' });
         this.cargarHorarios(doctor.id);
@@ -712,12 +712,17 @@ export class DoctoresComponent implements OnInit {
     });
   }
 
+  private avisarHorario(mensaje: string, n: number): void {
+    if (n > 0) this.toast.advertencia(`${mensaje} ${n === 1 ? '1 cita pasó' : n + ' citas pasaron'} a «Por reagendar».`);
+    else this.toast.exito(mensaje);
+  }
+
   async eliminarHorario(h: DoctorHorario): Promise<void> {
     const doctor = this.horarioDoctor();
     if (!doctor) return;
     if (!(await this.confirm.confirmar({
       titulo: '¿Eliminar este bloque de horario?',
-      mensaje: 'Las citas que queden sin disponibilidad pasarán a «Por reagendar».',
+      mensaje: 'Si hay citas que quedan fuera del horario, te avisamos antes.',
       aceptar: 'Eliminar',
       peligroso: true,
     }))) return;
@@ -725,13 +730,7 @@ export class DoctoresComponent implements OnInit {
       next: (res) => {
         if (this.horarioEditando()?.id === h.id) this.cancelarEdicionBloque();
         this.cargarHorarios(doctor.id);
-        if (res.citas_afectadas > 0) {
-          this.toast.advertencia(
-            `Se elimino el bloque de horario. ${res.citas_afectadas} cita(s) quedaron sin disponibilidad y se marcaron como "Por reagendar".`
-          );
-        } else {
-          this.toast.exito('Horario eliminado.');
-        }
+        this.avisarHorario('Horario eliminado.', res.citas_afectadas);
       },
       error: (err) => this.toast.errorHttp(err, 'No se pudo eliminar el horario'),
     });
@@ -745,7 +744,7 @@ export class DoctoresComponent implements OnInit {
     const doctor = this.horarioDoctor();
     if (!doctor) return;
     this.srv.actualizarHorario(h.id, { activo: !h.activo }).subscribe({
-      next: () => { this.toast.exito('Horario actualizado.'); this.cargarHorarios(doctor.id); },
+      next: ({ citas_afectadas }) => { this.avisarHorario('Horario actualizado.', citas_afectadas); this.cargarHorarios(doctor.id); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo actualizar el bloque'),
     });
   }

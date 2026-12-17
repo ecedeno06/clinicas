@@ -5,6 +5,7 @@ const { hayChoqueCampanaParaCita } = require('../utils/choqueCampana');
 const { enviarCorreo } = require('../utils/correo');
 const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
+const { atiendeEnHorario } = require('../utils/horarioDoctor');
 const { VIDEO_VIGENTE, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo } = require('../utils/videollamada');
 const { DATOS_VISITA, resolverLugar, crearVisita, guardarLugar, quitarVisita, reiniciarViaje, borrarUbicaciones } = require('../utils/visitaDomicilio');
 const { marcarAceptada } = require('../utils/solicitudesCita');
@@ -209,6 +210,7 @@ async function hayChoqueDeHorario({ doctorId, fecha, horaInicio, horaFin, exclui
   return !!rows[0];
 }
 
+const MENSAJE_FUERA_DE_HORARIO = 'El doctor no atiende a esa hora en esa sucursal, según su horario.';
 const MENSAJE_YA_PASO = 'No se puede agendar una cita en una fecha u hora que ya pasó.';
 
 // Contra la hora de la SUCURSAL, no la del servidor (en produccion, UTC). Una
@@ -337,6 +339,11 @@ async function crear(req, res, next) {
 
     if (await yaPaso({ sucursalId, fecha, horaInicio: hora_inicio, horaFin: hora_fin, urgencia: es_urgencia })) {
       return res.status(400).json({ mensaje: MENSAJE_YA_PASO });
+    }
+    // Ni la urgencia ni la campana dependen del horario semanal del doctor.
+    if (!es_urgencia && !campana_id
+      && !(await atiendeEnHorario({ doctorId: doctor_id, sucursalId, fecha, horaInicio: hora_inicio, horaFin: hora_fin }))) {
+      return res.status(400).json({ mensaje: MENSAJE_FUERA_DE_HORARIO });
     }
 
     // Una cita de campana sigue siendo una cita normal (mismo insert de
@@ -484,13 +491,22 @@ async function actualizar(req, res, next) {
 
     // Mover una cita tampoco puede dejarla en el pasado. Si no se mueve (solo se
     // cambia el estado o el motivo), o ya termino y se corrige el registro, si.
+    const terminada = CITA_TERMINADA.includes(nuevoEstado || cita.estado);
     const inicioCambio = fechaCambio || (hora_inicio && hora_inicio.substring(0, 5) !== cita.hora_inicio.substring(0, 5));
-    if (inicioCambio && !CITA_TERMINADA.includes(nuevoEstado || cita.estado)
+    if (inicioCambio && !terminada
       && await yaPaso({
         sucursalId: sucursalId || cita.sucursal_id, fecha: fecha || fechaComoTexto(cita.fecha),
         horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin, urgencia: urgenciaEfectiva,
       })) {
       return res.status(400).json({ mensaje: MENSAJE_YA_PASO });
+    }
+    const sucursalCambio = sucursalId && sucursalId !== cita.sucursal_id;
+    if ((fechaCambio || horaCambio || sucursalCambio) && !terminada && !urgenciaEfectiva && !cita.campana_id
+      && !(await atiendeEnHorario({
+        doctorId: cita.doctor_id, sucursalId: sucursalId || cita.sucursal_id,
+        fecha: fecha || fechaComoTexto(cita.fecha), horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin,
+      }))) {
+      return res.status(400).json({ mensaje: MENSAJE_FUERA_DE_HORARIO });
     }
 
     // Visita a domicilio, urgencia y a distancia solo se pueden corregir mientras la

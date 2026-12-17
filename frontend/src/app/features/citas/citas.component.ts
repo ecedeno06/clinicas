@@ -6,7 +6,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
 import { PacientesService } from '../../core/services/pacientes.service';
-import { DoctoresService } from '../../core/services/doctores.service';
+import { BloqueClinica, DoctoresService } from '../../core/services/doctores.service';
 import { SucursalesService } from '../../core/services/sucursales.service';
 import { CampanasService } from '../../core/services/campanas.service';
 import { EspecialidadesService } from '../../core/services/especialidades.service';
@@ -37,9 +37,9 @@ import { EstadoEnlaceComponent } from '../../core/components/estado-enlace/estad
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { MiniCalendarioMesComponent } from './calendario/mini-calendario-mes.component';
 import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario-dia.component';
-import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
+import { BloqueSemana, CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
-import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { colorEstadoCita, estadoEfectivo, iniciales, minutosDesdeMedianoche } from './calendario/calendario.util';
 import { CitasIndicadoresComponent, FiltroCumple, PacienteElegido, cumpleEn } from './indicadores/citas-indicadores.component';
 import { SolicitudCita, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
 import { VisitasService } from '../../core/services/visitas.service';
@@ -584,7 +584,23 @@ export class CitasComponent implements OnInit {
     // La disponibilidad por doctor solo la usa la vista Dia (sombrear horas
     // y bloquear celdas); en Semana serian 7 llamadas por doctor.
     if (!semana) this.cargarDisponibilidadCalendario();
+    else this.doctoresSrv.horariosDeLaClinica().subscribe({ next: (h) => this.horariosClinica.set(h), error: () => this.horariosClinica.set(null) });
   }
+
+  private horariosClinica = signal<BloqueClinica[] | null>(null);
+
+  // Horas en que atiende alguno de los doctores a la vista. null = sin restriccion:
+  // no se pudo cargar, o alguno no tiene horario (puede recibir citas a cualquier hora).
+  bloquesSemana = computed<BloqueSemana[] | null>(() => {
+    const horarios = this.horariosClinica();
+    const doctores = this.doctoresVisiblesCalendario();
+    if (!horarios || doctores.some((d) => !horarios.some((h) => h.doctor_id === d.id))) return null;
+    const ids = new Set(doctores.map((d) => d.id));
+    const sucursal = this.filtroCalSucursal();
+    return horarios
+      .filter((h) => ids.has(h.doctor_id) && h.sucursal_id && (!sucursal || h.sucursal_id === sucursal))
+      .map((h) => ({ dia: h.dia_semana!, inicio: minutosDesdeMedianoche(h.hora_inicio!), fin: minutosDesdeMedianoche(h.hora_fin!), sucursal_id: h.sucursal_id! }));
+  });
 
   cambiarModoCalendario(modo: 'dia' | 'semana'): void {
     if (this.modoCalendario() === modo) return;
@@ -719,6 +735,7 @@ export class CitasComponent implements OnInit {
   abrirNuevoDesdeSemana(c: CeldaSemanaClick): void {
     this.abrirNuevo();
     this.form.patchValue({ fecha: c.fecha, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin }, { emitEvent: false });
+    if (c.sucursal_id) this.form.patchValue({ sucursal_id: c.sucursal_id }, { emitEvent: false });
     this.actualizarDisponibilidad();
   }
 
@@ -1330,6 +1347,17 @@ export class CitasComponent implements OnInit {
     const sucursalDisp = this.disponibilidadSucursalActual();
     if (!sucursalDisp) return true;
     return !sucursalDisp.atiende || sucursalDisp.libres.length === 0;
+  }
+
+  // La cita tiene que caber en un bloque del doctor en esa sucursal (el servidor
+  // valida lo mismo). Devuelve las horas en que atiende ese dia, o '' si cabe.
+  fueraDeBloque(): string {
+    const { campana_id, es_urgencia, hora_inicio: inicio, hora_fin: fin, estado } = this.form.getRawValue();
+    const bloques = this.disponibilidadSucursalActual()?.bloques ?? [];
+    if (campana_id || es_urgencia || !inicio || !fin || !bloques.length || this.horarioSinCambios()) return '';
+    if (this.editando() && ['atendida', 'cancelada', 'no_asistio'].includes(estado!)) return '';
+    if (bloques.some((b) => b.hora_inicio <= inicio && fin <= b.hora_fin)) return '';
+    return bloques.map((b) => `de ${formatoAmPm(b.hora_inicio)} a ${formatoAmPm(b.hora_fin)}`).join(' y ');
   }
 
   formatoAmPm = formatoAmPm;

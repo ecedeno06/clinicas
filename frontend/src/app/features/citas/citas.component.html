@@ -186,6 +186,7 @@
             [citas]="citasSemanaFiltradas()"
             [lunes]="lunesSemana()"
             [puedeCrear]="puedeCrearCita()"
+            [bloques]="bloquesSemana()"
             (citaClick)="abrirPopover($event.cita, $event.origen)"
             (celdaClick)="abrirNuevoDesdeSemana($event)"
           ></app-calendario-semana>
@@ -799,15 +800,18 @@
               }
             </dl>
 
+            @let horarioDia = fueraDeBloque();
             @if (horaPasada()) {
               <div class="error-text" role="alert">Esa hora ya pasó: elige una más adelante.</div>
+            } @else if (horarioDia) {
+              <div class="error-text" role="alert">El doctor no atiende a esa hora. Ese día atiende {{ horarioDia }}</div>
             }
             @if (errorGuardar()) {
               <div class="error-text">{{ errorGuardar() }}</div>
             }
 
             <div class="bento-acciones">
-              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || sinDisponibilidad() || horaPasada()">&#10003; {{ editando() ? 'Guardar cambios' : 'Confirmar y guardar cita' }}</button>
+              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || sinDisponibilidad() || horaPasada() || !!horarioDia">&#10003; {{ editando() ? 'Guardar cambios' : 'Confirmar y guardar cita' }}</button>
               <button type="button" class="btn btn-outline" (click)="cerrarPanel()">Cancelar</button>
             </div>
           </section>

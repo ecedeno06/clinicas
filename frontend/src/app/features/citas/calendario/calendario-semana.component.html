@@ -17,8 +17,8 @@
     @for (h of horas(); track h) {
       <div class="sem-hora">{{ etiquetaHora(h) }}</div>
       @for (d of dias(); track d.fecha) {
-        @let pasada = huecoLibre(d.fecha, h) === null;
-        <div class="sem-celda" [class.sem-hoy]="d.fecha === hoy" [class.sem-pasado]="pasada" [attr.title]="pasada ? 'Esta hora ya pasó' : null" (click)="clicCelda(d.fecha, h)">
+        @let cerrada = huecoLibre(d.fecha, h) === null;
+        <div class="sem-celda" [class.sem-hoy]="d.fecha === hoy" [class.sem-pasado]="cerrada" [attr.title]="cerrada ? motivoCerrada(d.fecha, h) : null" (click)="clicCelda(d.fecha, h)">
           @for (c of citasEn(d.fecha, h); track c.id) {
             <button type="button" class="sem-cita" [class]="'sem-cita--' + colorEstadoCita(estadoEfectivo(c))" (click)="clicCita(c, $event)" [title]="c.paciente_nombre + ' · ' + estadoEfectivo(c)">
               <span class="sem-cita-paciente">
@@ -28,7 +28,7 @@
               <span class="sem-cita-detalle">Dr. {{ apellidoDoctor(c.doctor_nombre) }} &middot; {{ formatoAmPm(c.hora_inicio) }}</span>
             </button>
           } @empty {
-            @if (puedeCrear && !pasada) {
+            @if (puedeCrear && !cerrada) {
               <span class="sem-agendar">+ Agendar</span>
             }
           }

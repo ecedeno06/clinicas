@@ -1,7 +1,7 @@
 const { pool } = require('../config/db');
-const { registrarEventoCita } = require('../utils/citaLog');
 const { resolverSucursal } = require('../utils/sucursales');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
+const { citasFueraDeHorario, pasarAReagendar } = require('../utils/horarioDoctor');
 
 const DURACION_SLOT_MINUTOS = 30;
 
@@ -116,6 +116,48 @@ async function hayChoqueDeBloque({ doctorId, diaSemana, horaInicio, horaFin, exc
   return !!rows[0];
 }
 
+// Con el cambio ya hecho en la transaccion: si deja citas fuera del horario, lo
+// deshace y responde 409 con la lista, para que el usuario decida. Con
+// confirmar = true las pasa a 'reagendar' y guarda. null = ya respondio.
+async function cerrarCambioDeHorario(req, res, client, bloque, confirmar) {
+  const citas = await citasFueraDeHorario(client, {
+    doctorId: bloque.doctor_id, empresaId: bloque.sucursal_empresa_id, diaSemana: bloque.dia_semana,
+  });
+  if (citas.length && !confirmar) {
+    await client.query('ROLLBACK');
+    res.status(409).json({
+      codigo: 'CITAS_FUERA',
+      mensaje: `Con ese cambio ${citas.length === 1 ? 'queda 1 cita' : `quedan ${citas.length} citas`} fuera del horario.`,
+      citas: citas.map(({ fecha, hora_inicio, paciente_nombre }) => ({ fecha, hora_inicio, paciente_nombre })),
+    });
+    return null;
+  }
+  await pasarAReagendar(client, citas, req.usuario?.nombre);
+  await client.query('COMMIT');
+  return citas.length;
+}
+
+// GET /api/doctores/horarios
+// Bloques activos de todos los doctores de la clinica, para el calendario. De los
+// que atienden en otra solo se dice que tienen horario (sin sucursal ni horas).
+async function listarDeLaClinica(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `select distinct dh.doctor_id,
+              case when s.empresa_id = $1 then dh.sucursal_id end as sucursal_id,
+              case when s.empresa_id = $1 then dh.dia_semana end as dia_semana,
+              case when s.empresa_id = $1 then dh.hora_inicio end as hora_inicio,
+              case when s.empresa_id = $1 then dh.hora_fin end as hora_fin
+       from doctor_horarios dh
+       join sucursales s on s.id = dh.sucursal_id
+       join doctores_empresas de on de.doctor_id = dh.doctor_id and de.empresa_id = $1
+       where dh.activo`,
+      [req.empresaId]
+    );
+    res.json(rows);
+  } catch (err) { next(err); }
+}
+
 // GET /api/doctores/:doctorId/horarios
 async function listarPorDoctor(req, res, next) {
   try {
@@ -206,8 +248,9 @@ async function crear(req, res, next) {
 
 // PUT /api/doctores/horarios/:id
 async function actualizar(req, res, next) {
+  let client;
   try {
-    const { dia_semana, hora_inicio, hora_fin, activo, sucursal_id } = req.body;
+    const { dia_semana, hora_inicio, hora_fin, activo, sucursal_id, confirmar } = req.body;
 
     const actual = await pool.query(
       `select dh.*, s.empresa_id as sucursal_empresa_id
@@ -241,7 +284,9 @@ async function actualizar(req, res, next) {
       if (!sucursalId) return res.status(400).json({ mensaje: 'La sucursal indicada no existe o no pertenece a esta clinica.' });
     }
 
-    const { rows } = await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
       `update doctor_horarios set
          sucursal_id = coalesce($1, sucursal_id),
          dia_semana = coalesce($2, dia_semana),
@@ -251,20 +296,19 @@ async function actualizar(req, res, next) {
        where id = $6 returning *`,
       [sucursalId, dia_semana, hora_inicio, hora_fin, activo, req.params.id]
     );
-    res.json(rows[0]);
+    const afectadas = await cerrarCambioDeHorario(req, res, client, horario, confirmar === true);
+    if (afectadas !== null) res.json({ ...rows[0], citas_afectadas: afectadas });
   } catch (err) {
+    if (client) await client.query('ROLLBACK');
     if (err.code === '23514') return res.status(400).json({ mensaje: 'Dia u horario fuera de rango.' });
     next(err);
+  } finally {
+    client?.release();
   }
 }
 
 // DELETE /api/doctores/horarios/:id
-// Antes de borrar el bloque, marca como 'reagendar' las citas que quedarian
-// sin disponibilidad: activas (pendiente/confirmada), no vencidas (fecha >=
-// hoy) y cuyo horario cae dentro de este bloque (los bloques del mismo dia
-// no se superponen -- ver hayChoqueDeBloque -- asi que ninguna otra franja
-// las cubre). Se devuelve cuantas fueron afectadas para que el frontend
-// avise al usuario.
+// Igual que al editar: si quedan citas fuera pide confirmar (?confirmar=true).
 async function eliminar(req, res, next) {
   const client = await pool.connect();
   try {
@@ -287,35 +331,11 @@ async function eliminar(req, res, next) {
       return res.status(404).json({ mensaje: 'Horario no encontrado' });
     }
 
-    // La clinica de las citas afectadas es la del bloque que se borra
-    // (h.sucursal_empresa_id), NO necesariamente req.empresaId -- un
-    // doctor puede estar eliminando un bloque de una clinica distinta a
-    // la que tiene activa en su sesion.
-    const objetivo = await client.query(
-      `select id, estado from citas
-       where doctor_id = $1
-         and empresa_id = $2
-         and estado in ('pendiente', 'confirmada')
-         and fecha >= current_date
-         and extract(dow from fecha) = $3
-         and hora_inicio >= $4
-         and hora_fin <= $5
-       for update`,
-      [h.doctor_id, h.sucursal_empresa_id, h.dia_semana, h.hora_inicio, h.hora_fin]
-    );
-
-    for (const row of objetivo.rows) {
-      await client.query(`update citas set estado = 'reagendar' where id = $1`, [row.id]);
-      await registrarEventoCita(
-        client, row.id, req.usuario?.nombre,
-        'Marcada para reagendar: se elimino el bloque de horario del doctor que la cubria',
-        row.estado, 'reagendar'
-      );
-    }
+    // Las citas que quedan fuera son de la clinica del bloque, que no siempre es la
+    // activa: un doctor puede quitar un bloque de otra de sus clinicas.
     await client.query('delete from doctor_horarios where id = $1', [h.id]);
-
-    await client.query('COMMIT');
-    res.json({ eliminado: true, citas_afectadas: objetivo.rows.length });
+    const afectadas = await cerrarCambioDeHorario(req, res, client, h, req.query.confirmar === 'true');
+    if (afectadas !== null) res.json({ eliminado: true, citas_afectadas: afectadas });
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);
@@ -440,4 +460,4 @@ async function disponibilidad(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listarPorDoctor, crear, actualizar, eliminar, disponibilidad };
+module.exports = { listarPorDoctor, listarDeLaClinica, crear, actualizar, eliminar, disponibilidad };

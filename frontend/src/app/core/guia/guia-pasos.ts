@@ -226,7 +226,7 @@ const GUIA: SeccionGuia[] = [
           'En «Tu horario semanal» están tus bloques de todas las clínicas. Pulsa uno para cambiar el día o las horas, deshabilitarlo o eliminarlo; también puedes arrastrarlo.',
           'Para añadir uno, arrastra sobre un día vacío (o elige el día y las horas), revisa la sucursal y pulsa «+ Agregar bloque».',
         ],
-        consejos: ['Si tu especialidad o tu teléfono están mal, pide a tu clínica que los corrija.'],
+        consejos: ['Si al cambiar un bloque quedan citas fuera del horario, te decimos cuáles son antes de guardar. Si continúas, pasan a «Por reagendar».', 'Si tu especialidad o tu teléfono están mal, pide a tu clínica que los corrija.'],
         imagenes: [img('perfil-doctor', 'Tus datos y tu horario semanal.')],
         ruta: '/portal-doctor/perfil', menu: 'Mi Perfil',
       },
@@ -300,7 +300,7 @@ const GUIA: SeccionGuia[] = [
           'Entra a «Citas» y pulsa «+ Nueva cita».',
           'Paso 1: elige la fecha en el calendario y busca al paciente.',
           'Paso 2: elige la sucursal y el doctor. Los que salen en gris no atienden ese día.',
-          'Paso 3: elige la hora y escribe el motivo. No se puede agendar en una fecha u hora que ya pasó.',
+          'Paso 3: elige la hora y escribe el motivo. Tiene que estar dentro del horario del doctor y no haber pasado.',
           'Revisa el resumen y pulsa «Confirmar y guardar cita».',
         ],
         consejos: [
