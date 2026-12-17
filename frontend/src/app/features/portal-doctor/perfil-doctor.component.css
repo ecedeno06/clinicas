@@ -1,159 +1,82 @@
-/* Mismo lenguaje visual del tablero de horario en
-   doctores.component.css -- duplicado aca por el encapsulamiento de
-   estilos de Angular (cada componente standalone solo ve su propio CSS). */
-.horario-week-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 8px;
-}
+/* Todo cabe en la ventana: descuenta la barra superior (60), el pie (46) y el
+   relleno del contenido (20). La tarjeta de la guia, si sale, le quita alto al bento. */
+:host { display: flex; flex-direction: column; height: calc(100dvh - 128px); min-height: 520px; }
+.bento { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+.tarjeta { min-width: 0; padding: 14px 16px; background: var(--white); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
+/* Datos y clinicas, en la misma fila; debajo, el editor y el horario. */
+.arriba { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Sin permiso para crear no hay editor: el horario ocupa todo el ancho. */
+.horario:nth-child(2) { grid-column: 1 / -1; }
+.horario { display: flex; flex-direction: column; min-height: 0; }
+h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 10px; font-size: 14px; }
+h2 span { font-family: var(--font-body); font-size: 12px; font-weight: 400; color: var(--slate-500); }
 
-.horario-day-col {
-  border: 1px solid var(--slate-100);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--white);
-  cursor: pointer;
-}
+.yo { display: flex; align-items: center; gap: 12px; }
+.yo-texto { min-width: 0; }
+h1 { margin: 0 0 2px; font-size: 17px; overflow-wrap: anywhere; }
+.yo p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--slate-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: grid; place-items: center; flex: 0 0 56px; height: 56px; overflow: hidden; border-radius: 50%; background: var(--tint-teal-bg); color: var(--text-on-tint-teal); font-weight: 600; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-/* Dia elegido en el campo "Dia" del formulario de abajo -- clic en la
-   columna es un atajo para elegirlo ahi, en vez de usar el <select>. */
-.horario-day-col.seleccionado {
-  border-color: var(--teal-500);
-  box-shadow: 0 0 0 1px var(--teal-500);
-}
+.clinicas { list-style: none; display: grid; gap: 6px; max-height: 64px; margin: 0; padding: 0; overflow-y: auto; font-size: 13px; }
+.clinicas li { display: flex; align-items: center; gap: 8px; }
+.clinicas i { flex: 0 0 10px; height: 10px; border-radius: 3px; background: var(--teal-500); }
+.clinicas i.otra { background: var(--amber-500); }
+.nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clinicas strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.horario-day-head {
-  padding: 8px 6px 7px;
-  text-align: center;
-  border-bottom: 1px solid var(--slate-100);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--slate-500);
-}
+.editor { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.editor h2 { margin: 0 0 2px; }
+.editor.editando { border-color: var(--teal-500); }
+.campo { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--slate-500); }
+.campo .input { width: 100%; min-width: 0; height: 34px; padding: 0 6px; font-size: 13px; font-weight: 400; }
+.hora { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 4px; }
+.fijo { font-weight: 400; color: var(--slate-900); }
+.fijo small { display: block; color: var(--slate-500); }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.eliminar, .mal { color: var(--text-on-tint-red); }
+.mal { margin: 0; font-size: 12.5px; }
 
-.horario-day-body {
-  padding: 8px 6px;
-  min-height: 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-}
+.tablero-marco { flex: 1; min-height: 0; overflow-x: auto; }
+.tablero { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); height: 100%; border: 1px solid var(--slate-100); border-radius: 12px; overflow: hidden; }
+.dia, .horas { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dia { border-left: 1px solid var(--slate-100); }
+.dia-cab { flex: 0 0 30px; display: grid; place-items: center; border-bottom: 1px solid var(--slate-100); background: var(--slate-50); font-size: 11.5px; font-weight: 600; color: var(--slate-500); }
+.dia-cab.elegido { color: var(--text-on-tint-teal); box-shadow: inset 0 -2px 0 var(--teal-500); }
+.dia-cuerpo, .horas-cuerpo { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.dia-cuerpo { user-select: none; }
+.dia-cuerpo.editable { cursor: crosshair; }
+.horas-cuerpo span { position: absolute; right: 6px; margin-top: 2px; font-size: 10.5px; color: var(--slate-500); white-space: nowrap; }
+.linea { position: absolute; left: 0; right: 0; border-top: 1px solid var(--slate-100); pointer-events: none; }
 
-.horario-slot-block {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  text-align: center;
-  border-radius: 7px;
-  padding: 5px 4px;
-  margin-bottom: 8px;
-  font-size: 9.5px;
-  line-height: 1.3;
-  font-weight: 600;
-  white-space: normal;
-  word-break: break-word;
+.bloque {
+  position: absolute; left: 3px; right: 3px; z-index: 1;
+  display: flex; flex-direction: column; gap: 1px; padding: 3px 6px; overflow: hidden;
+  border: 0; border-left: 3px solid var(--teal-500); border-radius: 6px;
+  background: linear-gradient(var(--fondo), var(--fondo)), var(--white); --fondo: var(--tint-teal-bg); color: var(--slate-900);
+  font: inherit; font-size: 11px; line-height: 1.3; text-align: left; cursor: pointer;
 }
+.bloque strong { font-weight: 600; }
+.bloque span { color: var(--slate-700); overflow: hidden; text-overflow: ellipsis; }
+.bloque.otra { border-left-color: var(--amber-500); --fondo: var(--tint-amber-bg); }
+.bloque.apagado { border-left-color: var(--slate-500); --fondo: var(--slate-100); color: var(--slate-500); }
+.bloque.en-edicion { opacity: 0.3; }
+.bloque.en-edicion > * { visibility: hidden; }
+.bloque:disabled { cursor: default; }
+.bloque:hover:enabled { box-shadow: 0 0 0 1px var(--teal-500); }
+.bloque:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 1px; }
+.previa {
+  position: absolute; left: 3px; right: 3px; z-index: 2; padding: 3px 6px; overflow: hidden; pointer-events: none;
+  border: 2px dashed var(--teal-500); border-radius: 6px; background: color-mix(in srgb, var(--teal-500) 22%, transparent);
+  font-size: 11px; line-height: 1.3; font-weight: 600; color: var(--slate-900);
+}
+.borde { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; pointer-events: auto; }
+.borde.arriba { top: 0; }
+.borde.abajo { bottom: 0; }
 
-/* Verde = bloque de la clinica activa de esta sesion; ambar = bloque de
-   OTRA clinica donde este doctor tambien atiende (siempre visible para
-   ver el panorama completo). */
-.horario-slot-block.horario-slot-clinica-activa {
-  background: rgba(57, 255, 20, 0.18);
-  color: var(--text-on-tint-green);
-  box-shadow:
-    0 0 0 1px rgba(57, 255, 20, 0.4),
-    0 0 10px 2px rgba(57, 255, 20, 0.45),
-    0 0 20px 5px rgba(57, 255, 20, 0.22);
+@media (max-width: 960px) {
+  :host { height: auto; min-height: 0; }
+  .bento { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .arriba { grid-template-columns: minmax(0, 1fr); }
+  .tablero { min-width: 640px; height: 560px; }
 }
-.horario-slot-block.horario-slot-otra-clinica {
-  background: rgba(255, 176, 0, 0.2);
-  color: var(--text-on-tint-amber);
-  box-shadow:
-    0 0 0 1px rgba(255, 176, 0, 0.45),
-    0 0 10px 2px rgba(255, 176, 0, 0.5),
-    0 0 20px 5px rgba(255, 176, 0, 0.25);
-}
-
-[data-theme="dark"] .horario-slot-block.horario-slot-clinica-activa {
-  background: rgba(57, 255, 20, 0.16);
-  box-shadow:
-    0 0 0 1px rgba(57, 255, 20, 0.55),
-    0 0 14px 3px rgba(57, 255, 20, 0.55),
-    0 0 26px 8px rgba(57, 255, 20, 0.3);
-}
-[data-theme="dark"] .horario-slot-block.horario-slot-otra-clinica {
-  background: rgba(255, 176, 0, 0.18);
-  box-shadow:
-    0 0 0 1px rgba(255, 176, 0, 0.6),
-    0 0 14px 3px rgba(255, 176, 0, 0.6),
-    0 0 26px 8px rgba(255, 176, 0, 0.32);
-}
-
-.horario-slot-empresa {
-  font-size: 8.5px;
-  font-weight: 400;
-  opacity: 0.8;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.horario-slot-block.horario-slot-inactivo {
-  background: var(--slate-100);
-  color: var(--slate-500);
-  opacity: 0.75;
-}
-
-.horario-slot-acciones {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.horario-slot-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  padding: 2px;
-  opacity: 0.75;
-}
-.horario-slot-icon:hover { opacity: 1; }
-.horario-slot-icon:disabled { opacity: 0.4; cursor: default; }
-
-.horario-add-form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding-top: 16px;
-  margin-top: 16px;
-  border-top: 1px solid var(--slate-100);
-}
-.horario-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  width: 100%;
-}
-.horario-add-form .form-group { margin: 0; flex: 1 1 0; min-width: 130px; }
-.horario-add-form .form-group:has(.time12) { min-width: 220px; }
-
-.time12 {
-  display: flex;
-  gap: 6px;
-}
-.time12 select { min-width: 0; }
-.time12 select:nth-child(1) { flex: 1.1; }
-.time12 select:nth-child(2) { flex: 1.1; }
-.time12 select:nth-child(3) { flex: 1.3; }

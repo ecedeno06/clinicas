@@ -223,8 +223,8 @@ const GUIA: SeccionGuia[] = [
         resumen: 'Solo te pueden dar citas en las horas que aparecen aquí.',
         pasos: [
           'Entra a «Mi Perfil» y revisa tus datos y las clínicas donde atiendes.',
-          'En «Mi horario semanal» están tus bloques de todas las clínicas.',
-          'Para añadir uno, elige la sucursal, el día y las horas, y pulsa «+ Agregar bloque».',
+          'En «Tu horario semanal» están tus bloques de todas las clínicas. Pulsa uno para cambiar el día o las horas, deshabilitarlo o eliminarlo; también puedes arrastrarlo.',
+          'Para añadir uno, arrastra sobre un día vacío (o elige el día y las horas), revisa la sucursal y pulsa «+ Agregar bloque».',
         ],
         consejos: ['Si tu especialidad o tu teléfono están mal, pide a tu clínica que los corrija.'],
         imagenes: [img('perfil-doctor', 'Tus datos y tu horario semanal.')],

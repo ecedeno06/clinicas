@@ -1,159 +1,120 @@
 @defer (on idle) { <app-tarjeta-guia></app-tarjeta-guia> }
-<div class="page-header">
-  <div>
-    <h1>Mi Perfil de Doctor</h1>
-    <div class="desc">Tus datos, tus clinicas y tu horario</div>
-  </div>
-</div>
-
-@if (perfil(); as p) {
-  <div class="card">
-    <h3 style="margin:0;">{{ p.doctor.nombre }}</h3>
-    <div class="text-muted text-sm">{{ p.doctor.especialidad_nombre || 'Sin especialidad' }}</div>
-    <div class="flex gap-16 mt-16">
-      <div class="form-group" style="flex:1;">
-        <label>Telefono</label>
-        <div>{{ p.doctor.telefono || '-' }}</div>
+@if (error()) {
+  <div class="tarjeta" role="alert">{{ error() }}</div>
+} @else if (perfil()) {
+  @let d = perfil()!.doctor;
+  @let b = borrador();
+  <div class="bento">
+    <div class="arriba">
+    <section class="tarjeta yo" aria-label="Tus datos">
+      <span class="avatar" aria-hidden="true">@if (d.foto) { <img [src]="d.foto" alt="" /> } @else { {{ iniciales(d.nombre) }} }</span>
+      <div class="yo-texto">
+        <h1>{{ d.nombre }}</h1>
+        <p>{{ d.especialidad_nombre || 'Sin especialidad' }}</p>
+        <p>{{ d.telefono || 'Sin teléfono' }}</p>
+        <p [title]="d.email || ''">{{ d.email || 'Sin correo' }}</p>
       </div>
-      <div class="form-group" style="flex:1;">
-        <label>Email</label>
-        <div>{{ p.doctor.email || '-' }}</div>
-      </div>
-    </div>
-  </div>
+    </section>
 
-  <div class="card mt-16">
-    <div class="text-muted text-sm" style="text-transform:uppercase; letter-spacing:.04em; font-weight:600;">
-      Clinicas donde tienes rol de doctor
+    <section class="tarjeta">
+      <h2>Tus clínicas <span>{{ totalHoras() }} h por semana</span></h2>
+      <ul class="clinicas">
+        @for (c of clinicas(); track c.empresa_id) {
+          <li>
+            <i [class.otra]="!c.actual" aria-hidden="true"></i>
+            <span class="nom" [title]="c.empresa_nombre">{{ c.empresa_nombre }}</span>
+            @if (!c.activo) { <span class="badge badge-slate">Inactivo</span> } @else if (c.actual) { <span class="badge badge-teal">Actual</span> }
+            <strong>{{ c.horas }} h</strong>
+          </li>
+        } @empty { <li>No tienes acceso de doctor en ninguna clínica.</li> }
+      </ul>
+    </section>
     </div>
-    <div class="table-wrap mt-16">
-      <table class="data-table">
-        <thead><tr><th>Clinica</th><th>Estado</th></tr></thead>
-        <tbody>
-          @for (e of p.empresas; track e.empresa_id) {
-            <tr>
-              <td>{{ e.empresa_nombre }}</td>
-              <td><span class="badge" [class.badge-green]="e.activo" [class.badge-slate]="!e.activo">{{ e.activo ? 'Activo' : 'Inactivo' }}</span></td>
-            </tr>
-          } @empty {
-            <tr><td colspan="2"><div class="empty-state">No tienes rol de doctor en ninguna clinica todavia.</div></td></tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </div>
 
-  <div class="card mt-16">
-    <div class="text-muted text-sm" style="text-transform:uppercase; letter-spacing:.04em; font-weight:600;">
-      Mi horario semanal (todas tus clinicas)
-    </div>
-    <div class="horario-week-grid mt-16">
-      @for (dia of diasSemana; track dia; let i = $index) {
-        <div
-          class="horario-day-col"
-          [class.seleccionado]="horarioForm.get('dia_semana')?.value === i"
-          (click)="horarioForm.patchValue({ dia_semana: i })"
-          title="Elegir {{ dia }} en el formulario de abajo"
-        >
-          <div class="horario-day-head">{{ dia.substring(0, 3) }}</div>
-          <div class="horario-day-body">
-            @for (h of horariosPorDia(i); track h.id) {
-              <div class="horario-slot-block"
-                [class.horario-slot-inactivo]="!h.activo"
-                [class.horario-slot-clinica-activa]="h.activo && esDeClinicaActiva(h)"
-                [class.horario-slot-otra-clinica]="h.activo && !esDeClinicaActiva(h)">
-                {{ formatoAmPm(h.hora_inicio) }}&ndash;{{ formatoAmPm(h.hora_fin) }}
-                <div class="text-muted text-sm">{{ h.sucursal_nombre }}</div>
-                <div class="horario-slot-empresa">{{ h.empresa_nombre }}</div>
-                @if (!h.activo) {
-                  <div class="text-muted text-sm">Deshabilitado</div>
-                }
-                <div class="horario-slot-acciones">
-                  <button
-                    type="button"
-                    class="horario-slot-icon"
-                    [title]="h.activo ? 'Deshabilitar (no contar en disponibilidad)' : 'Habilitar'"
-                    [attr.aria-label]="h.activo ? 'Deshabilitar' : 'Habilitar'"
-                    [disabled]="actualizandoId() === h.id"
-                    (click)="toggleActivo(h); $event.stopPropagation()">
-                    @if (h.activo) {
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                    } @else {
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                    }
-                  </button>
-                  <button type="button" class="horario-slot-icon" title="Eliminar" aria-label="Eliminar" (click)="eliminarHorario(h); $event.stopPropagation()">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                  </button>
+    @if (b.bloque || puedeCrear()) {
+      <form class="tarjeta editor" [class.editando]="b.bloque" (ngSubmit)="guardar()">
+        <h2>{{ b.bloque ? 'Editar bloque' : 'Nuevo bloque' }}</h2>
+        @if (deOtraClinica(b.bloque)) {
+          <div class="campo"><span>Sucursal</span><div class="fijo">{{ b.bloque!.sucursal_nombre }} <small>{{ b.bloque!.empresa_nombre }}</small></div></div>
+        } @else {
+          <label class="campo"><span>Sucursal</span>
+            <select class="input" name="sucursal" [ngModel]="b.sucursal" (ngModelChange)="cambiar({ sucursal: $event })">
+              <option value="" disabled>Elige una</option>
+              @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
+            </select>
+          </label>
+        }
+        <label class="campo"><span>Día</span>
+          <select class="input" name="dia" [ngModel]="b.dia" (ngModelChange)="cambiar({ dia: $event })">
+            @for (dia of dias; track dia) { <option [ngValue]="$index">{{ dia }}</option> }
+          </select>
+        </label>
+        @for (c of [{ id: 'inicio', nombre: 'Desde' }, { id: 'fin', nombre: 'Hasta' }]; track c.id) {
+          @let campo = c.id === 'inicio' ? 'inicio' : 'fin';
+          <div class="campo" role="group" [attr.aria-label]="c.nombre"><span>{{ c.nombre }}</span>
+            <div class="hora">
+              <select class="input" [name]="c.id + '-h'" aria-label="Hora" [ngModel]="partes(campo).h" (ngModelChange)="cambiarHora(campo, { h: $event })">
+                <option [ngValue]="null" disabled>--</option>@for (h of horas12; track h) { <option [ngValue]="h">{{ h }}</option> }
+              </select>
+              <select class="input" [name]="c.id + '-m'" aria-label="Minutos" [ngModel]="partes(campo).m" (ngModelChange)="cambiarHora(campo, { m: $event })">
+                <option [ngValue]="null" disabled>--</option>@for (m of minutos60; track m) { <option [ngValue]="m">{{ m }}</option> }
+              </select>
+              <select class="input" [name]="c.id + '-p'" aria-label="a.m. o p.m." [ngModel]="partes(campo).periodo" (ngModelChange)="cambiarHora(campo, { periodo: $event })">
+                <option [ngValue]="null" disabled>--</option><option ngValue="a.m.">a.m.</option><option ngValue="p.m.">p.m.</option>
+              </select>
+            </div>
+          </div>
+        }
+        @if (b.inicio !== null && b.fin !== null && b.fin <= b.inicio) { <p class="mal" role="alert">«Hasta» debe ser después de «Desde».</p> }
+        <div class="botones">
+          <button type="submit" class="btn btn-accent" [disabled]="!valido() || guardando()">{{ b.bloque ? 'Guardar cambios' : '+ Agregar bloque' }}</button>
+          @if (b.bloque || b.inicio !== null || b.fin !== null) { <button type="button" class="btn btn-outline" (click)="nuevo()">Cancelar</button> }
+        </div>
+        @if (b.bloque; as h) {
+          <div class="botones">
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="guardando()" (click)="alternarActivo(h)">{{ h.activo ? 'Deshabilitar' : 'Habilitar' }}</button>
+            @if (puedeEliminar()) { <button type="button" class="btn btn-outline btn-sm eliminar" (click)="eliminar(h)">Eliminar</button> }
+          </div>
+        }
+      </form>
+    }
+
+    <section class="tarjeta horario" aria-label="Tu horario semanal en todas tus clínicas">
+      <h2>Tu horario semanal
+        @if (puedeEditar()) { <span>Pulsa un bloque para editarlo, o arrástralo para moverlo. Arrastra sobre un día vacío para marcar uno nuevo.</span> }
+      </h2>
+      <div class="tablero-marco"><div class="tablero">
+        <div class="horas"><div class="dia-cab"></div><div class="horas-cuerpo">
+          @for (h of horas(); track h.min) { @if (h.rotulo) { <span [style.top.%]="pct(h.min)">{{ etiquetaHora(h.min) }}</span> } }
+        </div></div>
+        @for (dia of dias; track dia; let i = $index) {
+          <div class="dia">
+            <div class="dia-cab" [class.elegido]="b.dia === i">{{ dia.substring(0, 3) }}</div>
+            <div class="dia-cuerpo" [class.editable]="puedeCrear()" (pointerdown)="marcar($event, i)" (click)="tocar($event, i)">
+              @for (h of horas(); track h.min) { <i class="linea" [style.top.%]="pct(h.min)"></i> }
+              @for (x of porDia()[i]; track x.h.id) {
+                <button type="button" class="bloque" [class.otra]="x.otra" [class.apagado]="!x.h.activo" [class.en-edicion]="b.bloque?.id === x.h.id" [disabled]="!puedeEditar()"
+                  [style.top.%]="pct(x.inicio)" [style.height.%]="altoPct(x.inicio, x.fin)"
+                  [title]="x.texto + ' · ' + x.h.sucursal_nombre + ' · ' + x.h.empresa_nombre + (x.h.activo ? '' : ' · Deshabilitado')"
+                  [attr.aria-label]="'Editar ' + dia + ', ' + x.texto + ', ' + x.h.sucursal_nombre + (x.h.activo ? '' : ', deshabilitado')"
+                  (pointerdown)="tomarBloque($event, x.h)" (click)="$event.stopPropagation(); editar(x.h)">
+                  <strong>{{ x.texto }}</strong><span>{{ x.h.activo ? x.h.sucursal_nombre : 'Deshabilitado' }}</span>
+                  @if (x.otra) { <span>{{ x.h.empresa_nombre }}</span> }
+                </button>
+              }
+              @if (previa(); as p) { @if (p.dia === i) {
+                <div class="previa" [style.top.%]="pct(p.inicio)" [style.height.%]="altoPct(p.inicio, p.fin)">
+                  <i class="borde arriba" (pointerdown)="tomarBorde($event, 'inicio')"></i>
+                  {{ texto(p.inicio, p.fin) }}
+                  <i class="borde abajo" (pointerdown)="tomarBorde($event, 'fin')"></i>
                 </div>
-              </div>
-            } @empty {
-              <span class="text-muted text-sm">No atiende</span>
-            }
+              } }
+            </div>
           </div>
-        </div>
-      }
-    </div>
-
-    <form class="horario-add-form" [formGroup]="horarioForm" (ngSubmit)="agregarHorario()">
-      <div class="horario-row">
-        <div class="form-group">
-          <label>Sucursal</label>
-          <select class="input" formControlName="sucursal_id">
-            @for (s of sucursales(); track s.id) { <option [value]="s.id">{{ s.nombre }}</option> }
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Dia</label>
-          <select class="input" formControlName="dia_semana">
-            @for (dia of diasSemana; track dia; let i = $index) { <option [value]="i">{{ dia }}</option> }
-          </select>
-        </div>
-      </div>
-      <div class="horario-row">
-        <div class="form-group">
-          <label>Desde</label>
-          <div class="time12">
-            <select class="input" [ngModel]="partesHoraHorario('hora_inicio').h" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_inicio', 'h', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              @for (h of horas12; track h) { <option [ngValue]="h">{{ h }}</option> }
-            </select>
-            <select class="input" [ngModel]="partesHoraHorario('hora_inicio').m" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_inicio', 'm', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              @for (m of minutos60; track m) { <option [ngValue]="m">{{ m }}</option> }
-            </select>
-            <select class="input" [ngModel]="partesHoraHorario('hora_inicio').periodo" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_inicio', 'periodo', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              <option ngValue="a.m.">a.m.</option>
-              <option ngValue="p.m.">p.m.</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Hasta</label>
-          <div class="time12">
-            <select class="input" [ngModel]="partesHoraHorario('hora_fin').h" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_fin', 'h', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              @for (h of horas12; track h) { <option [ngValue]="h">{{ h }}</option> }
-            </select>
-            <select class="input" [ngModel]="partesHoraHorario('hora_fin').m" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_fin', 'm', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              @for (m of minutos60; track m) { <option [ngValue]="m">{{ m }}</option> }
-            </select>
-            <select class="input" [ngModel]="partesHoraHorario('hora_fin').periodo" [ngModelOptions]="{standalone: true}" (ngModelChange)="actualizarHoraHorario12('hora_fin', 'periodo', $event)">
-              <option [ngValue]="null" disabled>--</option>
-              <option ngValue="a.m.">a.m.</option>
-              <option ngValue="p.m.">p.m.</option>
-            </select>
-          </div>
-        </div>
-      </div>
-      <div class="text-muted text-sm">El bloque se agrega en la clinica activa de tu sesion ({{ auth.empresaActiva()?.empresa_nombre }}). Para agregar en otra clinica, cambia de clinica activa primero.</div>
-      <button type="submit" class="btn btn-primary" [disabled]="horarioForm.invalid">+ Agregar bloque</button>
-    </form>
+        }
+      </div></div>
+    </section>
   </div>
-} @else if (cargando()) {
-  <div class="empty-state">Cargando...</div>
-} @else if (error()) {
-  <div class="empty-state">{{ error() }}</div>
+} @else {
+  <p class="text-muted">Cargando tu perfil...</p>
 }

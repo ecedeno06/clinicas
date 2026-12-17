@@ -81,8 +81,8 @@ async function tieneEspecialidadValidaEnEmpresa(doctorId, empresaId) {
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta
 // de doctor con acceso al sistema, ver doctores.usuario_id) -- null si no
 // aplica (staff que no es tambien doctor, o doctor sin cuenta vinculada).
-async function miDoctorId(usuarioId) {
-  const { rows } = await pool.query('select id from doctores where usuario_id = $1', [usuarioId]);
+async function miDoctorId(usuarioId, db = pool) {
+  const { rows } = await db.query('select id from doctores where usuario_id = $1', [usuarioId]);
   return rows[0]?.id || null;
 }
 
@@ -91,8 +91,8 @@ async function miDoctorId(usuarioId) {
 // donde tambien trabaje). El resto del personal solo puede tocar la jornada
 // si es de SU sucursal activa -- nunca la de otra clinica del mismo
 // doctor. `horario` debe traer `sucursal_empresa_id` (ver listarPorDoctor).
-async function puedeGestionarHorario(req, horario) {
-  const propioId = await miDoctorId(req.usuario.id);
+async function puedeGestionarHorario(req, horario, db = pool) {
+  const propioId = await miDoctorId(req.usuario.id, db);
   if (propioId && propioId === horario.doctor_id) return true;
   return req.usuario.rol !== 'doctor' && horario.sucursal_empresa_id === req.empresaId;
 }
@@ -282,7 +282,7 @@ async function eliminar(req, res, next) {
       return res.status(404).json({ mensaje: 'Horario no encontrado' });
     }
     const h = horario.rows[0];
-    if (!(await puedeGestionarHorario(req, h))) {
+    if (!(await puedeGestionarHorario(req, h, client))) {
       await client.query('ROLLBACK');
       return res.status(404).json({ mensaje: 'Horario no encontrado' });
     }
