@@ -10,7 +10,16 @@ export interface OpcionesConfirmar {
   peligroso?: boolean;
 }
 
+export interface OpcionElegir<T extends string = string> {
+  valor: T;
+  titulo: string;
+  detalle?: string;
+  deshabilitada?: boolean;
+}
+
 interface EstadoConfirmar extends OpcionesConfirmar {
+  // Botones entre los que elegir, en vez del de aceptar.
+  opciones?: OpcionElegir[];
   // Etiqueta del campo cuando ademas se pide un texto (obligatorio).
   campo?: string;
 }
@@ -35,6 +44,11 @@ export class ConfirmService {
   // null si se cancela.
   pedirTexto(opciones: OpcionesConfirmar & { campo: string }): Promise<string | null> {
     return this.abrir(opciones);
+  }
+
+  // El valor elegido, o null si se cancela.
+  elegir<T extends string>(datos: { titulo: string; mensaje?: string; opciones: OpcionElegir<T>[] }): Promise<T | null> {
+    return this.abrir({ ...datos, aceptar: '' }) as Promise<T | null>;
   }
 
   // Lo llama el popup: el texto escrito ('' si no pedia ninguno) o null al cancelar.

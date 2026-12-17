@@ -2,7 +2,19 @@
   <dialog #dialogo aria-labelledby="confirm-titulo" aria-describedby="confirm-mensaje" (cancel)="$event.preventDefault(); responder(null)">
     <h2 id="confirm-titulo">{{ c.titulo }}</h2>
     <p id="confirm-mensaje">{{ c.mensaje }}</p>
-    @if (c.campo) {
+    @if (c.opciones; as opciones) {
+      <div class="opciones">
+        @for (o of opciones; track o.valor) {
+          <button type="button" class="opcion" [disabled]="o.deshabilitada" (click)="responder(o.valor)">
+            <strong>{{ o.titulo }}</strong>
+            @if (o.detalle) { <span>{{ o.detalle }}</span> }
+          </button>
+        }
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn btn-outline" (click)="responder(null)">Cancelar</button>
+      </div>
+    } @else if (c.campo) {
       <div class="form-group">
         <label for="confirm-campo">{{ c.campo }}</label>
         <textarea #campo id="confirm-campo" class="input" rows="3" maxlength="500" autofocus></textarea>

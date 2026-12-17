@@ -36,6 +36,8 @@ import { PerfilDoctorComponent } from './features/portal-doctor/perfil-doctor.co
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'restablecer-password', component: RestablecerPasswordComponent },
+  // Corto y sin signos, para que WhatsApp lo marque entero.
+  { path: 'clave/:token', component: RestablecerPasswordComponent },
   { path: 'confirmar-cambio-email', component: ConfirmarCambioEmailComponent },
   { path: 'consentimiento-datos', component: ConsentimientoDatosComponent },
   { path: 'recuperar-2fa', component: Recuperar2faComponent },

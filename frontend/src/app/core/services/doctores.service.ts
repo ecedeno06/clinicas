@@ -4,6 +4,17 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Doctor, Disponibilidad, DoctorHorario, PerfilDoctor } from '../models/models';
 
+export type ViaInvitacion = 'correo' | 'whatsapp';
+
+export interface InvitacionDoctor extends Doctor {
+  // La cuenta ya era de doctor y solo le faltaba el enlace con su ficha.
+  solo_enlazada: boolean;
+  cuenta_nueva: boolean;
+  correo_acceso: string;
+  // Solo por WhatsApp y con cuenta nueva: enlace de un uso para crear la contraseña.
+  token_clave: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DoctoresService {
   private base = `${environment.apiUrl}/doctores`;
@@ -37,8 +48,8 @@ export class DoctoresService {
 
   // Da/quita acceso al sistema (rol 'doctor' en la clinica activa) y
   // resetea la contrasena -- solo admin (ver doctores.routes.js).
-  invitar(id: string, confirmarVincularExistente = false): Observable<Doctor & { solo_enlazada?: boolean }> {
-    return this.http.post<Doctor>(`${this.base}/${id}/invitar`, confirmarVincularExistente ? { confirmarVincularExistente: true } : {});
+  invitar(id: string, via: ViaInvitacion, confirmarVincularExistente = false): Observable<InvitacionDoctor> {
+    return this.http.post<InvitacionDoctor>(`${this.base}/${id}/invitar`, { via, confirmarVincularExistente });
   }
   desinvitar(id: string): Observable<Doctor> {
     return this.http.delete<Doctor>(`${this.base}/${id}/invitar`);

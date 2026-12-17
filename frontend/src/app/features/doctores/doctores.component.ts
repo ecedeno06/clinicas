@@ -1,7 +1,7 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DoctoresService } from '../../core/services/doctores.service';
+import { DoctoresService, InvitacionDoctor, ViaInvitacion } from '../../core/services/doctores.service';
 import { EspecialidadesService } from '../../core/services/especialidades.service';
 import { SucursalesService } from '../../core/services/sucursales.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -106,16 +106,29 @@ export class DoctoresComponent implements OnInit {
     return conColegiado.map((e) => `${e.nombre}: ${e.numero_colegiado}`).join(', ');
   }
 
-  async invitarAcceso(d: Doctor, confirmarVincularExistente = false): Promise<void> {
-    if (!confirmarVincularExistente && !(await this.confirm.confirmar({
-      titulo: '¿Enviar invitación?',
-      mensaje: `Se enviará un correo a ${d.email} con sus credenciales de acceso al sistema. Si ya tiene una cuenta con ese correo, te preguntaremos antes de enlazarla.`,
-      aceptar: 'Enviar correo',
-    }))) return;
-    this.srv.invitar(d.id, confirmarVincularExistente).subscribe({
+  async invitarAcceso(d: Doctor): Promise<void> {
+    const telefono = (d.telefono || '').replace(/\D/g, '');
+    const via = await this.confirm.elegir<ViaInvitacion>({
+      titulo: `¿Por dónde le avisas a ${d.nombre}?`,
+      mensaje: `Entrará al sistema con el correo ${d.email}. Si ya existe una cuenta con ese correo, te preguntaremos antes de enlazarla.`,
+      opciones: [
+        { valor: 'correo', titulo: 'Correo', detalle: `Se envía solo, a ${d.email}` },
+        {
+          valor: 'whatsapp', titulo: 'WhatsApp', deshabilitada: telefono.length < 7,
+          detalle: telefono.length < 7 ? 'No tiene teléfono en su ficha'
+            : `Lo envías tú, al +${telefono}${d.acepta_whatsapp ? '' : '. En su ficha no está marcado «Recibe WhatsApp»'}`,
+        },
+      ],
+    });
+    if (via) this.invitar(d, via);
+  }
+
+  private invitar(d: Doctor, via: ViaInvitacion, confirmarVincularExistente = false): void {
+    this.srv.invitar(d.id, via, confirmarVincularExistente).subscribe({
       next: (r) => {
-        this.toast.exito(r.solo_enlazada ? 'Cuenta enlazada con su ficha. El doctor ya ve sus citas.' : 'Invitacion enviada.');
         this.cargar();
+        if (via === 'whatsapp') { this.avisarPorWhatsapp(r); return; }
+        this.toast.exito(r.solo_enlazada ? 'Cuenta enlazada con su ficha. El doctor ya ve sus citas. Le enviamos un correo.' : 'Invitación enviada por correo.');
       },
       error: async (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
@@ -128,13 +141,29 @@ export class DoctoresComponent implements OnInit {
             mensaje: 'Ya existe una cuenta con ese correo a su nombre. Vincúlala solo si estás seguro; si no, cancela y corrige el correo primero.',
             aceptar: 'Sí, vincular',
           })) {
-            this.invitarAcceso(d, true);
+            this.invitar(d, via, true);
           }
           return;
         }
         this.toast.errorHttp(err, 'No se pudo enviar la invitacion');
       },
     });
+  }
+
+  // El acceso ya quedo dado. WhatsApp se abre con otro clic: tras esperar al
+  // servidor, el navegador bloquearia la ventana.
+  private async avisarPorWhatsapp(r: InvitacionDoctor): Promise<void> {
+    const clinica = this.auth.empresaActiva()?.empresa_nombre || 'la clínica';
+    const lineas = [`Hola ${r.nombre}, ${clinica} te dio acceso al sistema como doctor. Puedes ver tus citas y gestionar tu horario.`, '', `Tu usuario: ${r.correo_acceso}`, ''];
+    if (r.token_clave) lineas.push('Crea tu contraseña aquí (el enlace sirve una vez y vence en 48 horas):', `${location.origin}/clave/${r.token_clave}`);
+    else lineas.push('Ya tienes una cuenta: entra con tu contraseña de siempre.', `${location.origin}/login`);
+    const abrir = await this.confirm.confirmar({
+      titulo: r.solo_enlazada ? 'Cuenta enlazada con su ficha' : 'Acceso creado',
+      mensaje: `Falta avisarle a ${r.nombre}. Se abrirá WhatsApp con el mensaje escrito: solo tienes que enviarlo.${r.token_clave ? ' El enlace para crear su contraseña vence en 48 horas.' : ''}`,
+      aceptar: 'Abrir WhatsApp',
+    });
+    if (abrir) window.open(`https://wa.me/${(r.telefono || '').replace(/\D/g, '')}?text=${encodeURIComponent(lineas.join('\n'))}`, '_blank', 'noopener');
+    else this.toast.advertencia('El acceso quedó creado, pero el doctor no ha recibido el aviso.');
   }
 
   // Revoca el acceso de doctor en ESTA clinica -- no borra su cuenta ni su

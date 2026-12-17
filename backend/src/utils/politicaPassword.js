@@ -4,8 +4,8 @@ const { porcentajeSimilitud } = require('./levenshtein');
 
 // Tabla singleton (una sola fila, id=1) -- ver migracion 050 y
 // politicaPassword.controller.js.
-async function obtenerPolitica() {
-  const { rows } = await pool.query('select * from politica_password where id = 1');
+async function obtenerPolitica(db = pool) {
+  const { rows } = await db.query('select * from politica_password where id = 1');
   return rows[0];
 }
 

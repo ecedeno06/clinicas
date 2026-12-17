@@ -149,7 +149,7 @@ const GUIA: SeccionGuia[] = [
           'Entra a «Doctores» y pulsa «+ Nuevo doctor».',
           'Escribe primero la cédula: si el doctor ya está en otra clínica de la red, se usan sus datos.',
           'Completa el nombre, la especialidad, el número de colegiado y el contacto, y guarda.',
-          'Para que entre al sistema, pulsa en su fila el botón de la persona con el signo +. Le llega un correo.',
+          'Para que entre al sistema, pulsa en su fila el botón de la persona con el signo + y elige si le avisas por correo o por WhatsApp.',
         ],
         consejos: ['Un doctor puede tener varias especialidades: usa «+ Agregar especialidad».'],
         imagenes: [img('doctores', 'Catálogo de doctores.')],

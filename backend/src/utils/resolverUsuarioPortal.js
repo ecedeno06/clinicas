@@ -53,7 +53,7 @@ async function resolverUsuarioPortal({ client, nombre, email, confirmarVincularE
   // No se valida contra la politica de password (es aleatoria y se fuerza
   // su cambio en el primer login), pero respeta el minimo configurado en
   // vez de un largo fijo.
-  const politica = await obtenerPolitica();
+  const politica = await obtenerPolitica(client);
   const passwordTemporal = generarPasswordTemporal(Math.max(10, politica.longitud_minima));
   const passwordHash = await bcrypt.hash(passwordTemporal, 10);
   const nuevo = await client.query(

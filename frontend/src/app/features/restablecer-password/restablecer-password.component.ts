@@ -19,6 +19,8 @@ import { PasswordChecklistComponent } from '../../core/components/password-check
 })
 export class RestablecerPasswordComponent implements OnInit {
   token: string | null = null;
+  // Desde la invitacion por WhatsApp (/clave/:token): su primera contrasena.
+  readonly primera = this.route.snapshot.paramMap.has('token');
   cargando = signal(false);
   error = signal<string | null>(null);
   exito = signal(false);
@@ -42,7 +44,7 @@ export class RestablecerPasswordComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router
   ) {
-    this.token = this.route.snapshot.queryParamMap.get('token');
+    this.token = this.route.snapshot.paramMap.get('token') ?? this.route.snapshot.queryParamMap.get('token');
     if (!this.token) {
       this.error.set('El enlace no es valido. Solicita uno nuevo desde la pantalla de inicio de sesion.');
     }
@@ -83,7 +85,9 @@ export class RestablecerPasswordComponent implements OnInit {
       },
       error: (err) => {
         this.cargando.set(false);
-        this.error.set(err?.error?.mensaje || 'No se pudo restablecer la contrasena');
+        this.error.set(this.primera && err?.status === 400 && /enlace/.test(err?.error?.mensaje)
+          ? 'Este enlace ya se usó o venció. Para crear otra contraseña, pulsa «¿Olvidaste tu contraseña?» en la pantalla de ingreso.'
+          : err?.error?.mensaje || 'No se pudo restablecer la contrasena');
       },
     });
   }

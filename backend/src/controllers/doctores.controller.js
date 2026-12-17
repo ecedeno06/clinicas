@@ -4,6 +4,7 @@ const { rechazoGestion } = require('../utils/permisos');
 const { olvidarIntentos } = require('../utils/intentosLogin');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
+const { nuevoToken } = require('../utils/tokenEnlace');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
 
 // true si la cuenta vinculada a este doctor (doctores.usuario_id) ya tiene
@@ -315,7 +316,12 @@ async function eliminar(req, res, next) {
 // sensible que dar acceso de portal de solo lectura -- por eso queda
 // restringido a admin (ver doctores.routes.js), a diferencia de invitar
 // paciente que tambien permite doctor.
+// { via: 'correo' (por defecto) | 'whatsapp' }. Por WhatsApp el mensaje lo manda
+// el admin desde su telefono: a una cuenta nueva no se le pone la contrasena en
+// el chat, sino un enlace de un solo uso para crearla (token_clave).
 async function invitar(req, res, next) {
+  const via = req.body.via ?? 'correo';
+  if (!['correo', 'whatsapp'].includes(via)) return res.status(400).json({ mensaje: 'Vía de envío no válida' });
   const client = await pool.connect();
   try {
     const doctorRes = await client.query(
@@ -327,6 +333,9 @@ async function invitar(req, res, next) {
     const doctor = doctorRes.rows[0];
     if (!doctor) return res.status(404).json({ mensaje: 'Doctor no encontrado' });
     if (!doctor.email) return res.status(400).json({ mensaje: 'El doctor no tiene correo registrado' });
+    if (via === 'whatsapp' && !/\d{7}/.test(String(doctor.telefono || '').replace(/\D/g, ''))) {
+      return res.status(400).json({ mensaje: 'El doctor no tiene un teléfono registrado' });
+    }
 
     await client.query('begin');
 
@@ -379,15 +388,23 @@ async function invitar(req, res, next) {
         await client.query('rollback');
         return res.status(409).json({ mensaje: 'Este doctor ya tiene acceso a esta clinica.' });
       }
-      // La cuenta se creo en Usuarios: ya podia entrar y solo le faltaba el
-      // enlace con su ficha, asi que no hay nada que avisarle por correo.
-      await client.query('commit');
-      return res.json({ ...(await obtenerDoctorConEspecialidades(pool, doctor.id, req.empresaId)), solo_enlazada: true });
+    } else {
+      await client.query(
+        `insert into usuarios_empresas_rol (usuario_id, empresa_id, rol) values ($1, $2, 'doctor')`,
+        [usuarioId, req.empresaId]
+      );
     }
-    await client.query(
-      `insert into usuarios_empresas_rol (usuario_id, empresa_id, rol) values ($1, $2, 'doctor')`,
-      [usuarioId, req.empresaId]
-    );
+    // La cuenta se creo en Usuarios y solo le faltaba el enlace con su ficha.
+    const soloEnlazada = !!yaEsDoctor.rows[0];
+
+    let tokenClave = null;
+    if (via === 'whatsapp' && nuevaCuenta) {
+      tokenClave = nuevoToken();
+      await client.query(
+        "insert into password_reset_tokens (usuario_id, token, expira_en) values ($1, $2, now() + interval '48 hours')",
+        [usuarioId, tokenClave]
+      );
+    }
 
     const empresaRes = await client.query('select nombre from empresas where id = $1', [req.empresaId]);
     const empresaNombre = empresaRes.rows[0]?.nombre || 'la clinica';
@@ -408,10 +425,12 @@ async function invitar(req, res, next) {
           texto: `Hola ${doctor.nombre},\n\n${empresaNombre} te dio acceso al sistema con rol de doctor: puedes ver tus citas y gestionar tu horario.\n\nYa tenias una cuenta en el sistema (${doctor.email}): inicia sesion con tu contrasena habitual y elige esta clinica.\n\nIngresa aqui: ${enlace}`,
           html: `<p>Hola ${escaparHtml(doctor.nombre)},</p><p>${escaparHtml(empresaNombre)} te dio acceso al sistema con rol de doctor: puedes ver tus citas y gestionar tu horario.</p><p>Ya tenias una cuenta en el sistema (${escaparHtml(doctor.email)}): inicia sesion con tu contrasena habitual y elige esta clinica.</p><p>Ingresa aqui: <a href="${enlace}">${enlace}</a></p>`,
         };
-    enviarCorreo(correo).catch((err) => console.error('Error enviando correo de invitacion a doctor:', err.message));
+    if (via === 'correo') enviarCorreo(correo).catch((err) => console.error('Error enviando correo de invitacion a doctor:', err.message));
 
     const doctorFinal = await obtenerDoctorConEspecialidades(pool, doctor.id, req.empresaId);
-    res.json(doctorFinal);
+    // Con el que entra: puede no ser el de la ficha (ver cambiarCorreoAcceso).
+    const { rows: [cuenta] } = await pool.query('select email from usuarios where id = $1', [usuarioId]);
+    res.json({ ...doctorFinal, correo_acceso: cuenta.email, solo_enlazada: soloEnlazada, cuenta_nueva: nuevaCuenta, token_clave: tokenClave });
   } catch (err) {
     await client.query('rollback');
     next(err);
