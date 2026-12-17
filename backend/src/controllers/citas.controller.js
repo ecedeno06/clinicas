@@ -193,7 +193,11 @@ async function hayChoqueDeHorario({ doctorId, fecha, horaInicio, horaFin, exclui
   return !!rows[0];
 }
 
-// Confirma que el paciente no tenga otra cita (no cancelada) que se cruce
+// Con estos estados el paciente ya quedo libre, aunque la hora no haya pasado:
+// tras una consulta que termino antes le puede surgir una urgencia.
+const CITA_TERMINADA = ['cancelada', 'atendida', 'no_asistio'];
+
+// Confirma que el paciente no tenga otra cita sin terminar que se cruce
 // con el horario indicado, sin importar la sucursal ni el doctor -- un
 // paciente no puede estar en dos citas al mismo tiempo, aunque sean con
 // doctores distintos en sucursales distintas. El chequeo es por
@@ -210,7 +214,7 @@ async function hayChoqueDePaciente({ empresaId, pacienteId, fecha, horaInicio, h
   const { rows } = await pool.query(
     `select 1 from citas
      where paciente_id = $1 and fecha = $2 and empresa_id = $5
-       and estado <> 'cancelada'
+       and estado not in ('${CITA_TERMINADA.join("','")}')
        and hora_inicio < $4 and hora_fin > $3
        ${exclusion}
      limit 1`,
@@ -394,7 +398,9 @@ async function actualizar(req, res, next) {
     // que dependen del horario DEL DOCTOR, pero no el del paciente.
     const urgenciaEfectiva = es_urgencia !== undefined && cita.estado === 'pendiente' ? es_urgencia : cita.es_urgencia;
 
-    if (fecha || hora_inicio || hora_fin) {
+    // El formulario siempre reenvia la hora: corregir una cita ya terminada no
+    // debe chocar con la que se agendo despues en ese mismo horario.
+    if ((fecha || hora_inicio || hora_fin) && !CITA_TERMINADA.includes(estado || cita.estado)) {
       if (!urgenciaEfectiva) {
         const choqueDoctor = await hayChoqueDeHorario({
           doctorId: cita.doctor_id, fecha: nuevaFecha,

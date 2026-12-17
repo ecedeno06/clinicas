@@ -594,7 +594,7 @@
             <div class="form-group">
               <label class="flex items-center gap-8"><input type="checkbox" formControlName="es_urgencia" (change)="onToggleUrgencia()" [attr.disabled]="editando() && editando()!.estado !== 'pendiente' ? true : null" /> Es una urgencia</label>
               <div class="text-muted text-sm mt-8">
-                Permite asignar cualquier doctor sin que su horario configurado lo bloquee. No omite choques reales de horario (el doctor no puede quedar en dos citas a la vez).
+                Permite elegir cualquier doctor, aunque esté fuera de su horario o tenga otra cita. El paciente sí debe estar libre: no puede tener otra cita sin terminar a esa hora.
                 @if (editando() && editando()!.estado !== 'pendiente') {
                   <div>Ya no se puede cambiar: la cita dejo de estar pendiente.</div>
                 }
