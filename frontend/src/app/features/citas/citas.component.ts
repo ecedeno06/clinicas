@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, ParamMap } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { CitasService } from '../../core/services/citas.service';
 import { PacientesService } from '../../core/services/pacientes.service';
 import { DoctoresService } from '../../core/services/doctores.service';
@@ -40,6 +40,7 @@ import { CalendarioDiaComponent, CeldaVaciaClick } from './calendario/calendario
 import { CalendarioSemanaComponent, CeldaSemanaClick } from './calendario/calendario-semana.component';
 import { CitaDetallePopoverComponent } from './calendario/cita-detalle-popover.component';
 import { colorEstadoCita, estadoEfectivo, iniciales } from './calendario/calendario.util';
+import { SolicitudCita, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
 import { VisitasService } from '../../core/services/visitas.service';
 import { LugarElegido, LugarVisitaComponent } from './lugar-visita/lugar-visita.component';
 import { VideollamadaComponent } from '../../core/components/videollamada/videollamada.component';
@@ -73,6 +74,8 @@ export class CitasComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly visitas = inject(VisitasService);
+  private readonly solicitudesSrv = inject(SolicitudesService);
+  private readonly router = inject(Router);
   private readonly documentosSrv = inject(DocumentosCompartidosService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -902,8 +905,58 @@ export class CitasComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => this.aplicarFiltrosDeEnlace(params));
   }
 
+  // ---------- Solicitud de la pagina publica ----------
+  // La que se esta aceptando: su ficha ya existe y falta darle la cita.
+  solicitud = signal<SolicitudCita | null>(null);
+  readonly textoJornada = TEXTO_JORNADA;
+  readonly fechaCorta = formatoFechaCorta;
+
+  // El formulario necesita las listas para llenarse, y esto puede correr antes
+  // de que lleguen las de ngOnInit.
+  private abrirSolicitud(id: string): void {
+    forkJoin({
+      solicitud: this.solicitudesSrv.obtener(id),
+      pacientes: this.pacientesSrv.listar(),
+      doctores: this.doctoresSrv.listar(),
+      sucursales: this.sucursalesSrv.listar(),
+      video: this.srv.videollamadaDisponible(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ solicitud: s, pacientes, doctores, sucursales, video }) => {
+        if (s.estado !== 'pendiente' || !s.paciente_id) {
+          this.soltarSolicitud();
+          this.toast.advertencia('Esa solicitud ya fue atendida.');
+          return;
+        }
+        this.pacientes.set(pacientes);
+        this.doctores.set(doctores);
+        this.sucursales.set(sucursales.filter((x) => x.activo));
+        this.motivoSinVideo.set(video.motivo ?? '');
+        this.abrirNuevo();
+        this.solicitud.set(s);
+        const hoy = hoyISO();
+        this.form.patchValue({
+          paciente_id: s.paciente_id,
+          fecha: s.fecha_preferida < hoy ? hoy : s.fecha_preferida,
+          motivo: s.motivo,
+          es_virtual: true,
+          enviar_whatsapp: true,
+        }, { emitEvent: false });
+        if (!this.filtroDoctorBloqueado()) this.form.patchValue({ especialidad_id: s.especialidad_id ?? '' }, { emitEvent: false });
+        this.actualizarDisponibilidad();
+      },
+      error: (err) => { this.soltarSolicitud(); this.toast.errorHttp(err, 'No se pudo abrir la solicitud'); },
+    });
+  }
+
+  // Sin el parametro, recargar la pagina no la vuelve a abrir.
+  private soltarSolicitud(): void {
+    this.solicitud.set(null);
+    if (this.route.snapshot.queryParamMap.has('solicitud')) this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
   private aplicarFiltrosDeEnlace(params: ParamMap): void {
     if (!params.keys.length) return;
+    if (params.get('solicitud')) return this.abrirSolicitud(params.get('solicitud')!);
     this.limpiarFiltros();
     this.vista.set('lista');
     // El enlace trae dd/mm/aaaa; el campo de fecha usa aaaa-mm-dd.
@@ -1506,6 +1559,7 @@ export class CitasComponent implements OnInit {
 
   cerrarPanel(): void {
     this.panelAbierto.set(false);
+    this.soltarSolicitud();
     this.avisoDoctor.set(null);
     this.fechaDisponibilidadDoctoresForm = null;
   }
@@ -1548,7 +1602,7 @@ export class CitasComponent implements OnInit {
     const { enviar_whatsapp, ...valores } = this.form.getRawValue();
     const { visita, error }: LugarElegido = valores.es_domicilio ? this.lugarVisita : {};
     if (error) return this.errorGuardar.set(error);
-    const data = { ...valores, visita };
+    const data = { ...valores, visita, solicitud_id: this.solicitud()?.id };
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
       next: (citaGuardada) => {

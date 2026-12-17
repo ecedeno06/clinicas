@@ -1,0 +1,109 @@
+<div class="page-header">
+  <div>
+    <h1>Solicitudes de cita</h1>
+    <div class="desc">Personas que pidieron una cita a distancia desde la página de la clínica</div>
+  </div>
+  <button type="button" class="btn btn-outline" [disabled]="cargando()" (click)="cargar()">Actualizar</button>
+</div>
+
+@if (pagina(); as p) {
+  <section class="card pagina" aria-label="Página para pedir citas">
+    <div class="pagina-texto">
+      <strong>Tu página para pedir citas</strong>
+      @if (p.activa && !p.motivo) { <span class="badge badge-green">Activa</span> } @else { <span class="badge badge-slate">Inactiva</span> }
+      @if (p.motivo) {
+        <p class="text-sm">No puede recibir solicitudes. {{ p.motivo }}</p>
+      } @else if (p.activa) {
+        <p class="text-sm"><a [href]="enlace()" target="_blank" rel="noopener">{{ enlace() }}</a></p>
+      } @else {
+        <p class="text-sm text-muted">Actívala para compartir el enlace en tu web, tus redes o un cartel con código QR.</p>
+      }
+    </div>
+    <div class="pagina-botones">
+      @if (p.activa && !p.motivo) {
+        <button type="button" class="btn btn-accent btn-sm" (click)="copiar()">Copiar enlace</button>
+        <button type="button" class="btn btn-outline btn-sm" (click)="cartel()">Cartel con QR</button>
+      }
+      @if (auth.puede('sucursales.editar')) {
+        @if (p.activa) {
+          <button type="button" class="btn btn-outline btn-sm" [disabled]="ocupado()" (click)="cambiarPagina(false)">Desactivar</button>
+        } @else if (!p.motivo) {
+          <button type="button" class="btn btn-accent btn-sm" [disabled]="ocupado()" (click)="cambiarPagina(true)">Activar página</button>
+        }
+      } @else if (!p.activa && !p.motivo) {
+        <span class="text-sm text-muted">La activa un administrador.</span>
+      }
+    </div>
+  </section>
+}
+
+<div class="tabs mt-16" role="tablist" aria-label="Estado de las solicitudes">
+  @for (t of pestanas; track t.estado) {
+    <button type="button" role="tab" class="tab-btn" [class.active]="estado() === t.estado" [attr.aria-selected]="estado() === t.estado" (click)="ver(t.estado)">{{ t.titulo }}</button>
+  }
+</div>
+
+<div class="lista">
+  @for (s of lista(); track s.id) {
+    <article class="card">
+      <header>
+        <div>
+          <h2>{{ s.nombre }}</h2>
+          <p class="text-sm text-muted">{{ s.identificacion }} &middot; {{ edad(s) }} ({{ fecha(s.fecha_nacimiento) }}) &middot; Recibida el {{ s.verificada_en | date:'dd/MM/yyyy, h:mm a' }}</p>
+        </div>
+        <div class="prefiere">
+          <span class="text-sm text-muted">Prefiere</span>
+          <strong>{{ fecha(s.fecha_preferida) }}</strong>
+          <span class="text-sm">{{ jornada[s.jornada] }}</span>
+        </div>
+      </header>
+
+      <dl>
+        <div><dt>Motivo</dt><dd class="motivo">{{ s.motivo }}</dd></div>
+        <div><dt>Especialidad</dt><dd>{{ s.especialidad_nombre || 'No está seguro' }}</dd></div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd><a [href]="'tel:+' + s.telefono">+{{ s.telefono }}</a>@if (s.acepta_whatsapp) { &middot; <a [href]="'https://wa.me/' + s.telefono" target="_blank" rel="noopener">WhatsApp</a> }</dd>
+        </div>
+        <div><dt>Correo confirmado</dt><dd>{{ s.email }}</dd></div>
+        @if (s.responsable) { <div><dt>Responsable del menor</dt><dd>{{ s.responsable }}</dd></div> }
+      </dl>
+
+      @if (s.estado === 'pendiente') {
+        @if (exacta(s); as c) {
+          <p class="ficha" [class.alerta]="!c.nacimiento_igual">
+            Ya hay una ficha con esa cédula: <strong>{{ c.nombre }}</strong>{{ c.de_la_clinica ? '' : ', de otra clínica de la red' }}. Se usará esa, sin cambiar sus datos.
+            @if (!c.nacimiento_igual) { <strong>La fecha de nacimiento no coincide: comprueba quién es antes de aceptar.</strong> }
+            @if (c.telefono && c.telefono !== s.telefono) { El teléfono de la ficha es otro: +{{ c.telefono }}. }
+          </p>
+        } @else if (s.coincidencias?.length) {
+          <fieldset class="ficha alerta">
+            <legend>Puede que ya sea paciente. Elige qué ficha usar:</legend>
+            @for (c of s.coincidencias; track c.id) {
+              <label><input type="radio" [name]="'ficha-' + s.id" [checked]="elegida()[s.id] === c.id" (change)="elegir(s, c.id)" /> La de {{ c.nombre }} ({{ c.identificacion || 'sin cédula' }})</label>
+            }
+            <label><input type="radio" [name]="'ficha-' + s.id" [checked]="elegida()[s.id] === ''" (change)="elegir(s, '')" /> Es otra persona: crear una ficha nueva</label>
+          </fieldset>
+        } @else if (s.paciente_id) {
+          <p class="ficha">La ficha ya está lista ({{ s.paciente_nombre }}). Falta darle la cita.</p>
+        }
+        @if (auth.puede('solicitudes.editar')) {
+          <div class="form-actions">
+            @if (puedeAceptar()) { <button type="button" class="btn btn-accent" [disabled]="ocupado() || elegida()[s.id] === undefined" (click)="aceptar(s)">Aceptar y dar la cita</button> }
+            <button type="button" class="btn btn-outline" [disabled]="ocupado()" (click)="rechazar(s)">Rechazar</button>
+          </div>
+        }
+      } @else {
+        <p class="ficha">
+          @if (s.estado === 'aceptada') {
+            @if (s.cita_fecha) { Cita para el <strong>{{ fecha(s.cita_fecha) }}, {{ hora(s.cita_hora!) }}</strong>. } @else { La cita se eliminó después. }
+            Ficha: {{ s.paciente_nombre || 'eliminada' }}.
+          } @else { Motivo del rechazo: {{ s.motivo_rechazo }} }
+          <span class="quien">{{ s.atendida_por_nombre || 'Usuario eliminado' }}, {{ s.atendida_en | date:'dd/MM/yyyy, h:mm a' }}</span>
+        </p>
+      }
+    </article>
+  } @empty {
+    <div class="card empty-state">{{ cargando() ? 'Cargando...' : error() || vacio() }}</div>
+  }
+</div>

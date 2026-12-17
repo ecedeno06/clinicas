@@ -298,6 +298,23 @@ const GUIA: SeccionGuia[] = [
         ruta: '/citas', menu: 'Citas',
       },
       {
+        id: 'solicitudes', permiso: 'solicitudes.editar', roles: RECEPCION, titulo: 'Recibe citas de personas nuevas', opcional: true,
+        resumen: 'Quien todavía no es paciente pide una cita a distancia desde la página de tu clínica, y tú decides si la aceptas.',
+        pasos: [
+          'Un administrador entra a «Solicitudes» y pulsa «Activar página».',
+          'Comparte el enlace con «Copiar enlace», o imprime el «Cartel con QR».',
+          'La campanita te avisa de cada solicitud. Revisa quién es, el motivo y cuándo prefiere la cita.',
+          'Pulsa «Aceptar y dar la cita»: se prepara su ficha y se abre «Nueva cita» ya llena. Elige el doctor y la hora, y guarda.',
+          'Si no puedes atenderla, pulsa «Rechazar» y escribe el motivo. Le llega por correo.',
+        ],
+        consejos: [
+          'Si la cédula ya está registrada, se usa esa ficha y no se cambian sus datos. Si la fecha de nacimiento no coincide, llama antes de aceptar.',
+          'Si cierras «Nueva cita» sin guardar, la solicitud sigue en «Pendientes».',
+        ],
+        imagenes: [],
+        ruta: '/solicitudes', menu: 'Solicitudes',
+      },
+      {
         id: 'agenda', roles: [...RECEPCION, 'doctor'], titulo: 'Consulta y cambia la agenda',
         resumen: 'La misma agenda en dos vistas: «Lista» y «Calendario».',
         pasos: [

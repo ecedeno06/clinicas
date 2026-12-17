@@ -80,3 +80,5 @@
 .cita-calendario-estado.mal { background: var(--tint-orange-bg); color: var(--text-on-tint-orange); }
 .cita-paciente { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 0; }
 @media (max-width: 760px) { .cita-paso1 { grid-template-columns: minmax(0, 1fr); } }
+
+.bento-card.solicitud { margin: 0; padding: 12px 24px; border-left: 4px solid #0d9488; font-size: 13.5px; }

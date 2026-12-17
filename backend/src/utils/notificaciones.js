@@ -15,7 +15,7 @@ const { videollamadasPorRecordar } = require('./videollamada');
 // Tipos que ademas salen como aviso fijo en pantalla, hasta que el
 // usuario los cierre o los abra: lo que cambia la agenda o espera una accion.
 const TIPOS_AVISO = [
-  'cita_urgente', 'videollamada_por_empezar', 'visita_lugar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
+  'cita_urgente', 'solicitud_nueva', 'videollamada_por_empezar', 'visita_lugar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
   'laboratorio_listo', 'campana_por_aprobar', 'campana_invitacion',
 ];
 
@@ -139,6 +139,27 @@ async function notificarCita(tipo, citaId, autor, datos) {
           enlace: eliminada ? null : '/portal/citas',
         },
       ],
+    });
+  } catch (err) { fallaNotificacion(tipo, err); }
+}
+
+// Alguien que no es paciente pidio una cita desde la pagina publica: a quien
+// pueda atender las solicitudes.
+async function notificarSolicitud(solicitudId) {
+  const tipo = 'solicitud_nueva';
+  try {
+    const { rows: [s] } = await pool.query('select empresa_id, nombre, fecha_preferida from solicitudes_cita where id = $1', [solicitudId]);
+    const { rows: roles } = await pool.query("select rol from rol_permisos where modulo = 'solicitudes' and accion = 'editar'");
+    await crear({
+      empresaId: s.empresa_id,
+      tipo,
+      destinos: (await usuariosConRol(s.empresa_id, roles.map((r) => r.rol))).map((usuarioId) => ({
+        usuarioId,
+        audiencia: 'staff',
+        titulo: `Solicitud de cita: ${s.nombre}`,
+        mensaje: `Pide una cita a distancia para el ${fechaCorta(s.fecha_preferida)}`,
+        enlace: '/solicitudes',
+      })),
     });
   } catch (err) { fallaNotificacion(tipo, err); }
 }
@@ -341,6 +362,6 @@ async function notificarConsentimiento(registro, respuesta) {
 }
 
 module.exports = {
-  TIPOS_AVISO, datosCita, notificarCita, recordarVideollamadas, notificarVisita, tipoPorCambio, notificarLaboratorio,
+  TIPOS_AVISO, datosCita, notificarCita, notificarSolicitud, recordarVideollamadas, notificarVisita, tipoPorCambio, notificarLaboratorio,
   notificarEstadoCampana, notificarInvitacionCampana, notificarRespuestaDoctor, notificarConsentimiento,
 };

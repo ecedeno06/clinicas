@@ -1,0 +1,19 @@
+:host { display: block; }
+.pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.pagina-texto .badge { margin-left: 8px; }
+.pagina-texto p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.pagina-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lista { display: grid; gap: 14px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+h2 { font-size: 16px; overflow-wrap: anywhere; }
+header p { margin: 2px 0 0; }
+.prefiere { display: flex; flex-direction: column; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; margin: 14px 0 0; }
+dt { font-size: 12px; color: var(--slate-500); }
+dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.motivo { white-space: pre-line; }
+.ficha { display: flow-root; margin: 14px 0 0; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--slate-100); font-size: 13px; }
+.ficha.alerta { border-left: 4px solid #d97706; background: var(--tint-amber-bg); color: var(--slate-900); }
+.ficha .quien { display: block; margin-top: 4px; color: var(--slate-500); }
+legend { float: left; width: 100%; margin-bottom: 4px; font-weight: 700; }
+.ficha label { display: flex; clear: both; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }

@@ -44,6 +44,7 @@ interface PermisosSesion { sesion: string; rol_nombre: string | null; permisos: 
 export const PERMISO_DE_RUTA: Record<string, string> = {
   '/dashboard': 'dashboard.ver',
   '/citas': 'citas.ver',
+  '/solicitudes': 'solicitudes.ver',
   '/pacientes': 'pacientes.ver',
   '/doctores': 'doctores.ver',
   '/especialidades': 'especialidades.ver',

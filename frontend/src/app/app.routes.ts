@@ -41,6 +41,7 @@ export const routes: Routes = [
   { path: 'recuperar-2fa', component: Recuperar2faComponent },
   { path: 'v/:token', loadComponent: () => import('./features/videollamada-paciente/videollamada-paciente.component').then((m) => m.VideollamadaPacienteComponent) },
   { path: 'm/:token', loadComponent: () => import('./features/visita-paciente/visita-paciente.component').then((m) => m.VisitaPacienteComponent) },
+  { path: 'c/:codigo', loadComponent: () => import('./features/pedir-cita/pedir-cita.component').then((m) => m.PedirCitaComponent) },
   { path: 'd/:token', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
   // Los primeros enlaces que se enviaron: /documento#token.
   { path: 'documento', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
@@ -54,6 +55,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', component: DashboardComponent, canActivate: [permisoGuard], data: { permiso: 'dashboard.ver' } },
       { path: 'citas', component: CitasComponent, canActivate: [permisoGuard], data: { permiso: 'citas.ver' } },
+      { path: 'solicitudes', canActivate: [permisoGuard], data: { permiso: 'solicitudes.ver' }, loadComponent: () => import('./features/solicitudes/solicitudes.component').then((m) => m.SolicitudesComponent) },
       { path: 'pacientes', component: PacientesComponent, canActivate: [permisoGuard], data: { permiso: 'pacientes.ver' } },
       { path: 'doctores', component: DoctoresComponent, canActivate: [permisoGuard], data: { permiso: 'doctores.ver' } },
       { path: 'especialidades', component: EspecialidadesComponent, canActivate: [permisoGuard], data: { permiso: 'especialidades.ver' } },

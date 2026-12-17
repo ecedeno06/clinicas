@@ -1,0 +1,123 @@
+<div class="auth-screen">
+  <div class="auth-card">
+    @if (clinica()?.logo; as logo) { <img class="logo" [src]="logo" alt="" /> } @else { <div class="auth-logo">GC</div> }
+
+    @if (fin()) {
+      <h1>Pide tu cita</h1>
+      <p role="status">{{ fin() }}</p>
+    } @else if (clinica()) {
+      @let c = clinica()!;
+      @switch (paso()) {
+        @case ('datos') {
+          <h1>Pide tu cita a distancia</h1>
+          <p class="text-muted text-sm">{{ c.nombre }}. La consulta es por video, desde tu teléfono o computadora. No necesitas ser paciente de la clínica.</p>
+          <p class="emergencia">
+            <strong>¿Es una emergencia?</strong> No uses este formulario: llama al 911 o ve a urgencias.
+            @if (c.telefono) { También puedes llamar a la clínica: <a [href]="'tel:' + c.telefono">{{ c.telefono }}</a>. }
+          </p>
+
+          <form #f="ngForm" (ngSubmit)="pedir()">
+            <h2>Quién necesita la cita</h2>
+            <div class="form-group">
+              <label for="pc-nombre">Nombre completo</label>
+              <input id="pc-nombre" name="nombre" class="input" autocomplete="name" required minlength="3" maxlength="120" [(ngModel)]="datos.nombre" />
+            </div>
+            <div class="dos">
+              <div class="form-group">
+                <label for="pc-cedula">Cédula o pasaporte</label>
+                <input id="pc-cedula" name="cedula" class="input" autocomplete="off" required minlength="4" maxlength="40" placeholder="8-123-456" [(ngModel)]="datos.identificacion" />
+              </div>
+              <div class="form-group">
+                <label for="pc-nacimiento">Fecha de nacimiento</label>
+                <input id="pc-nacimiento" name="nacimiento" class="input" type="date" autocomplete="bday" required min="1900-01-01" [max]="hoy" [(ngModel)]="datos.fecha_nacimiento" />
+              </div>
+            </div>
+            @if (esMenor()) {
+              <div class="form-group">
+                <label for="pc-responsable">Persona responsable del menor</label>
+                <input id="pc-responsable" name="responsable" class="input" required minlength="3" maxlength="120" [(ngModel)]="datos.responsable" />
+                <span class="hint">La madre, el padre o el tutor, que debe estar en la videollamada.</span>
+              </div>
+            }
+
+            <h2>Cómo te contactamos</h2>
+            <div class="form-group">
+              <label for="pc-correo">Correo</label>
+              <input id="pc-correo" name="correo" class="input" type="email" email autocomplete="email" required maxlength="200" [(ngModel)]="datos.email" />
+              <span class="hint">Te enviaremos un código para confirmar que es tuyo.</span>
+            </div>
+            <div class="form-group" role="group" aria-labelledby="pc-telefono">
+              <label id="pc-telefono">Teléfono</label>
+              <app-telefono-input name="telefono" required [(ngModel)]="datos.telefono"></app-telefono-input>
+            </div>
+            <label class="casilla"><input type="checkbox" name="whatsapp" [(ngModel)]="datos.acepta_whatsapp" /> <span>Este número tiene WhatsApp</span></label>
+
+            <h2>La consulta</h2>
+            @if (c.especialidades.length) {
+              <div class="form-group">
+                <label for="pc-especialidad">Especialidad</label>
+                <select id="pc-especialidad" name="especialidad" class="input" [(ngModel)]="datos.especialidad_id">
+                  <option value="">No estoy seguro</option>
+                  @for (e of c.especialidades; track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+                </select>
+              </div>
+            }
+            <div class="form-group">
+              <label for="pc-motivo">Motivo</label>
+              <textarea id="pc-motivo" name="motivo" class="input" rows="3" required minlength="3" maxlength="500" placeholder="Cuéntanos brevemente qué te pasa" [(ngModel)]="datos.motivo"></textarea>
+            </div>
+            <div class="dos">
+              <div class="form-group">
+                <label for="pc-fecha">Qué día prefieres</label>
+                <input id="pc-fecha" name="fecha" class="input" type="date" required [min]="c.desde" [max]="c.hasta" [(ngModel)]="datos.fecha_preferida" />
+              </div>
+              <div class="form-group">
+                <label for="pc-jornada">A qué hora</label>
+                <select id="pc-jornada" name="jornada" class="input" [(ngModel)]="datos.jornada">
+                  @for (j of jornadas; track j[0]) { <option [value]="j[0]">{{ j[1] }}</option> }
+                </select>
+              </div>
+            </div>
+            <p class="text-muted text-sm">Es una preferencia: la clínica te confirma el día y la hora.</p>
+
+            <label class="casilla">
+              <input type="checkbox" name="privacidad" required [(ngModel)]="datos.acepta_privacidad" />
+              <span>Leí y acepto la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>, incluido que mis datos se guarden en servidores fuera de Panamá.</span>
+            </label>
+            <label class="casilla">
+              <input type="checkbox" name="sensibles" required [(ngModel)]="datos.datos_sensibles" />
+              <span>Autorizo que la clínica use los datos de salud que escribí aquí para atender esta solicitud.</span>
+            </label>
+
+            @if (error()) { <div class="auth-error mt-16" role="alert">{{ error() }}</div> }
+            <button type="submit" class="btn btn-primary w-full mt-16" [disabled]="f.invalid || enviando()">{{ enviando() ? 'Enviando...' : 'Continuar' }}</button>
+            @if (f.invalid) { <p class="text-muted text-sm centro">Completa los datos y marca las dos casillas para continuar.</p> }
+          </form>
+        }
+        @case ('codigo') {
+          <h1>Confirma tu correo</h1>
+          <p>Enviamos un código de 6 números a <strong>{{ datos.email }}</strong>. Si no lo ves, revisa el correo no deseado.</p>
+          <form (ngSubmit)="confirmar()">
+            <div class="form-group">
+              <label for="pc-codigo">Código</label>
+              <input id="pc-codigo" name="codigo" class="input codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [(ngModel)]="clave" />
+            </div>
+            @if (error()) { <div class="auth-error mt-16" role="alert">{{ error() }}</div> }
+            @if (aviso()) { <div class="auth-hint mt-16" role="status">{{ aviso() }}</div> }
+            <button type="submit" class="btn btn-primary w-full mt-16" [disabled]="clave.trim().length !== 6 || enviando()">{{ enviando() ? 'Un momento...' : 'Enviar mi solicitud' }}</button>
+            <button type="button" class="btn btn-outline w-full mt-16" [disabled]="espera() > 0 || enviando()" (click)="reenviar()">{{ espera() > 0 ? 'Pedir otro código en ' + espera() + ' s' : 'Pedir otro código' }}</button>
+            <p class="centro"><button type="button" class="btn-link" (click)="volver()">Corregir mis datos</button></p>
+          </form>
+        }
+        @case ('listo') {
+          <h1>Recibimos tu solicitud</h1>
+          <p role="status">{{ c.nombre }} la va a revisar. <strong>Todavía no tienes una cita:</strong> te avisaremos por correo o por teléfono cuando esté confirmada.</p>
+          <p>Con la confirmación recibirás el enlace de la videollamada. Para entrar usarás tu fecha de nacimiento.</p>
+          <p class="emergencia"><strong>Si te sientes peor mientras esperas,</strong> llama al 911 o ve a urgencias.</p>
+        }
+      }
+    } @else {
+      <p class="text-muted" role="status">Cargando...</p>
+    }
+  </div>
+</div>

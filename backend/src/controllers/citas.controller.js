@@ -7,6 +7,7 @@ const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
 const { VIDEO_VIGENTE, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo } = require('../utils/videollamada');
 const { DATOS_VISITA, resolverLugar, crearVisita, guardarLugar, quitarVisita, reiniciarViaje, borrarUbicaciones } = require('../utils/visitaDomicilio');
+const { marcarAceptada } = require('../utils/solicitudesCita');
 const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
@@ -232,7 +233,7 @@ async function hayChoqueDePaciente({ empresaId, pacienteId, fecha, horaInicio, h
 // POST /api/citas
 async function crear(req, res, next) {
   try {
-    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia, es_virtual, visita } = req.body;
+    const { paciente_id, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, sucursal_id, campana_id, especialidad_id, es_domicilio, es_urgencia, es_virtual, visita, solicitud_id } = req.body;
     let { doctor_id } = req.body;
 
     // Un doctor solo puede crear citas para SI MISMO -- se ignora
@@ -261,6 +262,12 @@ async function crear(req, res, next) {
     if (!paciente.rows[0]) return res.status(400).json({ mensaje: 'El paciente indicado no pertenece a esta clinica' });
     const sinVideo = es_virtual && await motivoPacienteSinVideo(paciente_id);
     if (sinVideo) return res.status(400).json({ mensaje: sinVideo });
+
+    // Viene de una solicitud de la pagina publica, ya con su ficha.
+    if (solicitud_id) {
+      const { rows } = await pool.query("select 1 from solicitudes_cita where id::text = $1 and empresa_id = $2 and paciente_id = $3 and estado = 'pendiente'", [String(solicitud_id), req.empresaId, paciente_id]);
+      if (!rows[0]) return res.status(409).json({ mensaje: 'Esta solicitud ya fue atendida, o la cita es para otro paciente.' });
+    }
 
     const lugar = es_domicilio && visita ? await resolverLugar(paciente_id, visita) : null;
     if (lugar?.error) return res.status(400).json({ mensaje: lugar.error });
@@ -368,6 +375,7 @@ async function crear(req, res, next) {
     if (es_virtual) await crearEnlaceVideo(rows[0].id);
     if (es_domicilio) await crearVisita(rows[0].id);
     if (lugar) await guardarLugar(rows[0].id, lugar);
+    if (solicitud_id) await marcarAceptada(solicitud_id, rows[0].id, req.usuario.id);
 
     const { rows: detalle } = await pool.query(SELECT_CITA_DETALLE, [rows[0].id]);
     const citaCreada = detalle[0];

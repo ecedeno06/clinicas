@@ -31,6 +31,8 @@ router.use('/seguridad', require('./seguridad.routes'));
 router.use('/documentos-compartidos', require('./documentosCompartidos.routes'));
 router.use('/videollamada-paciente', require('./videollamadaPaciente.routes'));
 router.use('/visita-paciente', require('./visitaPaciente.routes'));
+router.use('/pedir-cita', require('./pedirCita.routes'));
+router.use('/solicitudes', require('./solicitudesCita.routes'));
 router.use('/accesos-ficha', require('./accesosFicha.routes'));
 
 module.exports = router;

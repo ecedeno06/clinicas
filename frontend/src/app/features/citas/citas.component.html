@@ -435,6 +435,11 @@
         </div>
       </section>
 
+      @if (solicitud(); as s) {
+        <p class="bento-card solicitud" role="note">
+          <span><strong>Solicitud de {{ s.nombre }}.</strong> Prefiere el {{ fechaCorta(s.fecha_preferida) }}, {{ textoJornada[s.jornada].toLowerCase() }}. Quedará aceptada al guardar la cita.</span>
+        </p>
+      }
       @if (tabCita() === 'cita') {
       <form [formGroup]="form" (ngSubmit)="guardar()" class="bento-grid">
         <div class="bento-col-form">

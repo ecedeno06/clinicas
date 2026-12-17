@@ -18,6 +18,7 @@ const CRUD = ['ver', 'crear', 'editar', 'eliminar'];
 const MODULOS = [
   { codigo: 'dashboard', nombre: 'Resumen', grupo: 'Atención', acciones: ['ver'], nota: 'Incluye las citas y los pacientes del día' },
   { codigo: 'citas', nombre: 'Citas', grupo: 'Atención', acciones: CRUD, nota: 'Incluye buscar pacientes para agendar' },
+  { codigo: 'solicitudes', nombre: 'Solicitudes de cita', grupo: 'Atención', acciones: ['ver', 'editar'], nota: 'Las que llegan por la página pública. Editar: aceptar y rechazar' },
   { codigo: 'signos_vitales', nombre: 'Signos vitales', grupo: 'Atención', acciones: ['ver', 'crear', 'editar'] },
   { codigo: 'historia_clinica', nombre: 'Consulta, recetas y laboratorio', grupo: 'Atención', acciones: CRUD },
   { codigo: 'pacientes', nombre: 'Pacientes', grupo: 'Pacientes', acciones: [...CRUD, 'acceso', 'datos_acceso'] },

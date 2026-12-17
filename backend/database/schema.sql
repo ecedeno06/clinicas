@@ -115,6 +115,7 @@ select v.rol, v.modulo, unnest(string_to_array(v.acciones, ','))
 from (values
     ('admin', 'dashboard', 'ver'),
     ('admin', 'citas', 'ver,crear,editar,eliminar'),
+    ('admin', 'solicitudes', 'ver,editar'),
     ('admin', 'signos_vitales', 'ver,crear,editar'),
     ('admin', 'historia_clinica', 'ver,crear,editar,eliminar'),
     ('admin', 'antecedentes', 'ver,crear,editar,eliminar'),
@@ -131,6 +132,7 @@ from (values
     ('admin', 'accesos', 'ver'),
     ('recepcionista', 'dashboard', 'ver'),
     ('recepcionista', 'citas', 'ver,crear,editar'),
+    ('recepcionista', 'solicitudes', 'ver,editar'),
     ('recepcionista', 'signos_vitales', 'ver,crear,editar'),
     ('recepcionista', 'antecedentes', 'ver,crear,editar,eliminar'),
     ('recepcionista', 'historial', 'ver'),
@@ -1184,6 +1186,55 @@ create table if not exists visitas_domicilio (
     ruta_en          timestamptz,
     created_at       timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------
+-- Tablas: paginas_solicitud y solicitudes_cita (migracion 073)
+-- ---------------------------------------------------------
+-- Citas a distancia que piden personas que todavia no son pacientes.
+-- La pagina de cada clinica. Sin fila, o inactiva, no existe para el publico.
+create table if not exists paginas_solicitud (
+    empresa_id  uuid primary key references empresas(id) on delete cascade,
+    codigo      text not null unique,
+    activa      boolean not null default false,
+    created_at  timestamptz not null default now()
+);
+
+create table if not exists solicitudes_cita (
+    id                  uuid primary key default gen_random_uuid(),
+    empresa_id          uuid not null references empresas(id) on delete cascade,
+    nombre              text not null,
+    identificacion      text not null,
+    fecha_nacimiento    date not null,
+    -- Quien la pide, si es para un menor de edad.
+    responsable         text,
+    telefono            text not null,
+    acepta_whatsapp     boolean not null default false,
+    email               text not null,
+    especialidad_id     uuid references especialidades(id) on delete set null,
+    motivo              text not null,
+    fecha_preferida     date not null,
+    jornada             text not null check (jornada in ('manana', 'tarde', 'cualquiera')),
+    -- Codigo que se le manda al correo: solo su huella.
+    codigo_hash         text,
+    codigo_vence        timestamptz,
+    codigo_enviado_en   timestamptz,
+    envios              integer not null default 1,
+    intentos            integer not null default 0,
+    verificada_en       timestamptz,
+    estado              text not null default 'sin_verificar' check (estado in ('sin_verificar', 'pendiente', 'aceptada', 'rechazada')),
+    paciente_id         uuid references pacientes(id) on delete set null,
+    cita_id             uuid references citas(id) on delete set null,
+    motivo_rechazo      text,
+    atendida_por        uuid references usuarios(id) on delete set null,
+    atendida_en         timestamptz,
+    -- Prueba de que acepto la politica de privacidad.
+    privacidad_version  text not null,
+    ip                  text,
+    navegador           text,
+    created_at          timestamptz not null default now()
+);
+create index if not exists idx_solicitudes_cita_empresa on solicitudes_cita (empresa_id, estado, created_at desc);
+create index if not exists idx_solicitudes_cita_email on solicitudes_cita (email, created_at desc);
 
 -- ---------------------------------------------------------
 -- Trigger generico para actualizar updated_at
