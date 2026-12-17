@@ -9,6 +9,10 @@ const { BLOQUEADO, cerrarSesionesDe } = require('../utils/accesoSesion');
 // Estado de seguridad de la cuenta; bloqueado_hasta nulo = sin fecha.
 const SEGURIDAD = `u.two_factor_enabled, u.exige_2fa, ${BLOQUEADO} as bloqueado, case when ${BLOQUEADO} then bloqueado_hasta end as bloqueado_hasta`;
 
+// Cuenta de doctor sin enlazar con su ficha (doctores.usuario_id): entra, pero no
+// ve ninguna cita. Se enlaza con "Invitar acceso" en Doctores.
+const FALTA_FICHA = "(uer.rol = 'doctor' and not exists (select 1 from doctores d where d.usuario_id = u.id)) as falta_ficha_doctor";
+
 // GET /api/usuarios  -> STAFF de la clinica activa, con su rol. El rol
 // 'paciente' nunca aparece aqui -- esta pantalla es de gestion de staff,
 // no del portal de pacientes (ver portalPaciente.controller.js); sin este
@@ -25,14 +29,14 @@ async function listar(req, res, next) {
     const huerfanos = req.usuario.es_super_admin
       ? `union all
          select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-                u.acepta_correo_super_admin, null::text as rol, null::text as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS}
+                u.acepta_correo_super_admin, null::text as rol, null::text as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS}, false as falta_ficha_doctor
          from usuarios u
          where u.es_super_admin = true
            and not exists (select 1 from usuarios_empresas_rol x where x.usuario_id = u.id and x.rol <> 'paciente')`
       : '';
     const { rows } = await pool.query(
       `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS}
+              u.acepta_correo_super_admin, uer.rol, r.nombre as rol_nombre, u.created_at, ${SEGURIDAD}, ${INTENTOS}, ${FALTA_FICHA}
        from usuarios u
        join usuarios_empresas_rol uer on uer.usuario_id = u.id
        join roles r on r.codigo = uer.rol
@@ -138,8 +142,9 @@ async function crear(req, res, next) {
     );
 
     const { rows: usuarioRows } = await pool.query(
-      'select id, nombre, email, telefono, acepta_whatsapp, activo, avatar, es_super_admin, acepta_correo_super_admin, created_at from usuarios where id = $1',
-      [usuarioId]
+      `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin, u.acepta_correo_super_admin, u.created_at, ${FALTA_FICHA}
+       from usuarios u join usuarios_empresas_rol uer on uer.usuario_id = u.id and uer.empresa_id = $2 and uer.rol = $3 where u.id = $1`,
+      [usuarioId, empresaDestino, rolFinal]
     );
 
     res.status(201).json({ ...usuarioRows[0], rol: rolFinal });
@@ -247,7 +252,7 @@ async function actualizar(req, res, next) {
         )
       : await pool.query(
           `select u.id, u.nombre, u.email, u.telefono, u.acepta_whatsapp, u.activo, u.avatar, u.es_super_admin,
-                  u.acepta_correo_super_admin, uer.rol, u.created_at, ${SEGURIDAD}
+                  u.acepta_correo_super_admin, uer.rol, u.created_at, ${SEGURIDAD}, ${FALTA_FICHA}
            from usuarios u
            join usuarios_empresas_rol uer on uer.usuario_id = u.id
            where u.id = $1 and uer.empresa_id = $2 and uer.rol <> 'paciente' ${rol ? 'and uer.rol = $3' : ''}`,

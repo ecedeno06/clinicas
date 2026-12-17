@@ -1,3 +1,8 @@
+@if (sinFicha()) {
+  <div class="card sin-ficha" role="alert">
+    <strong>Todavía no puedes ver tus citas.</strong> Tu cuenta no está enlazada con tu ficha de doctor. Pídele a un administrador que entre a «Doctores» y pulse «Invitar acceso» en tu ficha.
+  </div>
+}
 <div class="lista-encabezado" [class.con-kpis]="vista() === 'lista'">
 <div class="page-header" [class.lista-card]="vista() === 'lista'">
   <div>

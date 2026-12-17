@@ -383,6 +383,8 @@ export class CitasComponent implements OnInit {
   // como "hay filtros" ni se toca al Limpiar. miDoctorId se resuelve una
   // sola vez via doctoresSrv.miPerfil() (ver ngOnInit).
   miDoctorId = signal<string | null>(null);
+  // La cuenta de doctor no esta enlazada con su ficha: el servidor no le da citas.
+  sinFicha = signal(false);
   filtroDoctorBloqueado = computed(() => this.auth.usuario()?.rol === 'doctor');
 
   hayFiltros = computed(() => !!(this.filtroFecha() || this.filtroPaciente() || (!this.filtroDoctorBloqueado() && this.filtroDoctor()) || this.filtroSucursal() || this.filtroCampana() || this.filtroEstado()));
@@ -864,7 +866,7 @@ export class CitasComponent implements OnInit {
           this.filtroDoctor.set(p.doctor.nombre);
           this.cargar();
         },
-        error: () => this.cargar(),
+        error: (err) => { this.sinFicha.set(err?.status === 404); this.cargar(); },
       });
     } else {
       this.cargar();
@@ -1353,7 +1355,7 @@ export class CitasComponent implements OnInit {
   // abrirNuevo()/plantilla), y el backend fuerza doctor_id al propio de
   // todos modos (crear()).
   puedeCrearCita(): boolean {
-    return this.auth.puede('citas.crear');
+    return this.auth.puede('citas.crear') && !this.sinFicha();
   }
 
   // La cita no se llego a atender: no tiene sentido esperar que aparezca

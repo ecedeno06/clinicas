@@ -182,7 +182,12 @@ export class UsuariosComponent implements OnInit {
     if (actual) data.rol_actual = actual.rol;
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({
-      next: () => { this.toast.exito('Usuario guardado.'); this.cerrarPanel(); this.cargar(); },
+      next: (u) => {
+        if (u.falta_ficha_doctor) this.toast.advertencia(`Usuario guardado, pero ${u.nombre} todavía no verá sus citas. Entra a «Doctores» y pulsa «Invitar acceso» en su ficha, que debe tener el correo ${u.email}.`);
+        else this.toast.exito('Usuario guardado.');
+        this.cerrarPanel();
+        this.cargar();
+      },
       error: (err) => this.toast.errorHttp(err, 'No se pudo guardar el usuario'),
     });
   }

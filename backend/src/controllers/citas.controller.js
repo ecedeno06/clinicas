@@ -87,7 +87,14 @@ async function enviarCorreoConfirmacionCita(info) {
 // GET /api/citas?doctor_id=&paciente_id=&estado=&desde=&hasta=&sucursal_id=&campana_id=
 async function listar(req, res, next) {
   try {
-    const { doctor_id, paciente_id, estado, desde, hasta, sucursal_id, campana_id } = req.query;
+    const { paciente_id, estado, desde, hasta, sucursal_id, campana_id } = req.query;
+    let { doctor_id } = req.query;
+    // Un doctor solo recibe sus citas, pida lo que pida. Sin ficha enlazada a su
+    // cuenta no se sabe cuales son: ninguna.
+    if (req.usuario.rol === 'doctor') {
+      doctor_id = await miDoctorId(req.usuario.id);
+      if (!doctor_id) return res.json([]);
+    }
     const condiciones = ['c.empresa_id = $1'];
     const valores = [req.empresaId];
 
@@ -168,7 +175,8 @@ async function obtener(req, res, next) {
        where c.id = $1 and c.empresa_id = $2`,
       [req.params.id, req.empresaId]
     );
-    if (!rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    const ajena = req.usuario.rol === 'doctor' && rows[0] && rows[0].doctor_id !== await miDoctorId(req.usuario.id);
+    if (!rows[0] || ajena) return res.status(404).json({ mensaje: 'Cita no encontrada' });
     res.json(rows[0]);
   } catch (err) { next(err); }
 }

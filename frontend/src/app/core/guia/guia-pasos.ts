@@ -180,6 +180,7 @@ const GUIA: SeccionGuia[] = [
         ],
         consejos: [
           'Recepcionista: agenda, pacientes y signos vitales. Doctor: sus citas y consultas. Administrador: toda la clínica.',
+          'A un doctor dale el acceso desde «Doctores», con el botón de la persona con el signo +. Si creas aquí su cuenta, sale «Falta enlazar su ficha» y no ve sus citas hasta que pulses ese botón.',
           'Cuando alguien deje de trabajar en la clínica, quítale el acceso ese mismo día.',
           'Si alguien falló varias veces la contraseña, aparece «Intentos fallidos»: pulsa «Desbloquear» para que entre sin esperar.',
           'Con «Bloquear» le cierras la entrada a una persona por un tiempo o hasta nuevo aviso. Su sesión se cierra en el momento.',

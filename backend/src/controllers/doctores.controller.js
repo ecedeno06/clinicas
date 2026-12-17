@@ -331,6 +331,7 @@ async function invitar(req, res, next) {
     await client.query('begin');
 
     let usuarioId = doctor.usuario_id;
+    const yaEnlazada = !!usuarioId;
     let nuevaCuenta = false;
     let passwordTemporal = null;
 
@@ -374,8 +375,14 @@ async function invitar(req, res, next) {
       [usuarioId, req.empresaId]
     );
     if (yaEsDoctor.rows[0]) {
-      await client.query('rollback');
-      return res.status(409).json({ mensaje: 'Este doctor ya tiene acceso a esta clinica.' });
+      if (yaEnlazada) {
+        await client.query('rollback');
+        return res.status(409).json({ mensaje: 'Este doctor ya tiene acceso a esta clinica.' });
+      }
+      // La cuenta se creo en Usuarios: ya podia entrar y solo le faltaba el
+      // enlace con su ficha, asi que no hay nada que avisarle por correo.
+      await client.query('commit');
+      return res.json({ ...(await obtenerDoctorConEspecialidades(pool, doctor.id, req.empresaId)), solo_enlazada: true });
     }
     await client.query(
       `insert into usuarios_empresas_rol (usuario_id, empresa_id, rol) values ($1, $2, 'doctor')`,

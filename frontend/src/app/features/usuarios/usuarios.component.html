@@ -50,6 +50,7 @@
               <span class="badge badge-amber" title="Falló varias veces la contraseña o el código">Intentos fallidos</span>
               <div class="text-muted text-sm">{{ u.intentos_hasta ? 'Puede entrar a las ' + (u.intentos_hasta | date: 'HH:mm (dd/MM)') : 'Hasta que lo desbloqueen' }}</div>
             }
+            @if (u.falta_ficha_doctor) { <span class="badge badge-amber" title="No ve sus citas. Entra a Doctores y pulsa «Invitar acceso» en su ficha, con este mismo correo.">Falta enlazar su ficha</span> }
             @if (u.two_factor_enabled) { <span class="badge badge-green" title="Usa la verificación en dos pasos">2 pasos</span> }
             @else if (u.exige_2fa) { <span class="badge badge-amber" title="Tendrá que activar la verificación en dos pasos al entrar">2 pasos pendiente</span> }
           </td>

@@ -37,7 +37,7 @@ export class DoctoresService {
 
   // Da/quita acceso al sistema (rol 'doctor' en la clinica activa) y
   // resetea la contrasena -- solo admin (ver doctores.routes.js).
-  invitar(id: string, confirmarVincularExistente = false): Observable<Doctor> {
+  invitar(id: string, confirmarVincularExistente = false): Observable<Doctor & { solo_enlazada?: boolean }> {
     return this.http.post<Doctor>(`${this.base}/${id}/invitar`, confirmarVincularExistente ? { confirmarVincularExistente: true } : {});
   }
   desinvitar(id: string): Observable<Doctor> {

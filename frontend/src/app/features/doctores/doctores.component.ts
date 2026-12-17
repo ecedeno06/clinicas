@@ -109,11 +109,14 @@ export class DoctoresComponent implements OnInit {
   async invitarAcceso(d: Doctor, confirmarVincularExistente = false): Promise<void> {
     if (!confirmarVincularExistente && !(await this.confirm.confirmar({
       titulo: '¿Enviar invitación?',
-      mensaje: `Se enviará un correo a ${d.email} con sus credenciales de acceso al sistema.`,
+      mensaje: `Se enviará un correo a ${d.email} con sus credenciales de acceso al sistema. Si ya tiene una cuenta con ese correo, te preguntaremos antes de enlazarla.`,
       aceptar: 'Enviar correo',
     }))) return;
     this.srv.invitar(d.id, confirmarVincularExistente).subscribe({
-      next: () => { this.toast.exito('Invitacion enviada.'); this.cargar(); },
+      next: (r) => {
+        this.toast.exito(r.solo_enlazada ? 'Cuenta enlazada con su ficha. El doctor ya ve sus citas.' : 'Invitacion enviada.');
+        this.cargar();
+      },
       error: async (err) => {
         // Si el correo ya pertenece a una cuenta existente, el backend
         // rechaza con 409 y pide confirmar explicitamente (ver

@@ -54,6 +54,8 @@ export interface Usuario {
   // Su rol o su cuenta exigen el 2FA y todavia no lo activo.
   debe_activar_2fa?: boolean;
   exige_2fa?: boolean;
+  // Rol doctor sin enlazar con su ficha de Doctores: no ve ninguna cita.
+  falta_ficha_doctor?: boolean;
   bloqueado?: boolean;
   // null con bloqueado = hasta que alguien lo desbloquee.
   bloqueado_hasta?: string | null;

@@ -76,3 +76,5 @@
   .lista-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lista-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.sin-ficha { margin-bottom: 16px; border-left: 4px solid #d97706; font-size: 13.5px; }
