@@ -1,4 +1,5 @@
 const { pool } = require('../config/db');
+const { nuevoToken } = require('../utils/tokenEnlace');
 const { motivoSinVideo, permisoParaEntrar, estadoSala } = require('../utils/videollamada');
 
 // GET /api/citas/videollamada/disponible
@@ -37,4 +38,21 @@ async function estado(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { disponible, entrar, estado };
+// POST /api/citas/:citaId/videollamada/enlace
+// Enlace nuevo para el paciente; el anterior deja de servir. Hace falta cuando
+// se bloqueo por fechas equivocadas.
+async function renovarEnlace(req, res, next) {
+  try {
+    const { rows: [c] } = await pool.query('select es_virtual from citas where id = $1 and empresa_id = $2', [req.params.citaId, req.empresaId]);
+    if (!c) return res.status(404).json({ mensaje: 'Cita no encontrada' });
+    if (!c.es_virtual) return res.status(400).json({ mensaje: 'Esta cita no es a distancia.' });
+    await pool.query(
+      `insert into enlaces_video (cita_id, token) values ($1, $2)
+       on conflict (cita_id) do update set token = excluded.token, intentos = 0, abierto_en = null, created_at = now()`,
+      [req.params.citaId, nuevoToken()]
+    );
+    res.status(204).send();
+  } catch (err) { next(err); }
+}
+
+module.exports = { disponible, entrar, estado, renovarEnlace };

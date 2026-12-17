@@ -76,6 +76,7 @@ export class SessionService {
   }
 
   extenderSesion(): void {
+    if (!this.inicializado) return; // videollamada desde el enlace, sin sesion
     this.mostrarAviso.set(false);
     this.reiniciarTemporizador();
   }

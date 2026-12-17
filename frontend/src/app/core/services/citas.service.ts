@@ -23,6 +23,10 @@ export class CitasService {
   videollamadaDisponible(): Observable<{ disponible: boolean; motivo: string | null }> {
     return this.http.get<{ disponible: boolean; motivo: string | null }>(`${this.base}/videollamada/disponible`);
   }
+  // Enlace nuevo para el paciente; el anterior deja de servir.
+  renovarEnlaceVideo(citaId: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/${citaId}/videollamada/enlace`, {});
+  }
   salaVideollamada(citaId: string): SalaVideollamada {
     const url = `${this.base}/${citaId}/videollamada`;
     return { entrar: this.http.post<AccesoVideollamada>(url, {}), estado: this.http.get<EstadoVideollamada>(url) };

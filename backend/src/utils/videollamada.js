@@ -2,6 +2,7 @@ const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const { pool } = require('../config/db');
 const { formatoAmPm } = require('./formatoFecha');
 const { registrarEventoCita } = require('./citaLog');
+const { nuevoToken, MAX_INTENTOS } = require('./tokenEnlace');
 
 // Videollamada de una cita virtual (Agora). Cada cita es una sala; para entrar
 // hace falta un permiso temporal firmado aqui con el certificado, que nunca
@@ -22,7 +23,18 @@ const AHORA = "(now() at time zone coalesce(s.zona_horaria, 'America/Panama'))";
 const CIERRE = `(c.fecha + c.hora_fin + interval '${DESPUES_MIN} minutes')`;
 
 // Para los listados (alias c = citas, s = sucursales): se puede entrar, o se podra.
-const VIDEO_VIGENTE = `(c.es_virtual and c.estado not in ('${SIN_VIDEO.join("','")}') and ${CIERRE} > ${AHORA}) as video_vigente`;
+const ADMITE_VIDEO = `(c.es_virtual and c.estado not in ('${SIN_VIDEO.join("','")}') and ${CIERRE} > ${AHORA})`;
+const VIDEO_VIGENTE = `${ADMITE_VIDEO} as video_vigente`;
+// Segundos que faltan para poder entrar; 0 o menos: ya se puede.
+const FALTAN = `ceil(extract(epoch from c.fecha + c.hora_inicio - interval '${ANTES_MIN} minutes' - ${AHORA}))::int`;
+
+// Enlace del paciente, para los listados (alias ev = enlaces_video, left join).
+const ENLACE_VIDEO = `ev.token as enlace_video, ev.abierto_en as enlace_video_abierto, coalesce(ev.intentos >= ${MAX_INTENTOS}, false) as enlace_video_bloqueado`;
+
+// Le crea su enlace a una cita a distancia; si ya tiene, conserva el mismo.
+const crearEnlaceVideo = (citaId) => pool.query(
+  'insert into enlaces_video (cita_id, token) values ($1, $2) on conflict (cita_id) do nothing', [citaId, nuevoToken()]
+);
 
 const credenciales = () => ({
   appId: (process.env.AGORA_APP_ID || '').trim(),
@@ -91,4 +103,6 @@ async function estadoSala(citaId) {
   return { activa: c.video_vigente, estado: c.estado };
 }
 
-module.exports = { VIDEO_VIGENTE, motivoSinVideo, permisoParaEntrar, estadoSala };
+module.exports = {
+  ADMITE_VIDEO, VIDEO_VIGENTE, FALTAN, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo, permisoParaEntrar, estadoSala,
+};

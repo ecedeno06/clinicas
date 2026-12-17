@@ -1,0 +1,7 @@
+.autorizacion { max-height: 42vh; margin-top: 12px; padding: 4px 16px 12px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 10px; color: #0f172a; text-align: left; }
+.cuenta { margin: 4px 0 0; color: #0f172a; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vista { display: block; width: 100%; aspect-ratio: 4 / 3; margin-top: 16px; border-radius: 12px; background: #0f172a; object-fit: cover; transform: scaleX(-1); }
+.nivel { height: 8px; margin-top: 6px; overflow: hidden; border-radius: 4px; background: #e2e8f0; }
+.nivel div { height: 100%; background: #0d9488; transition: width .12s; }
+.btn { justify-content: center; }
+.logo { max-width: 160px; height: 56px; object-fit: contain; }

@@ -29,6 +29,7 @@ router.use('/legales', require('./legales.routes'));
 router.use('/guia', require('./guia.routes'));
 router.use('/seguridad', require('./seguridad.routes'));
 router.use('/documentos-compartidos', require('./documentosCompartidos.routes'));
+router.use('/videollamada-paciente', require('./videollamadaPaciente.routes'));
 router.use('/accesos-ficha', require('./accesosFicha.routes'));
 
 module.exports = router;

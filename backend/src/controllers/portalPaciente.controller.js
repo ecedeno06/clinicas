@@ -1,10 +1,9 @@
 const { pool } = require('../config/db');
 const { enviarSolicitudConsentimiento, enviarSolicitudRevocacion } = require('../utils/solicitudConsentimiento');
-const { estadoConsentimientos } = require('../utils/consentimientosPaciente');
+const { estadoConsentimientos, autorizar } = require('../utils/consentimientosPaciente');
 const { CONSENTIMIENTOS } = require('../utils/textosLegales');
 const { tipoSangreInvalido } = require('../utils/fichaMedica');
 const { VIDEO_VIGENTE, permisoParaEntrar, estadoSala } = require('../utils/videollamada');
-const { ipDe } = require('../utils/intentosLogin');
 
 // Portal del rol 'paciente': a diferencia de pacientes.controller.js (uso
 // de staff), aqui el paciente_id NUNCA viene de un parametro/query del
@@ -453,14 +452,8 @@ async function cambiarConsentimiento(req, res, next) {
     if (!autoriza) {
       await pool.query('update consentimientos_paciente set revocado_en = now() where paciente_id = $1 and documento = $2 and revocado_en is null', [pacienteId, documento]);
     } else {
-      const actual = (await estadoConsentimientos(pacienteId)).find((c) => c.documento === documento);
-      if (!actual) return res.status(404).json({ mensaje: 'Esa autorización todavía no está disponible' });
-      if (actual.version !== version) return res.status(409).json({ mensaje: 'El texto cambió mientras lo leías: revísalo y autoriza de nuevo' });
-      await pool.query(
-        `insert into consentimientos_paciente (paciente_id, usuario_id, documento, version, ip, navegador) values ($1,$2,$3,$4,$5,$6)
-         on conflict (paciente_id, documento, version) where revocado_en is null do nothing`,
-        [pacienteId, req.usuario.id, documento, version, ipDe(req) || null, String(req.get('user-agent') || '').slice(0, 300) || null]
-      );
+      const rechazo = await autorizar(req, pacienteId, req.usuario.id, documento, version);
+      if (rechazo) return res.status(rechazo.estado).json({ mensaje: rechazo.mensaje });
     }
     res.json(await estadoConsentimientos(pacienteId, true));
   } catch (err) { next(err); }

@@ -5,7 +5,7 @@ const { hayChoqueCampanaParaCita } = require('../utils/choqueCampana');
 const { enviarCorreo } = require('../utils/correo');
 const { formatearFechaLarga, formatoAmPm } = require('../utils/formatoFecha');
 const { esFechaHoraPasada } = require('../utils/zonaHoraria');
-const { VIDEO_VIGENTE, motivoSinVideo } = require('../utils/videollamada');
+const { VIDEO_VIGENTE, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo } = require('../utils/videollamada');
 const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
@@ -33,14 +33,21 @@ const SELECT_CITA_DETALLE = `
          s.nombre as sucursal_nombre, s.direccion as sucursal_direccion, s.google_maps_url as sucursal_google_maps_url,
          s.telefono as sucursal_telefono, s.acepta_whatsapp as sucursal_acepta_whatsapp,
          s.hora_apertura as sucursal_hora_apertura, s.hora_cierre as sucursal_hora_cierre,
-         e.nombre as empresa_nombre
+         e.nombre as empresa_nombre, ${ENLACE_VIDEO}
   from citas c
   join pacientes p on p.id = c.paciente_id
   join doctores d on d.id = c.doctor_id
   join sucursales s on s.id = c.sucursal_id
   join empresas e on e.id = c.empresa_id
+  left join enlaces_video ev on ev.cita_id = c.id
   where c.id = $1
 `;
+
+// El paciente entra a la videollamada con su fecha de nacimiento.
+async function motivoPacienteSinVideo(pacienteId) {
+  const { rows: [p] } = await pool.query('select fecha_nacimiento from pacientes where id = $1', [pacienteId]);
+  return p?.fecha_nacimiento ? null : 'El paciente no tiene fecha de nacimiento registrada, y la necesita para entrar a la videollamada. Agrégala en su ficha.';
+}
 
 // Envia el correo de confirmacion de una cita recien creada, si el
 // paciente tiene email registrado. Nunca bloquea ni rompe la creacion de
@@ -56,7 +63,7 @@ async function enviarCorreoConfirmacionCita(info) {
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
     `Doctor: ${info.doctor_nombre}${info.especialidad_nombre ? ' (' + info.especialidad_nombre + ')' : ''}`,
     info.es_virtual
-      ? `Consulta a distancia, por video. Entra desde «Mis Citas» en tu portal: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/portal/citas`
+      ? `Consulta a distancia, por video. Entra aquí, desde 15 minutos antes, con tu fecha de nacimiento: ${process.env.CORS_ORIGIN || 'http://localhost:4201'}/v/${info.enlace_video}`
       : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
   if (info.sucursal_telefono) {
@@ -112,7 +119,7 @@ async function listar(req, res, next) {
                 when exists(select 1 from ordenes_laboratorio ol where ol.cita_id = c.id and ol.estado = 'cancelada') then 'cancelada'
               end) as estado_laboratorio,
               (case when p.fecha_nacimiento is not null then date_part('year', age(c.fecha, p.fecha_nacimiento))::int end) as paciente_edad,
-              ${VIDEO_VIGENTE},
+              ${VIDEO_VIGENTE}, ${ENLACE_VIDEO},
               (c.estado = 'pendiente' and (c.fecha + c.hora_fin) < (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as vencida
        from citas c
        join pacientes p on p.id = c.paciente_id
@@ -121,6 +128,7 @@ async function listar(req, res, next) {
        left join campanas camp on camp.id = c.campana_id
        left join historias_clinicas hc on hc.cita_id = c.id
        left join signos_vitales sv on sv.cita_id = c.id
+       left join enlaces_video ev on ev.cita_id = c.id
        ${where}
        order by c.fecha desc, c.hora_inicio desc`,
       valores
@@ -241,6 +249,8 @@ async function crear(req, res, next) {
 
     const paciente = await pool.query('select 1 from pacientes_empresas where paciente_id = $1 and empresa_id = $2', [paciente_id, req.empresaId]);
     if (!paciente.rows[0]) return res.status(400).json({ mensaje: 'El paciente indicado no pertenece a esta clinica' });
+    const sinVideo = es_virtual && await motivoPacienteSinVideo(paciente_id);
+    if (sinVideo) return res.status(400).json({ mensaje: sinVideo });
 
     const doctor = await pool.query('select 1 from doctores_empresas where doctor_id = $1 and empresa_id = $2', [doctor_id, req.empresaId]);
     if (!doctor.rows[0]) return res.status(400).json({ mensaje: 'El doctor indicado no pertenece a esta clinica' });
@@ -341,6 +351,8 @@ async function crear(req, res, next) {
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, coalesce($14, 'pendiente'), $15::jsonb, $16) returning *`,
       [req.empresaId, sucursalId, paciente_id, doctor_id, campana_id || null, especialidad_id || null, !!es_domicilio, !!es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, !!es_virtual]
     );
+
+    if (es_virtual) await crearEnlaceVideo(rows[0].id);
 
     const { rows: detalle } = await pool.query(SELECT_CITA_DETALLE, [rows[0].id]);
     const citaCreada = detalle[0];
@@ -445,6 +457,8 @@ async function actualizar(req, res, next) {
     if (esVirtualNuevo && !cita.es_virtual) {
       const motivoVideo = await motivoSinVideo();
       if (motivoVideo) return res.status(400).json({ mensaje: `No se pueden dar citas a distancia. ${motivoVideo}` });
+      const sinVideo = await motivoPacienteSinVideo(cita.paciente_id);
+      if (sinVideo) return res.status(400).json({ mensaje: sinVideo });
     }
 
     await pool.query(
@@ -462,6 +476,8 @@ async function actualizar(req, res, next) {
        where id = $10 and empresa_id = $11`,
       [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo]
     );
+
+    if (esVirtualNuevo) await crearEnlaceVideo(cita.id);
 
     const eventos = [];
     if (fechaCambio || horaCambio) {

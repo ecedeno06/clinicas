@@ -154,6 +154,14 @@ export class CitasComponent implements OnInit {
     this.videollamada.set(this.srv.salaVideollamada(c.id));
   }
 
+  // Se bloqueo por escribir mal la fecha de nacimiento.
+  renovarEnlaceVideo(c: Cita): void {
+    this.srv.renovarEnlaceVideo(c.id).subscribe({
+      next: () => { this.toast.exito('Enlace nuevo listo. Envíaselo al paciente por WhatsApp.'); this.cargar(); },
+      error: (err) => this.toast.errorHttp(err, 'No se pudo crear el enlace'),
+    });
+  }
+
   // Se finalizo o cancelo desde otro lado, o paso la hora: se cierra el video y
   // la consulta queda abierta, por si hay algo sin guardar.
   alTerminarVideo({ estado }: EstadoVideollamada): void {
@@ -178,7 +186,10 @@ export class CitasComponent implements OnInit {
 
   // Una cita es presencial, a domicilio o a distancia: marcar una desmarca la otra.
   alMarcar(marcada: 'es_virtual' | 'es_domicilio'): void {
-    if (this.form.get(marcada)?.value) this.form.get(marcada === 'es_virtual' ? 'es_domicilio' : 'es_virtual')?.setValue(false);
+    if (!this.form.get(marcada)?.value) return;
+    this.form.get(marcada === 'es_virtual' ? 'es_domicilio' : 'es_virtual')?.setValue(false);
+    // El paciente necesita el enlace para entrar.
+    if (marcada === 'es_virtual') this.form.patchValue({ enviar_whatsapp: true });
   }
 
   // Se deshabilita el control: [attr.disabled] no sirve, el formulario lo pisa.

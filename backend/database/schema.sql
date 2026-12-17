@@ -1138,6 +1138,19 @@ create index if not exists idx_documentos_compartidos_paciente on documentos_com
 create index if not exists idx_documentos_compartidos_receta on documentos_compartidos (receta_id);
 create index if not exists idx_documentos_compartidos_orden on documentos_compartidos (orden_id);
 
+-- Enlace con el que el paciente entra a la videollamada de su cita sin cuenta en
+-- el portal: solo le pide su fecha de nacimiento. Deja de servir cuando la cita
+-- ya no admite video (finalizada, cancelada o pasada). No guarda nada medico, y
+-- el token queda legible para poder reenviar siempre el mismo enlace.
+-- intentos: fechas equivocadas seguidas.
+create table if not exists enlaces_video (
+    cita_id     uuid primary key references citas(id) on delete cascade,
+    token       text not null unique,
+    intentos    integer not null default 0,
+    abierto_en  timestamptz,
+    created_at  timestamptz not null default now()
+);
+
 -- ---------------------------------------------------------
 -- Trigger generico para actualizar updated_at
 -- ---------------------------------------------------------

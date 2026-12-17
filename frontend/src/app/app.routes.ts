@@ -39,6 +39,7 @@ export const routes: Routes = [
   { path: 'confirmar-cambio-email', component: ConfirmarCambioEmailComponent },
   { path: 'consentimiento-datos', component: ConsentimientoDatosComponent },
   { path: 'recuperar-2fa', component: Recuperar2faComponent },
+  { path: 'v/:token', loadComponent: () => import('./features/videollamada-paciente/videollamada-paciente.component').then((m) => m.VideollamadaPacienteComponent) },
   { path: 'd/:token', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },
   // Los primeros enlaces que se enviaron: /documento#token.
   { path: 'documento', loadComponent: () => import('./features/documento-compartido/documento-compartido.component').then((m) => m.DocumentoCompartidoComponent) },

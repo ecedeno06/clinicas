@@ -8,12 +8,18 @@ function formatearFechaCorta(iso: string | null | undefined): string {
   return `${dia}/${mes}/${anio}`;
 }
 
+// video_vigente solo viene en los listados; recien creada, la cita no lo trae.
+function puedeEnviarEnlaceVideo(c: Cita): boolean {
+  return !!c.enlace_video && !c.enlace_video_bloqueado && c.video_vigente !== false;
+}
+
 // Solo tiene sentido ofrecer "compartir ubicacion" si hay a donde
 // mandarlo (telefono del paciente, marcado explicitamente como que
 // recibe WhatsApp) y que mandar (enlace de la sucursal) -- mismo
 // criterio usado en citas.component.ts y dashboard.component.ts.
 export function puedeCompartirUbicacionCita(c: Cita): boolean {
-  return !!c.paciente_telefono && !!c.paciente_acepta_whatsapp && !!c.sucursal_google_maps_url;
+  if (!c.paciente_telefono || !c.paciente_acepta_whatsapp) return false;
+  return c.es_virtual ? puedeEnviarEnlaceVideo(c) : !!c.sucursal_google_maps_url;
 }
 
 // wa.me abre WhatsApp Web/app con el mensaje precargado para ese numero
@@ -22,14 +28,17 @@ export function whatsappUrlUbicacionCita(c: Cita, empresaNombre?: string | null)
   const telefono = (c.paciente_telefono || '').replace(/\D/g, '');
 
   const lineas = [
-    `Hola ${c.paciente_nombre}, te confirmamos los datos de tu cita${empresaNombre ? ` en ${empresaNombre}` : ''}:`,
+    `Hola ${c.paciente_nombre}, te confirmamos los datos de tu ${c.es_virtual ? 'consulta a distancia, por video,' : 'cita'}${empresaNombre ? ` en ${empresaNombre}` : ''}:`,
     '',
     `Fecha: ${formatearFechaCorta(c.fecha)}`,
     `Hora: ${formatoAmPm(c.hora_inicio)}`,
     `Doctor: ${c.doctor_nombre}${c.especialidad_nombre ? ` (${c.especialidad_nombre})` : ''}`,
   ];
   if (c.es_virtual) {
-    lineas.push('', `Es una consulta a distancia, por video. Entra desde «Mis Citas» en tu portal: ${location.origin}/portal/citas`);
+    lineas.push(
+      '', '*Entra a la videollamada AQUÍ:*', `${location.origin}/v/${c.enlace_video}`,
+      '', 'Se abre desde 15 minutos antes y te pedirá tu fecha de nacimiento.',
+    );
     return `https://wa.me/${telefono}?text=${encodeURIComponent(lineas.join('\n'))}`;
   }
   lineas.push(`Sucursal: ${c.sucursal_nombre}`);

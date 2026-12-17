@@ -1,12 +1,12 @@
 const crypto = require('crypto');
 const { pool } = require('../config/db');
+const { nuevoToken, MAX_INTENTOS, avisoIntentos } = require('../utils/tokenEnlace');
 
 // Enlaces para que el paciente vea una receta o una orden de laboratorio sin
 // entrar al portal (se le mandan por WhatsApp). El enlace solo no basta: pide
 // la fecha de nacimiento, por si el mensaje le llega a otra persona.
 
 const DIAS = 7;
-const MAX_INTENTOS = 5;
 const VIGENTE = `anulado_en is null and expira_en > now() and intentos < ${MAX_INTENTOS}`;
 const NO_SIRVE = 'Este enlace venció o ya no está disponible. Pídele uno nuevo a tu clínica.';
 
@@ -14,11 +14,6 @@ const DOCUMENTOS = {
   receta: { tabla: 'recetas', columna: 'receta_id', nombre: 'Receta no encontrada' },
   orden: { tabla: 'ordenes_laboratorio', columna: 'orden_id', nombre: 'Orden de laboratorio no encontrada' },
 };
-
-// Corto y solo con letras y numeros, para que WhatsApp marque el enlace entero
-// (80 bits al azar; ademas pide la fecha de nacimiento y admite 5 intentos).
-const LETRAS = 'abcdefghijkmnpqrstuvwxyz23456789';
-const nuevoToken = () => Array.from(crypto.randomBytes(16), (b) => LETRAS[b % 32]).join('');
 
 const hashDe = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const CAMPOS = 'id, coalesce(receta_id, orden_id) as documento_id, expira_en, aperturas, abierto_en, created_at';
@@ -140,9 +135,8 @@ async function ver(req, res, next) {
       [c.id, fecha_nacimiento]
     );
     if (!d.coincide) {
-      const quedan = MAX_INTENTOS - c.intentos;
-      return quedan > 0
-        ? res.status(400).json({ mensaje: `La fecha no coincide. Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}.` })
+      return c.intentos < MAX_INTENTOS
+        ? res.status(400).json({ mensaje: avisoIntentos(c.intentos) })
         : res.status(404).json({ mensaje: 'Demasiados intentos. Pídele un enlace nuevo a tu clínica.' });
     }
 

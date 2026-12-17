@@ -524,6 +524,10 @@ export interface Cita {
   // puede entrar a la videollamada, o se podra cuando llegue la hora.
   es_virtual?: boolean;
   video_vigente?: boolean;
+  // Enlace del paciente para entrar sin cuenta (/v/<token>).
+  enlace_video?: string | null;
+  enlace_video_abierto?: string | null;
+  enlace_video_bloqueado?: boolean;
   fecha: string;
   hora_inicio: string;
   hora_fin: string;
