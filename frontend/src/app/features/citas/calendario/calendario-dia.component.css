@@ -97,6 +97,17 @@
   background: var(--tint-teal-bg);
 }
 
+/* Horas libres del doctor (verde palido sobre #73CC80). Debajo de las lineas y
+   las citas, y sin capturar el clic. */
+.cal-dia-libre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(115, 204, 128, 0.2);
+  pointer-events: none;
+}
+:host-context([data-theme='dark']) .cal-dia-libre { background: rgba(115, 204, 128, 0.17); }
+
 .cal-dia-linea-hora {
   position: absolute;
   left: 0;

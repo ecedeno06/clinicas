@@ -182,9 +182,29 @@ export class CalendarioDiaComponent {
         height: (r.fin - r.inicio) * PX_POR_MINUTO,
       }));
 
-      return { doctor, bloques, sombreado };
+      // Horas libres que aun no pasaron, unidas en tramos continuos, en verde.
+      const desde = Math.max(eje.inicioMin, this.minutoActualOPasado());
+      const disponible: BloqueSombreado[] = [];
+      for (const r of [...(libres ?? [])].sort((a, b) => a.inicio - b.inicio)) {
+        const ini = Math.max(r.inicio, desde), fin = Math.min(r.fin, eje.finMin);
+        if (fin <= ini) continue;
+        const ultimo = disponible[disponible.length - 1];
+        const top = (ini - eje.inicioMin) * PX_POR_MINUTO + PADDING_VERTICAL;
+        if (ultimo && Math.abs(ultimo.top + ultimo.height - top) < 0.5) ultimo.height += (fin - ini) * PX_POR_MINUTO;
+        else disponible.push({ top, height: (fin - ini) * PX_POR_MINUTO });
+      }
+
+      return { doctor, bloques, sombreado, disponible };
     });
   });
+
+  // Minuto desde el que una hora aun no ha pasado (0 = dia futuro, todo el dia = dia pasado).
+  private minutoActualOPasado(): number {
+    if (this.fecha < hoyISO()) return 24 * 60;
+    if (this.fecha > hoyISO()) return 0;
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
 
   // Alto de la franja que ya paso: nada, hasta la hora actual, o el dia entero.
   altoPasado(): number {

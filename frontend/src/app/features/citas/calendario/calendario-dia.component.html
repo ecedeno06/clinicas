@@ -38,6 +38,9 @@
           (dragover)="onColumnaDragOver(col.doctor.id, $event)"
           (drop)="onColumnaDrop(col.doctor.id, $event)"
         >
+          @for (s of col.disponible; track s.top) {
+            <div class="cal-dia-libre" [style.top.px]="s.top" [style.height.px]="s.height"></div>
+          }
           @for (m of marcasHora(); track m) {
             <div class="cal-dia-linea-hora" [style.top.px]="topDeMarca(m)"></div>
           }
