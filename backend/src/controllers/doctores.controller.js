@@ -5,7 +5,7 @@ const { olvidarIntentos } = require('../utils/intentosLogin');
 const { enviarCorreo, escaparHtml } = require('../utils/correo');
 const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = require('../utils/politicaPassword');
 const { nuevoToken } = require('../utils/tokenEnlace');
-const { registrarListaPorClinica } = require('../utils/accesosFicha');
+const { registrarListaPorClinica, registrarPacienteEnClinicas } = require('../utils/accesosFicha');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
 
 // true si la cuenta vinculada a este doctor (doctores.usuario_id) ya tiene
@@ -624,23 +624,32 @@ async function miPerfil(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// GET /api/doctores/mis-pacientes (solo rol doctor)
-// Los pacientes con cita con este doctor en CUALQUIERA de las clinicas donde hoy
-// tiene acceso y esta activo: si deja una, pierde de inmediato a esos pacientes.
-// Solo quien es y cuando lo atiende; lo clinico sigue en cada clinica.
-async function misPacientes(req, res, next) {
+// Las clinicas donde el doctor ($1) con esta cuenta ($2) tiene hoy acceso y esta activo.
+const CLINICAS_DEL_DOCTOR = `
+  select e.id, e.nombre from empresas e
+  join doctores_empresas de on de.empresa_id = e.id and de.doctor_id = $1 and de.activo
+  where e.activo and exists (
+    select 1 from usuarios_empresas_rol uer where uer.usuario_id = $2 and uer.empresa_id = e.id and uer.rol = 'doctor')`;
+
+// Solo para el propio doctor: su id, en req.doctorId.
+async function soloDoctor(req, res, next) {
   try {
     if (req.usuario.rol !== 'doctor') return res.status(403).json({ mensaje: 'Solo para doctores' });
     const { rows: [doctor] } = await pool.query('select id from doctores where usuario_id = $1', [req.usuario.id]);
     if (!doctor) return res.status(404).json({ mensaje: 'Tu cuenta no está enlazada con tu ficha de doctor. Pide a un administrador que la enlace desde «Doctores».' });
+    req.doctorId = doctor.id;
+    next();
+  } catch (err) { next(err); }
+}
 
+// GET /api/doctores/mis-pacientes (solo rol doctor)
+// Los pacientes con cita con este doctor en CUALQUIERA de las clinicas donde hoy
+// tiene acceso y esta activo: si deja una, pierde de inmediato a esos pacientes.
+// Solo quien es y cuando lo atiende; lo clinico, en miHistorialPaciente.
+async function misPacientes(req, res, next) {
+  try {
     const { rows } = await pool.query(
-      `with clinicas as (
-         select e.id, e.nombre from empresas e
-         join doctores_empresas de on de.empresa_id = e.id and de.doctor_id = $1 and de.activo
-         where e.activo and exists (
-           select 1 from usuarios_empresas_rol uer where uer.usuario_id = $2 and uer.empresa_id = e.id and uer.rol = 'doctor')
-       ), por_clinica as (
+      `with clinicas as (${CLINICAS_DEL_DOCTOR}), por_clinica as (
          select c.paciente_id, k.id as empresa_id, k.nombre as empresa_nombre,
                 count(*) filter (where c.estado = 'atendida')::int as atendidas,
                 max(c.fecha + c.hora_inicio) filter (where c.estado = 'atendida') as ultima,
@@ -661,7 +670,7 @@ async function misPacientes(req, res, next) {
        from por_clinica pc join pacientes p on p.id = pc.paciente_id
        group by p.id
        order by p.nombre`,
-      [doctor.id, req.usuario.id]
+      [req.doctorId, req.usuario.id]
     );
 
     const porClinica = new Map();
@@ -671,4 +680,43 @@ async function misPacientes(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { misPacientes, listar, obtener, buscarPorIdentificacion, crear, actualizar, eliminar, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, miPerfil };
+// GET /api/doctores/mis-pacientes/:pacienteId/historial (solo rol doctor)
+// Lo que ESTE doctor atendio y escribio, en todas sus clinicas. Solo lectura: lo
+// de otros doctores se ve en el historial de cada clinica, con sus reglas.
+async function miHistorialPaciente(req, res, next) {
+  try {
+    const { rows } = await pool.query(
+      `with clinicas as (${CLINICAS_DEL_DOCTOR})
+       select c.id as cita_id, k.id as empresa_id, k.nombre as empresa_nombre, s.nombre as sucursal_nombre,
+              to_char(c.fecha + c.hora_inicio, 'YYYY-MM-DD"T"HH24:MI') as cuando, c.motivo, c.es_virtual, c.es_domicilio,
+              hc.motivo_consulta, hc.diagnostico, hc.tratamiento, hc.notas,
+              (select json_build_object('temperatura', sv.temperatura, 'peso', sv.peso, 'talla', sv.talla, 'imc', sv.imc,
+                 'presion_sistolica', sv.presion_sistolica, 'presion_diastolica', sv.presion_diastolica, 'glucosa', sv.glucosa)
+               from signos_vitales sv where sv.cita_id = c.id) as signos,
+              coalesce((select json_agg(json_build_object('id', r.id, 'indicaciones_generales', r.indicaciones_generales, 'medicamentos', (
+                  select coalesce(json_agg(json_build_object('medicamento', m.medicamento, 'dosis', m.dosis, 'frecuencia', m.frecuencia,
+                    'duracion', m.duracion, 'indicaciones', m.indicaciones) order by m.orden, m.created_at), '[]')
+                  from receta_medicamentos m where m.receta_id = r.id)) order by r.created_at)
+                from recetas r where r.cita_id = c.id and r.doctor_id = $1), '[]') as recetas,
+              coalesce((select json_agg(json_build_object('id', o.id, 'estado', o.estado, 'observaciones', o.observaciones, 'examenes', (
+                  select coalesce(json_agg(json_build_object('nombre_examen', x.nombre_examen, 'resultado', x.resultado, 'unidad', x.unidad,
+                    'valor_referencia', x.valor_referencia) order by x.orden, x.created_at), '[]')
+                  from orden_laboratorio_examenes x where x.orden_id = o.id)) order by o.created_at)
+                from ordenes_laboratorio o where o.cita_id = c.id and o.doctor_id = $1), '[]') as ordenes
+       from citas c
+       join clinicas k on k.id = c.empresa_id
+       join sucursales s on s.id = c.sucursal_id
+       left join historias_clinicas hc on hc.cita_id = c.id and hc.doctor_id = $1
+       where c.doctor_id = $1 and c.paciente_id = $3 and (c.estado = 'atendida' or hc.id is not null
+         or exists (select 1 from recetas r where r.cita_id = c.id and r.doctor_id = $1)
+         or exists (select 1 from ordenes_laboratorio o where o.cita_id = c.id and o.doctor_id = $1))
+       order by c.fecha desc, c.hora_inicio desc`,
+      [req.doctorId, req.usuario.id, req.params.pacienteId]
+    );
+    registrarPacienteEnClinicas(req, 'mis_consultas', req.params.pacienteId, [...new Set(rows.map((r) => r.empresa_id))]);
+    res.set('Cache-Control', 'no-store');
+    res.json(rows);
+  } catch (err) { next(err); }
+}
+
+module.exports = { soloDoctor, miHistorialPaciente, misPacientes, listar, obtener, buscarPorIdentificacion, crear, actualizar, eliminar, invitar, desinvitar, cambiarCorreoAcceso, resetearPassword, miPerfil };

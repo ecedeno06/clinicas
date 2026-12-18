@@ -47,6 +47,11 @@ function registrarListaPorClinica(req, recurso, porClinica) {
   Promise.all([...porClinica].map(([empresaId, total]) => guardar(req, recurso, 'paciente', null, total, empresaId))).catch(avisarFallo);
 }
 
+// La ficha de un paciente con datos de varias clinicas: queda en cada una.
+function registrarPacienteEnClinicas(req, recurso, pacienteId, empresas) {
+  Promise.all(empresas.map((e) => guardar(req, recurso, 'paciente', pacienteId, null, e))).catch(avisarFallo);
+}
+
 // por: 'paciente' (req.params.id) o 'cita' (req.params.citaId). El controller
 // puede indicarlo en res.locals.accesoFicha = { pacienteId } o { total }; con
 // false no hubo nada que registrar.
@@ -63,4 +68,4 @@ function registrarAcceso(recurso, por = 'paciente') {
   };
 }
 
-module.exports = { registrarAcceso, registrarListaPorClinica };
+module.exports = { registrarAcceso, registrarListaPorClinica, registrarPacienteEnClinicas };

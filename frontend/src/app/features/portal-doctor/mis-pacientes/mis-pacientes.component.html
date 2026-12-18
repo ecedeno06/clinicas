@@ -44,6 +44,7 @@
             <td>@if (p.ultima; as u) { {{ fecha(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { <span class="sub">Sin consultas aún</span> }</td>
             <td>@if (p.proxima; as u) { {{ fecha(u.cuando) }}, {{ hora(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { - }</td>
             <td class="table-actions">
+              @if (verHistorial()) { <button type="button" class="btn btn-outline btn-sm" [attr.aria-label]="'Historial de ' + p.nombre" (click)="historialDe.set(p)">Historial</button> }
               @if (p.aqui) { <a class="btn btn-outline btn-sm" routerLink="/citas" [queryParams]="{ paciente: p.nombre }" [attr.aria-label]="'Ver citas de ' + p.nombre">Ver citas</a> }
               @else { <span class="sub" title="Para atenderlo, cierra sesión y entra eligiendo esa clínica">En otra clínica</span> }
             </td>
@@ -60,3 +61,5 @@
 } @else {
   <p class="sub">Cargando tus pacientes...</p>
 }
+
+@if (historialDe(); as p) { <app-mi-historial [paciente]="p" (cerrar)="historialDe.set(null)" /> }

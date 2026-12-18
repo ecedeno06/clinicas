@@ -5,6 +5,7 @@ import { MiPaciente } from '../../../core/models/models';
 import { AuthService } from '../../../core/services/auth.service';
 import { DoctoresService } from '../../../core/services/doctores.service';
 import { formatoAmPm } from '../../../core/utils/hora12.util';
+import { MiHistorialComponent } from './mi-historial.component';
 import { iniciales } from '../../citas/calendario/calendario.util';
 
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -13,7 +14,7 @@ const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 @Component({
   selector: 'app-mis-pacientes',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, MiHistorialComponent],
   templateUrl: './mis-pacientes.component.html',
   styleUrl: './mis-pacientes.component.css',
 })
@@ -24,6 +25,9 @@ export class MisPacientesComponent {
   readonly iniciales = iniciales;
   readonly clinicaActiva = computed(() => this.auth.empresaActiva()?.empresa_id ?? null);
 
+  readonly verHistorial = computed(() => this.auth.puede('historial.ver'));
+
+  historialDe = signal<MiPaciente | null>(null);
   pacientes = signal<MiPaciente[] | null>(null);
   error = signal('');
   buscar = signal('');

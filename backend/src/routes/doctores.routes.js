@@ -11,7 +11,8 @@ router.get('/buscar', ctrl.buscarPorIdentificacion);
 // Portal del doctor: sus propios datos + en que clinicas tiene rol
 // 'doctor' -- antes de "/:id" para que "mi-perfil" no se confunda con un id.
 router.get('/mi-perfil', ctrl.miPerfil);
-router.get('/mis-pacientes', requirePermiso('citas.ver'), ctrl.misPacientes);
+router.get('/mis-pacientes', requirePermiso('citas.ver'), ctrl.soloDoctor, ctrl.misPacientes);
+router.get('/mis-pacientes/:pacienteId/historial', requirePermiso('historial.ver'), ctrl.soloDoctor, ctrl.miHistorialPaciente);
 // Bloques activos de todos los doctores, para el calendario de Citas.
 router.get('/horarios', horariosCtrl.listarDeLaClinica);
 

@@ -15,6 +15,7 @@ const RECURSOS: Record<string, string> = {
   signos: 'Signos vitales',
   recetas: 'Recetas',
   laboratorio: 'Laboratorio',
+  mis_consultas: 'Consultas que hizo el mismo doctor',
 };
 
 // Quien vio los datos de que paciente en la clinica activa. El registro lo

@@ -429,6 +429,25 @@ export interface MiPaciente {
   clinicas: { empresa_id: string; empresa_nombre: string; atendidas: number; ultima: string | null; proxima: string | null }[];
 }
 
+// Una consulta del propio doctor, en cualquiera de sus clinicas (solo lectura).
+export interface MiConsulta {
+  cita_id: string;
+  empresa_id: string;
+  empresa_nombre: string;
+  sucursal_nombre: string;
+  cuando: string;
+  motivo: string | null;
+  es_virtual: boolean;
+  es_domicilio: boolean;
+  motivo_consulta: string | null;
+  diagnostico: string | null;
+  tratamiento: string | null;
+  notas: string | null;
+  signos: { temperatura: number | null; peso: number | null; talla: number | null; imc: number | null; presion_sistolica: number | null; presion_diastolica: number | null; glucosa: number | null } | null;
+  recetas: { id: string; indicaciones_generales: string | null; medicamentos: RecetaMedicamento[] }[];
+  ordenes: { id: string; estado: EstadoLaboratorio; observaciones: string | null; examenes: { nombre_examen: string; resultado: string | null; unidad: string | null; valor_referencia: string | null }[] }[];
+}
+
 export interface DoctorHorario {
   id: string;
   doctor_id: string;

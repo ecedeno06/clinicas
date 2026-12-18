@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, Observable, catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Doctor, Disponibilidad, DoctorHorario, MiPaciente, PerfilDoctor } from '../models/models';
+import { Doctor, Disponibilidad, DoctorHorario, MiConsulta, MiPaciente, PerfilDoctor } from '../models/models';
 import { formatoAmPm } from '../utils/hora12.util';
 import { formatoFechaDiaMesAbrAnio } from '../utils/fecha.util';
 import { ConfirmService } from './confirm.service';
@@ -108,5 +108,8 @@ export class DoctoresService {
   // Los de todas las clinicas donde atiende, no solo la activa.
   misPacientes(): Observable<MiPaciente[]> {
     return this.http.get<MiPaciente[]>(`${this.base}/mis-pacientes`);
+  }
+  miHistorial(pacienteId: string): Observable<MiConsulta[]> {
+    return this.http.get<MiConsulta[]>(`${this.base}/mis-pacientes/${pacienteId}/historial`);
   }
 }

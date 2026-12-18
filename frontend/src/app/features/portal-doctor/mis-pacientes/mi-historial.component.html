@@ -1,0 +1,56 @@
+<dialog #dialogo aria-labelledby="mi-historial-titulo" (cancel)="$event.preventDefault(); salir()">
+  <header>
+    <div>
+      <h2 id="mi-historial-titulo">{{ paciente().nombre }}</h2>
+      <p class="sub">Tus consultas con este paciente en todas tus clínicas. Solo para leer.</p>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" (click)="salir()">Cerrar</button>
+  </header>
+
+  @if (error()) {
+    <p role="alert">{{ error() }} <button type="button" class="btn btn-outline btn-sm" (click)="cargar()">Reintentar</button></p>
+  } @else if (!consultas()) {
+    <p class="sub">Cargando historial...</p>
+  } @else {
+    @if (clinicas().length > 1) {
+      <label class="filtro">Clínica
+        <select class="input" [ngModel]="clinica()" (ngModelChange)="clinica.set($event)">
+          <option value="">Todas</option>
+          @for (c of clinicas(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+        </select>
+      </label>
+    }
+    @for (c of visibles(); track c.cita_id) {
+      <details [open]="$first">
+        <summary>
+          <span class="cuando">{{ fecha(c) }}</span>
+          <span class="badge badge-slate">{{ c.empresa_nombre }}</span>
+          <span class="resumen">{{ c.diagnostico || c.motivo_consulta || c.motivo || 'Sin diagnóstico escrito' }}</span>
+        </summary>
+        <div class="cuerpo">
+          <p class="sub">{{ c.es_virtual ? 'A distancia' : c.es_domicilio ? 'Visita a domicilio' : c.sucursal_nombre }}</p>
+          <dl>
+            @for (f of [
+              { t: 'Motivo', v: c.motivo_consulta || c.motivo }, { t: 'Diagnóstico', v: c.diagnostico }, { t: 'Tratamiento', v: c.tratamiento },
+              { t: 'Notas', v: c.notas }, { t: 'Signos vitales', v: signos(c) }
+            ]; track f.t) { @if (f.v) { <div><dt>{{ f.t }}</dt><dd>{{ f.v }}</dd></div> } }
+          </dl>
+          @for (r of c.recetas; track r.id) {
+            <section>
+              <h3>Receta</h3>
+              <ul>@for (m of r.medicamentos; track $index) { <li><strong>{{ m.medicamento }}</strong><span class="sub">{{ detalle(m.dosis, m.frecuencia, m.duracion, m.indicaciones) }}</span></li> }</ul>
+              @if (r.indicaciones_generales) { <p>{{ r.indicaciones_generales }}</p> }
+            </section>
+          }
+          @for (o of c.ordenes; track o.id) {
+            <section>
+              <h3>Laboratorio <span class="sub">({{ o.estado }})</span></h3>
+              <ul>@for (x of o.examenes; track $index) { <li><strong>{{ x.nombre_examen }}</strong><span class="sub">{{ x.resultado ? detalle(x.resultado + (x.unidad ? ' ' + x.unidad : ''), x.valor_referencia && 'Referencia: ' + x.valor_referencia) : 'Sin resultado' }}</span></li> }</ul>
+              @if (o.observaciones) { <p>{{ o.observaciones }}</p> }
+            </section>
+          }
+        </div>
+      </details>
+    } @empty { <p class="sub">Todavía no has registrado consultas con este paciente.</p> }
+  }
+</dialog>
