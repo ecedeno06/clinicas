@@ -28,7 +28,10 @@ export interface BloqueSemana {
   sucursal_id: string;
 }
 
-export interface CitaMovida { cita: Cita; fecha: string; hora_inicio: string; hora_fin: string; }
+// doctor_id / sucursal_id solo si la cita pasa a otro doctor (y a otra sucursal).
+export interface CitaMovida { cita: Cita; fecha: string; hora_inicio: string; hora_fin: string; doctor_id?: string; sucursal_id?: string; }
+
+interface Hueco { inicio: number; doctor_id: string; sucursal_id?: string; }
 
 const NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -55,6 +58,10 @@ export class CalendarioSemanaComponent implements OnChanges {
   // sucursal, no con el de todos los que estan a la vista.
   @Input() puedeMover = false;
   @Input() horarios: BloqueClinica[] | null = null;
+  // Los doctores a la vista: el tooltip de cada celda dice cuales atienden ahi, y
+  // con puedeCambiarDoctor una cita puede caer en el hueco de otro de ellos.
+  @Input() doctores: { id: string; nombre: string }[] = [];
+  @Input() puedeCambiarDoctor = false;
   @Output() citaMovida = new EventEmitter<CitaMovida>();
   // Avisa al padre que hay una cita en el aire, para que sus flechas cambien de semana.
   @Output() arrastrando = new EventEmitter<boolean>();
@@ -132,7 +139,7 @@ export class CalendarioSemanaComponent implements OnChanges {
   // ---------- Arrastrar una cita ----------
   arrastrada = signal<Cita | null>(null);
   // Celda bajo el cursor ('fecha|minutos') y la hora que tomaria ahi.
-  destino = signal<{ celda: string; inicio: number } | null>(null);
+  destino = signal<{ celda: string; hueco: Hueco } | null>(null);
 
   // Solo lo que esta por suceder; la fecha de una cita de campana la fija la campana.
   esMovible(c: Cita): boolean {
@@ -165,13 +172,68 @@ export class CalendarioSemanaComponent implements OnChanges {
     return !!this.bloques && this.huecoLibre(fecha, minutos) !== null && !this.citasEn(fecha, minutos).length;
   }
 
-  // Hora en que la cita arrastrada cabe en esa celda, o null. Sobre la mitad de
-  // abajo se prefiere la media hora.
-  huecoPara(fecha: string, minutos: number, abajo = false): number | null {
+  // Hora (y doctor) en que la cita arrastrada cabe en esa celda, o null. Sobre la
+  // mitad de abajo se prefiere la media hora. Primero con su doctor; si no cabe y
+  // se puede, con otro de los que estan a la vista y tienen ahi espacio.
+  huecoPara(fecha: string, minutos: number, abajo = false): Hueco | null {
     const c = this.arrastrada();
     if (!c) return null;
     const duracion = minutosDesdeMedianoche(c.hora_fin) - minutosDesdeMedianoche(c.hora_inicio);
-    return (abajo ? [30, 0, 45, 15] : [0, 30, 15, 45]).map((m) => minutos + m).find((m) => this.cabe(c, fecha, m, m + duracion)) ?? null;
+    const inicios = (abajo ? [30, 0, 45, 15] : [0, 30, 15, 45]).map((m) => minutos + m);
+    const propio = inicios.find((m) => this.cabe(c, fecha, m, m + duracion));
+    if (propio !== undefined) return { inicio: propio, doctor_id: c.doctor_id };
+    if (!this.puedeCambiarDoctor || !this.movibleAOtroDoctor(c)) return null;
+    for (const inicio of inicios) {
+      for (const d of this.doctores) {
+        if (d.id === c.doctor_id) continue;
+        const sucursal = this.huecoDeOtro(d.id, fecha, inicio, inicio + duracion, c.id);
+        if (sucursal) return { inicio, doctor_id: d.id, sucursal_id: sucursal };
+      }
+    }
+    return null;
+  }
+
+  // Lo ya registrado en la cita (historia, receta, laboratorio) es de su doctor,
+  // y la de una campana la fija la campana.
+  private movibleAOtroDoctor(c: Cita): boolean {
+    return !c.campana_id && !c.tiene_historia && !c.tiene_receta && !c.tiene_laboratorio;
+  }
+
+  // Sucursal del bloque de ese doctor donde cabe [inicio, fin) sin choques, o null.
+  private huecoDeOtro(doctorId: string, fecha: string, inicio: number, fin: number, excluir?: string): string | null {
+    if (fin > 24 * 60 || yaPaso(fecha, minutosAHora(inicio)) || this.ocupado(doctorId, fecha, inicio, fin, excluir)) return null;
+    return this.bloquesDoctor(doctorId, fecha).find((b) => b.inicio <= inicio && fin <= b.fin)?.sucursal_id ?? null;
+  }
+
+  private bloquesDoctor(doctorId: string, fecha: string): { inicio: number; fin: number; sucursal_id: string }[] {
+    const dia = this.diaSemana(fecha);
+    return (this.horarios ?? [])
+      .filter((h) => h.doctor_id === doctorId && h.dia_semana === dia && h.hora_inicio && h.hora_fin && h.sucursal_id)
+      .map((h) => ({ inicio: minutosDesdeMedianoche(h.hora_inicio!), fin: minutosDesdeMedianoche(h.hora_fin!), sucursal_id: h.sucursal_id! }));
+  }
+
+  private ocupado(doctorId: string, fecha: string, inicio: number, fin: number, excluir?: string): boolean {
+    return this.citas.some((o) => o.id !== excluir && o.doctor_id === doctorId && o.estado !== 'cancelada'
+      && o.fecha.substring(0, 10) === fecha && minutosDesdeMedianoche(o.hora_inicio) < fin && minutosDesdeMedianoche(o.hora_fin) > inicio);
+  }
+
+  // Tooltip de la celda: que doctores atienden en esa hora y si les queda espacio.
+  tooltip(fecha: string, minutos: number): string {
+    if (yaPaso(fecha, minutosAHora(minutos + 30))) return 'Esta hora ya pasó';
+    const lineas = this.doctores.flatMap((d) => {
+      const bloques = this.bloquesDoctor(d.id, fecha).filter((b) => b.inicio < minutos + 60 && b.fin > minutos);
+      if (!bloques.length) return [];
+      const libre = [0, 15, 30, 45].map((m) => minutos + m)
+        .some((i) => bloques.some((b) => b.inicio <= i && i + 30 <= b.fin) && !yaPaso(fecha, minutosAHora(i)) && !this.ocupado(d.id, fecha, i, i + 30));
+      return [`${d.nombre}: ${libre ? 'tiene espacio' : 'sin espacio'}`];
+    });
+    return lineas.length ? `Atienden a esta hora:\n${lineas.join('\n')}` : 'Fuera del horario de atención';
+  }
+
+  // Texto de la pildora donde caeria: la hora, y el doctor si es otro.
+  textoDestino(h: Hueco): string {
+    const hora = formatoAmPm(minutosAHora(h.inicio));
+    return h.doctor_id === this.arrastrada()?.doctor_id ? hora : `${hora} · ${this.doctores.find((d) => d.id === h.doctor_id)?.nombre ?? 'otro doctor'}`;
   }
 
   private cabe(c: Cita, fecha: string, inicio: number, fin: number): boolean {
@@ -188,22 +250,29 @@ export class CalendarioSemanaComponent implements OnChanges {
   alPasarSobre(fecha: string, minutos: number, ev: DragEvent): void {
     if (!this.arrastrada()) return;
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const inicio = this.huecoPara(fecha, minutos, ev.clientY > r.top + r.height / 2);
-    if (inicio === null) { this.destino.set(null); return; }
+    const hueco = this.huecoPara(fecha, minutos, ev.clientY > r.top + r.height / 2);
+    if (hueco === null) { this.destino.set(null); return; }
     ev.preventDefault(); // sin esto el navegador no deja soltar
     const celda = `${fecha}|${minutos}`;
-    if (this.destino()?.celda !== celda || this.destino()?.inicio !== inicio) this.destino.set({ celda, inicio });
+    const d = this.destino();
+    if (d?.celda !== celda || d.hueco.inicio !== hueco.inicio || d.hueco.doctor_id !== hueco.doctor_id) this.destino.set({ celda, hueco });
   }
 
   alSoltar(fecha: string, ev: DragEvent): void {
     ev.preventDefault();
     const cita = this.arrastrada();
-    const inicio = this.destino()?.inicio;
+    const hueco = this.destino()?.hueco;
     this.alTerminar();
-    if (!cita || inicio === undefined) return;
+    if (!cita || !hueco) return;
+    const { inicio } = hueco;
     const antes = minutosDesdeMedianoche(cita.hora_inicio);
-    if (fecha === cita.fecha.substring(0, 10) && inicio === antes) return;
-    this.citaMovida.emit({ cita, fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + minutosDesdeMedianoche(cita.hora_fin) - antes) });
+    const otroDoctor = hueco.doctor_id !== cita.doctor_id;
+    if (!otroDoctor && fecha === cita.fecha.substring(0, 10) && inicio === antes) return;
+    this.citaMovida.emit({
+      cita, fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + minutosDesdeMedianoche(cita.hora_fin) - antes),
+      ...(otroDoctor ? { doctor_id: hueco.doctor_id } : {}),
+      ...(otroDoctor && hueco.sucursal_id && hueco.sucursal_id !== cita.sucursal_id ? { sucursal_id: hueco.sucursal_id } : {}),
+    });
   }
 
   private diaSemana(fecha: string): number {

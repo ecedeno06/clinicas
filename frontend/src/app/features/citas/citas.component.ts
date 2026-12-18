@@ -826,6 +826,17 @@ export class CitasComponent implements OnInit {
   async moverEnDia(ev: { cita: Cita; hora_inicio: string; hora_fin: string; doctor_id?: string; sucursal_id?: string }): Promise<void> {
     if (!ev.doctor_id) return this.moverCita(ev);
     const nuevo = this.doctores().find((d) => d.id === ev.doctor_id);
+    const avisos = this.avisosOtroDoctor(ev);
+    if (await this.confirm.confirmar({
+      titulo: `¿Pasar la cita de ${ev.cita.paciente_nombre} a otro doctor?`,
+      mensaje: `Antes: ${ev.cita.doctor_nombre} · ${formatoAmPm(ev.cita.hora_inicio)}\nAhora: ${nuevo?.nombre || 'Otro doctor'} · ${formatoAmPm(ev.hora_inicio)}${avisos.length ? '\n\n' + avisos.join('\n') : ''}\n\nAl paciente se le avisa del cambio.`,
+      aceptar: 'Pasar cita',
+    })) this.moverCita(ev);
+  }
+
+  // Lo que cambia ademas del doctor: la especialidad (si el nuevo no la tiene) y la sucursal.
+  private avisosOtroDoctor(ev: { cita: Cita; doctor_id?: string; sucursal_id?: string }): string[] {
+    const nuevo = this.doctores().find((d) => d.id === ev.doctor_id);
     const avisos: string[] = [];
     if (ev.cita.especialidad_id && nuevo?.especialidades && !nuevo.especialidades.some((e) => e.especialidad_id === ev.cita.especialidad_id)) {
       avisos.push(`${nuevo.nombre} no tiene ${ev.cita.especialidad_nombre || 'la especialidad de la cita'}: la cita quedará sin especialidad.`);
@@ -834,20 +845,20 @@ export class CitasComponent implements OnInit {
       const suc = this.sucursales().find((s) => s.id === ev.sucursal_id)?.nombre || 'otra sucursal';
       avisos.push(`A esa hora ${nuevo?.nombre || 'ese doctor'} atiende en ${suc}: la cita pasa a esa sucursal.`);
     }
-    if (await this.confirm.confirmar({
-      titulo: `¿Pasar la cita de ${ev.cita.paciente_nombre} a otro doctor?`,
-      mensaje: `Antes: ${ev.cita.doctor_nombre} · ${formatoAmPm(ev.cita.hora_inicio)}\nAhora: ${nuevo?.nombre || 'Otro doctor'} · ${formatoAmPm(ev.hora_inicio)}${avisos.length ? '\n\n' + avisos.join('\n') : ''}\n\nAl paciente se le avisa del cambio.`,
-      aceptar: 'Pasar cita',
-    })) this.moverCita(ev);
+    return avisos;
   }
 
   // Desde la vista Semana puede cambiar de dia: se confirma antes, porque el paciente
   // cuenta con la fecha anterior.
   async moverCitaDeDia(ev: CitaMovida): Promise<void> {
+    const nuevo = ev.doctor_id ? this.doctores().find((d) => d.id === ev.doctor_id) : null;
+    const avisos = ev.doctor_id ? this.avisosOtroDoctor(ev) : [];
     if (await this.confirm.confirmar({
-      titulo: `¿Mover la cita de ${ev.cita.paciente_nombre}?`,
-      mensaje: `Antes: ${this.fechaLarga(ev.cita.fecha, ev.cita.hora_inicio)}\nAhora: ${this.fechaLarga(ev.fecha, ev.hora_inicio)}\n\nAl paciente se le avisa de la nueva fecha.`,
-      aceptar: 'Mover cita',
+      titulo: ev.doctor_id ? `¿Pasar la cita de ${ev.cita.paciente_nombre} a otro doctor?` : `¿Mover la cita de ${ev.cita.paciente_nombre}?`,
+      mensaje: ev.doctor_id
+        ? `Antes: ${ev.cita.doctor_nombre} · ${this.fechaLarga(ev.cita.fecha, ev.cita.hora_inicio)}\nAhora: ${nuevo?.nombre || 'Otro doctor'} · ${this.fechaLarga(ev.fecha, ev.hora_inicio)}${avisos.length ? '\n\n' + avisos.join('\n') : ''}\n\nAl paciente se le avisa del cambio.`
+        : `Antes: ${this.fechaLarga(ev.cita.fecha, ev.cita.hora_inicio)}\nAhora: ${this.fechaLarga(ev.fecha, ev.hora_inicio)}\n\nAl paciente se le avisa de la nueva fecha.`,
+      aceptar: ev.doctor_id ? 'Pasar cita' : 'Mover cita',
     })) this.moverCita(ev);
   }
 

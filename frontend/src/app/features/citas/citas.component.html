@@ -190,6 +190,8 @@
             [bloques]="bloquesSemana()"
             [horarios]="horariosClinica()"
             [puedeMover]="auth.puede('citas.editar')"
+            [doctores]="doctoresVisiblesCalendario()"
+            [puedeCambiarDoctor]="puedeCambiarDoctor()"
             (citaMovida)="moverCitaDeDia($event)"
             (arrastrando)="alArrastrarEnSemana($event)"
             (citaClick)="abrirPopover($event.cita, $event.origen)"
