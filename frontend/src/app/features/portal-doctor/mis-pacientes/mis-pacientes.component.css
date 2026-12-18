@@ -1,4 +1,5 @@
-.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.arriba { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-bottom: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; text-align: left; font: inherit; background: var(--white); color: var(--slate-500); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
 .kpi span { font-size: 12px; font-weight: 600; }
 .kpi strong { font-family: var(--font-display); font-size: 24px; font-weight: 600; color: var(--slate-950); font-variant-numeric: tabular-nums; }
@@ -7,12 +8,44 @@ button.kpi:hover:enabled, .kpi[aria-pressed='true'] { border-color: var(--teal-5
 .kpi[aria-pressed='true'] { background: var(--tint-teal-bg); }
 .kpi:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; }
 
-.filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 12px; padding: 14px 16px; background: var(--white); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
-.filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 180px; font-size: 12px; font-weight: 600; color: var(--slate-500); }
+.filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px 16px; background: var(--white); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 150px; font-size: 12px; font-weight: 600; color: var(--slate-500); }
 .filtros .buscar { flex: 1; max-width: 420px; }
 .filtros .input { font-size: 13px; font-weight: 400; }
 
-.tabla { border-radius: 16px; }
+.tabla { border-radius: 16px; max-height: max(320px, calc(100vh - 470px)); overflow-y: auto; }
+
+/* Graficos: pulsar una barra filtra la lista (mismo estilo que los indicadores de Citas). */
+.graficos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tarjeta { min-width: 0; padding: 12px 10px 8px; background: var(--white); border: 1px solid var(--slate-100); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.tarjeta h2 { margin: 0 0 6px; padding: 0 6px; font-size: 13px; }
+.tarjeta ul { list-style: none; margin: 0; padding: 0; }
+.fila { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--slate-900); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fila:hover:enabled { background: var(--slate-100); }
+.fila:disabled { cursor: default; color: var(--slate-500); }
+.fila[aria-pressed='true'] { background: var(--tint-teal-bg); font-weight: 600; }
+.fila:focus-visible, .chip:focus-visible, .pastilla-cumple:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 1px; }
+.nom { flex: 0 0 64px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nom.ancha { flex-basis: 120px; }
+.cumples .nom { flex: 1; }
+.pista { flex: 1; min-width: 30px; height: 10px; }
+.barra { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--teal-600); }
+.barra.sin-dato { background: var(--slate-300); }
+.val { min-width: 22px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; padding: 0 6px; }
+.chip { padding: 3px 10px; border: 1px solid var(--slate-300); border-radius: 999px; background: transparent; color: var(--slate-900); font: inherit; font-size: 12px; cursor: pointer; }
+.chip:hover:enabled { border-color: var(--teal-500); }
+.chip:disabled { cursor: default; color: var(--slate-500); border-style: dashed; }
+.chip[aria-pressed='true'] { background: var(--tint-teal-bg); border-color: var(--teal-500); }
+.cumples { max-height: 84px; overflow-y: auto; }
+.dia { flex: 0 0 34px; padding: 1px 0; border-radius: 6px; text-align: center; font-size: 12px; font-weight: 600; background: var(--slate-100); color: var(--slate-900); }
+.dia.hoy { background: var(--tint-amber-bg); color: var(--text-on-tint-amber); }
+.vacio { padding: 2px 6px; font-size: 13px; color: var(--slate-500); }
+
+.pastilla-cumple { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; vertical-align: 1px; border: 1px solid var(--slate-300); border-radius: 999px; background: transparent; color: var(--slate-700, var(--slate-900)); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.pastilla-cumple.hoy { background: var(--tint-amber-bg); border-color: transparent; color: var(--text-on-tint-amber); }
+.pastilla-cumple:hover { border-color: var(--teal-500); }
+.pastilla-cumple[aria-pressed='true'] { border-color: var(--teal-500); }
 .paciente { display: flex; align-items: center; gap: 10px; min-width: 180px; }
 .paciente strong { font-weight: 600; }
 .avatar { display: grid; place-items: center; flex: 0 0 34px; height: 34px; overflow: hidden; border-radius: 50%; background: var(--slate-100); color: var(--slate-900); font-size: 12px; font-weight: 600; }
@@ -23,4 +56,5 @@ button.kpi:hover:enabled, .kpi[aria-pressed='true'] { border-color: var(--teal-5
 .clinicas .badge { text-transform: none; white-space: nowrap; }
 .nota { margin: 10px 0 0; }
 .aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-left: 4px solid #d97706; }
-@media (max-width: 640px) { .kpi { padding: 10px 12px; } .filtros label { min-width: 100%; } }
+@media (max-width: 1180px) { .arriba { grid-template-columns: minmax(0, 1fr); } .graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .kpi { padding: 10px 12px; } .filtros label { min-width: 100%; } .graficos { grid-template-columns: minmax(0, 1fr); } .tabla { max-height: none; } }

@@ -426,6 +426,8 @@ export interface MiPaciente {
   acepta_whatsapp: boolean;
   foto: string | null;
   edad: number | null;
+  cumple: string | null; // MM-DD
+  sexo: 'M' | 'F' | 'Otro' | null;
   clinicas: { empresa_id: string; empresa_nombre: string; atendidas: number; ultima: string | null; proxima: string | null }[];
 }
 

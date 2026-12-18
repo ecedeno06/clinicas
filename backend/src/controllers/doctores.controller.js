@@ -663,6 +663,7 @@ async function misPacientes(req, res, next) {
        )
        select p.id, p.nombre, p.identificacion, p.telefono, p.acepta_whatsapp, p.foto,
               date_part('year', age(p.fecha_nacimiento))::int as edad,
+              to_char(p.fecha_nacimiento, 'MM-DD') as cumple, p.sexo,
               json_agg(json_build_object(
                 'empresa_id', pc.empresa_id, 'empresa_nombre', pc.empresa_nombre, 'atendidas', pc.atendidas,
                 'ultima', to_char(pc.ultima, 'YYYY-MM-DD"T"HH24:MI'), 'proxima', to_char(pc.proxima, 'YYYY-MM-DD"T"HH24:MI')

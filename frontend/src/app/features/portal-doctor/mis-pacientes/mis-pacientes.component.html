@@ -8,12 +8,12 @@
 @if (error()) {
   <div class="card aviso" role="alert">{{ error() }} <button type="button" class="btn btn-outline btn-sm" (click)="cargar()">Reintentar</button></div>
 } @else if (pacientes()) {
+  <div class="arriba">
   <div class="kpis">
     <button type="button" class="kpi" (click)="limpiar()" title="Ver todos"><span>Pacientes</span><strong>{{ total() }}</strong></button>
     <button type="button" class="kpi" [attr.aria-pressed]="soloProxima()" [disabled]="!conProxima() && !soloProxima()" (click)="soloProxima.set(!soloProxima())" title="Ver solo los que tienen una cita próxima"><span>Con próxima cita</span><strong>{{ conProxima() }}</strong></button>
     <div class="kpi"><span>Clínicas</span><strong>{{ clinicas().length }}</strong></div>
   </div>
-
   <div class="filtros">
     <label class="buscar">Buscar<input class="input" type="search" placeholder="Nombre, cédula o teléfono" [ngModel]="buscar()" (ngModelChange)="buscar.set($event)" /></label>
     @if (clinicas().length > 1) {
@@ -26,8 +26,75 @@
     }
     <button type="button" class="btn btn-outline" [disabled]="!hayFiltros()" (click)="limpiar()">Limpiar</button>
   </div>
+  </div>
 
-  <div class="table-wrap table-wrap-scroll-viewport tabla" style="--table-scroll-offset: 330px;">
+  <section class="graficos" aria-label="Gráficos de tus pacientes. Pulsa una barra para filtrar la lista.">
+  <div class="tarjeta">
+    <h2>Por edad</h2>
+    <ul>
+      @for (g of porEdad(); track g.id) {
+        <li>
+          <button type="button" class="fila" [title]="g.detalle" [attr.aria-label]="g.detalle" [attr.aria-pressed]="edad() === g.id"
+            [disabled]="!g.n && edad() !== g.id" (click)="alternar(edad, g.id)">
+            <span class="nom">{{ g.nombre }}</span>
+            <span class="pista"><span class="barra" [class.sin-dato]="g.id === 'sin' || g.id === 'nunca'" [style.width.%]="g.pct"></span></span>
+            <span class="val">{{ g.n }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+  <div class="tarjeta">
+    <h2>Por sexo</h2>
+    <ul>
+      @for (g of porSexo(); track g.id) {
+        <li>
+          <button type="button" class="fila" [title]="g.detalle" [attr.aria-label]="g.detalle" [attr.aria-pressed]="sexo() === g.id"
+            [disabled]="!g.n && sexo() !== g.id" (click)="alternar(sexo, g.id)">
+            <span class="nom">{{ g.nombre }}</span>
+            <span class="pista"><span class="barra" [class.sin-dato]="g.id === 'sin' || g.id === 'nunca'" [style.width.%]="g.pct"></span></span>
+            <span class="val">{{ g.n }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+  <div class="tarjeta">
+    <h2>Última atención</h2>
+    <ul>
+      @for (g of porAtencion(); track g.id) {
+        <li>
+          <button type="button" class="fila" [title]="g.detalle" [attr.aria-label]="g.detalle" [attr.aria-pressed]="atencion() === g.id"
+            [disabled]="!g.n && atencion() !== g.id" (click)="alternar(atencion, g.id)">
+            <span class="nom ancha">{{ g.nombre }}</span>
+            <span class="pista"><span class="barra" [class.sin-dato]="g.id === 'sin' || g.id === 'nunca'" [style.width.%]="g.pct"></span></span>
+            <span class="val">{{ g.n }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+  <div class="tarjeta">
+    <h2>Cumpleaños</h2>
+    <div class="chips">
+      <button type="button" class="chip" [attr.aria-pressed]="cumple() === 'hoy'" [disabled]="!cumplenHoy() && cumple() !== 'hoy'" (click)="alternar(cumple, 'hoy')">Hoy <strong>{{ cumplenHoy() }}</strong></button>
+      <button type="button" class="chip" [attr.aria-pressed]="cumple() === 'mes'" [disabled]="!cumpleaneros().length && cumple() !== 'mes'" (click)="alternar(cumple, 'mes')">En {{ mes() }} <strong>{{ cumpleaneros().length }}</strong></button>
+    </div>
+    <ul class="cumples">
+      @for (c of cumpleaneros(); track c.id) {
+        <li>
+          <button type="button" class="fila" [attr.aria-label]="'Buscar a ' + c.nombre + ', cumple el ' + c.dia + ' de ' + mes()" (click)="buscar.set(c.nombre)">
+            <span class="dia" [class.hoy]="c.hoy">{{ c.hoy ? 'Hoy' : c.dia }}</span>
+            <span class="nom">{{ c.nombre }}</span>
+          </button>
+        </li>
+      } @empty { <li class="vacio">Nadie cumple años en {{ mes() }}.</li> }
+    </ul>
+  </div>
+  </section>
+
+
+  <div class="table-wrap table-wrap-scroll-viewport tabla" >
     <table class="data-table">
       <thead><tr><th>Paciente</th><th>Teléfono</th><th>Clínicas</th><th>Última atención</th><th>Próxima cita</th><th></th></tr></thead>
       <tbody>
@@ -36,7 +103,7 @@
             <td>
               <div class="paciente">
                 <span class="avatar" aria-hidden="true">@if (p.foto) { <img [src]="p.foto" alt="" /> } @else { {{ iniciales(p.nombre) }} }</span>
-                <div><strong>{{ p.nombre }}</strong><div class="sub">@if (p.edad !== null) { {{ p.edad }} {{ p.edad === 1 ? 'año' : 'años' }} } @if (p.identificacion) { &middot; {{ p.identificacion }} }</div></div>
+                <div><strong>{{ p.nombre }}</strong>@if (cumpleEsteMes(p)) { <button type="button" class="pastilla-cumple" [class.hoy]="cumpleHoy(p)" [attr.aria-pressed]="cumple() !== ''" [title]="cumpleHoy(p) ? 'Cumple años hoy. Pulsa para ver quién más cumple hoy' : 'Cumple años este mes. Pulsa para ver quién más cumple en ' + mes()" (click)="verCumple(p)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/></svg>{{ cumpleHoy(p) ? 'Hoy' : (+p.cumple!.substring(3)) + ' ' + mes().substring(0, 3) }}</button> }<div class="sub">@if (p.edad !== null) { {{ p.edad }} {{ p.edad === 1 ? 'año' : 'años' }} } @if (p.identificacion) { &middot; {{ p.identificacion }} }</div></div>
               </div>
             </td>
             <td>@if (p.telefono) { {{ p.telefono }} @if (p.acepta_whatsapp) { <div class="sub"><a [href]="whatsapp(p)" target="_blank" rel="noopener">WhatsApp</a></div> } } @else { - }</td>
