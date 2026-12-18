@@ -11,7 +11,8 @@ export class PacientesService {
   private base = `${environment.apiUrl}/pacientes`;
   constructor(private http: HttpClient) {}
 
-  listar(): Observable<Paciente[]> { return this.http.get<Paciente[]>(this.base); }
+  // mios: a un doctor, solo sus pacientes (los que tienen alguna cita con el).
+  listar(mios = false): Observable<Paciente[]> { return this.http.get<Paciente[]>(this.base, { params: mios ? { mios: '1' } : {} }); }
   obtener(id: string): Observable<Paciente> { return this.http.get<Paciente>(`${this.base}/${id}`); }
   crear(data: any): Observable<Paciente> { return this.http.post<Paciente>(this.base, data); }
   actualizar(id: string, data: any): Observable<Paciente> { return this.http.put<Paciente>(`${this.base}/${id}`, data); }

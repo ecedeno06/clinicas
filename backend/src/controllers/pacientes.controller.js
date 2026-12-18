@@ -140,15 +140,26 @@ function condicionAccesoHistorial(alias) {
 }
 
 // GET /api/pacientes
+// ?mios=1 (pagina Pacientes): a un doctor solo los que tienen alguna cita con el en
+// esta clinica. Sin el parametro (el buscador de Nueva cita) siguen todos, para poder
+// darle cita a alguien que todavia no es suyo.
 async function listar(req, res, next) {
   try {
+    const valores = [req.empresaId];
+    let soloDoctor = '';
+    if (req.query.mios && req.usuario.rol === 'doctor') {
+      const { rows: [doc] } = await pool.query('select id from doctores where usuario_id = $1', [req.usuario.id]);
+      if (!doc) return res.json([]);
+      valores.push(doc.id);
+      soloDoctor = 'and exists (select 1 from citas c where c.paciente_id = p.id and c.empresa_id = $1 and c.doctor_id = $2)';
+    }
     const { rows } = await pool.query(
       `select p.*, pe.activo, pe.comparte_historial_clinico, ${TIENE_ACCESO_ESTA_CLINICA}, ${SELECT_DIRECCIONES}, ${SELECT_FAMILIARES}, ${SELECT_ANTECEDENTES}
        from pacientes p
        join pacientes_empresas pe on pe.paciente_id = p.id
-       where pe.empresa_id = $1
+       where pe.empresa_id = $1 ${soloDoctor}
        order by p.nombre asc`,
-      [req.empresaId]
+      valores
     );
     res.locals.accesoFicha = rows.length ? { total: rows.length } : false;
     res.json(rows);

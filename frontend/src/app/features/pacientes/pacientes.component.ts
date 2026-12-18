@@ -251,7 +251,9 @@ export class PacientesComponent implements OnInit {
     const cumpleanos = this.route.snapshot.queryParamMap.get('cumpleanos');
     if (cumpleanos) this.filtroCumpleanos.set(cumpleanos);
   }
-  cargar(): void { this.srv.listar().subscribe((data) => this.pacientes.set(data)); }
+  // Un doctor ve aqui solo sus pacientes; recepcion y administracion, todos.
+  esDoctor(): boolean { return this.auth.usuario()?.rol === 'doctor'; }
+  cargar(): void { this.srv.listar(this.esDoctor()).subscribe((data) => this.pacientes.set(data)); }
 
   // Se incrementa cada vez que se abre el panel (nuevo o editar) para que
   // una respuesta tardia de buscarPorIdentificacion() (si el usuario cierra

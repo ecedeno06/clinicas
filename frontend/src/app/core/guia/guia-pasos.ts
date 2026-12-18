@@ -281,6 +281,17 @@ const GUIA: SeccionGuia[] = [
         ruta: '/pacientes', menu: 'Pacientes',
       },
       {
+        id: 'pacientes-doctor', roles: ['doctor'], titulo: 'Tus pacientes en la clínica', opcional: true,
+        resumen: 'En «Pacientes» ves solo los que tienen alguna cita contigo.',
+        pasos: [
+          'Un paciente aparece en tu lista en cuanto tiene una cita contigo, aunque sea futura.',
+          'Para darle cita a alguien que todavía no es tuyo, búscalo en «Nueva cita»: ahí están todos los de la clínica.',
+          'Escribe en los filtros de la tabla y pulsa «Historial» para ver sus consultas anteriores.',
+        ],
+        imagenes: [img('pacientes', 'Lista de pacientes con sus acciones.')],
+        ruta: '/pacientes', menu: 'Pacientes',
+      },
+      {
         id: 'portal', permiso: 'pacientes.acceso', roles: GESTION, titulo: 'Invita al paciente a su portal', opcional: true, hecho: 'portal',
         resumen: 'El paciente podrá ver sus citas, recetas y resultados por su cuenta.',
         pasos: [

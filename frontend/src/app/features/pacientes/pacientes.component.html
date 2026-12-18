@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>Pacientes</h1>
-    <div class="desc">Catalogo de pacientes de la clinica</div>
+    <div class="desc">{{ esDoctor() ? 'Tus pacientes en esta clínica: los que tienen alguna cita contigo' : 'Catalogo de pacientes de la clinica' }}</div>
   </div>
   @if (auth.puede('pacientes.crear')) {
     <button class="btn btn-accent" (click)="abrirNuevo()">+ Nuevo paciente</button>
