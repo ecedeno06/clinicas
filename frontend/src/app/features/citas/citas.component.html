@@ -153,13 +153,14 @@
         <div class="cal-toolbar no-print">
           <div class="cal-toolbar-nav">
             <button type="button" class="btn btn-outline btn-sm" (click)="irAHoy()">Hoy</button>
-            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" (click)="irADia(-1)">
+            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana anterior' : 'Dia anterior'" (click)="irADia(-1)" (dragenter)="flechaArrastrando(-1)" (dragover)="$event.preventDefault()" (dragleave)="flechaArrastrando(0)" (drop)="flechaArrastrando(0)" [class.flecha-arrastre]="citaEnElAire()">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
-            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" (click)="irADia(1)">
+            <button type="button" class="btn-icon" [title]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" [attr.aria-label]="modoCalendario() === 'semana' ? 'Semana siguiente' : 'Dia siguiente'" (click)="irADia(1)" (dragenter)="flechaArrastrando(1)" (dragover)="$event.preventDefault()" (dragleave)="flechaArrastrando(0)" (drop)="flechaArrastrando(0)" [class.flecha-arrastre]="citaEnElAire()">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
             </button>
             <div class="cal-toolbar-fecha">{{ fechaCalendarioLegible() }}</div>
+            @if (citaEnElAire()) { <span class="cal-aviso-arrastre">Pásala sobre las flechas para cambiar de semana</span> }
           </div>
           <div class="cal-toolbar-acciones">
             <div class="vista-toggle">
@@ -190,6 +191,7 @@
             [horarios]="horariosClinica()"
             [puedeMover]="auth.puede('citas.editar')"
             (citaMovida)="moverCitaDeDia($event)"
+            (arrastrando)="alArrastrarEnSemana($event)"
             (citaClick)="abrirPopover($event.cita, $event.origen)"
             (celdaClick)="abrirNuevoDesdeSemana($event)"
           ></app-calendario-semana>

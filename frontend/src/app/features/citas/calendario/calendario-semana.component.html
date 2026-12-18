@@ -20,7 +20,7 @@
         @let destinoAqui = destino()?.celda === d.fecha + '|' + h;
         @let cerrada = huecoLibre(d.fecha, h) === null;
         <div class="sem-celda" [class.sem-hoy]="d.fecha === hoy" [class.sem-pasado]="cerrada" [attr.title]="cerrada ? motivoCerrada(d.fecha, h) : null" 
-          [class.sem-no-cabe]="arrastrada() && huecoPara(d.fecha, h) === null" [class.sem-destino]="destinoAqui"
+          [class.sem-no-cabe]="arrastrada() && huecoPara(d.fecha, h) === null" [class.sem-destino]="destinoAqui" [class.sem-libre]="libre(d.fecha, h)"
           (click)="clicCelda(d.fecha, h)" (dragover)="alPasarSobre(d.fecha, h, $event)" (drop)="alSoltar(d.fecha, $event)">
           @if (destinoAqui) { <span class="sem-destino-hora">{{ formatoAmPm(minutosAHora(destino()!.inicio)) }}</span> }
           @for (c of citasEn(d.fecha, h); track c.id) {

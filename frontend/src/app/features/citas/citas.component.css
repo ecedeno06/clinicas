@@ -177,9 +177,18 @@
   margin-bottom: 16px;
 }
 .cal-toolbar-nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* Mientras se arrastra una cita en la vista Semana, las flechas cambian de semana. */
+.btn-icon.flecha-arrastre { box-shadow: 0 0 0 2px var(--teal-500); color: var(--text-on-tint-teal); background: var(--tint-teal-bg); }
+/* Sin esto, pasar por el icono dispara dragleave y reinicia la espera. */
+.cal-toolbar-nav .btn-icon svg { pointer-events: none; }
+.cal-aviso-arrastre {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; white-space: nowrap; pointer-events: none;
+  padding: 3px 10px; border-radius: 999px; background: var(--teal-500); color: #06281f; font-size: 12px; font-weight: 600;
 }
 .cal-toolbar-fecha {
   font-weight: 700;

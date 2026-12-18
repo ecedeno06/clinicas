@@ -667,6 +667,23 @@ export class CitasComponent implements OnInit {
     this.calendarioDia?.scrollAHoraActual();
   }
 
+  // Arrastrando una cita en la vista Semana: dejarla sobre una flecha cambia de
+  // semana (y sigue cambiando mientras siga ahi), para soltarla en otra.
+  citaEnElAire = signal(false);
+  private flechaTimer: ReturnType<typeof setTimeout> | null = null;
+
+  alArrastrarEnSemana(activo: boolean): void {
+    this.citaEnElAire.set(activo);
+    if (!activo) this.flechaArrastrando(0);
+  }
+
+  flechaArrastrando(delta: number): void {
+    if (this.flechaTimer) { clearTimeout(this.flechaTimer); this.flechaTimer = null; }
+    if (!delta || !this.citaEnElAire()) return;
+    const pasar = () => { this.irADia(delta); this.flechaTimer = setTimeout(pasar, 1000); };
+    this.flechaTimer = setTimeout(pasar, 600);
+  }
+
   irADia(delta: number): void {
     const [anio, mes, dia] = this.fechaCalendario().split('-').map(Number);
     const paso = this.modoCalendario() === 'semana' ? 7 : 1;

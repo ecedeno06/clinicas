@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, signal } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Cita } from '../../../core/models/models';
 import { BloqueClinica } from '../../../core/services/doctores.service';
@@ -56,6 +56,8 @@ export class CalendarioSemanaComponent implements OnChanges {
   @Input() puedeMover = false;
   @Input() horarios: BloqueClinica[] | null = null;
   @Output() citaMovida = new EventEmitter<CitaMovida>();
+  // Avisa al padre que hay una cita en el aire, para que sus flechas cambien de semana.
+  @Output() arrastrando = new EventEmitter<boolean>();
   @Output() citaClick = new EventEmitter<{ cita: Cita; origen: HTMLElement }>();
   @Output() celdaClick = new EventEmitter<CeldaSemanaClick>();
 
@@ -140,13 +142,27 @@ export class CalendarioSemanaComponent implements OnChanges {
   alArrastrar(c: Cita, ev: DragEvent): void {
     if (!this.esMovible(c)) { ev.preventDefault(); return; }
     this.arrastrada.set(c);
+    this.arrastrando.emit(true);
     ev.dataTransfer?.setData('text/plain', c.id);
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
   }
 
   alTerminar(): void {
+    if (this.arrastrada()) this.arrastrando.emit(false);
     this.arrastrada.set(null);
     this.destino.set(null);
+  }
+
+  // Si se cambio de semana arrastrando, la tarjeta de origen ya no esta y su dragend
+  // no llega. Mientras se arrastra no hay mousemove: el primero marca que termino.
+  @HostListener('document:mousemove')
+  alMoverRaton(): void {
+    if (this.arrastrada()) this.alTerminar();
+  }
+
+  // Hora que se puede agendar y sin citas: se pinta de verde. Sin horario, nada.
+  libre(fecha: string, minutos: number): boolean {
+    return !!this.bloques && this.huecoLibre(fecha, minutos) !== null && !this.citasEn(fecha, minutos).length;
   }
 
   // Hora en que la cita arrastrada cabe en esa celda, o null. Sobre la mitad de

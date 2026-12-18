@@ -47,6 +47,9 @@
 /* Al arrastrar una cita: se apaga donde no cabe y se marca donde caeria. */
 .sem-celda { position: relative; transition: opacity 120ms ease-out; }
 .sem-celda.sem-no-cabe { opacity: 0.35; }
+/* Horas libres: el mismo verde palido (#73CC80) de la vista Dia. */
+.sem-celda.sem-libre { background: rgba(115, 204, 128, 0.2); }
+:host-context([data-theme='dark']) .sem-celda.sem-libre { background: rgba(115, 204, 128, 0.17); }
 .sem-celda.sem-destino { background: var(--tint-teal-bg); box-shadow: inset 0 0 0 2px var(--teal-500); }
 .sem-destino-hora {
   position: absolute; top: 4px; right: 4px; z-index: 1; padding: 2px 8px; border-radius: 999px;
