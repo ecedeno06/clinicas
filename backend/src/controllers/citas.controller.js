@@ -62,9 +62,13 @@ async function enviarCorreoConfirmacionCita(info, antes = null) {
   if (!info.paciente_email) return;
   const web = process.env.CORS_ORIGIN || 'http://localhost:4201';
 
+  // antes.doctor_anterior: la cita paso a otro doctor (con o sin otra hora).
+  const otroDoctor = antes?.doctor_anterior;
+  const otraHora = !!antes && (antes.cambio_horario ?? true);
+  const cambio = otroDoctor ? (otraHora ? 'de doctor y de fecha u hora' : 'de doctor') : 'de fecha u hora';
   const lineas = [
     antes
-      ? `Hola ${info.paciente_nombre}, tu cita en ${info.empresa_nombre} cambió de fecha u hora. Estos son los nuevos datos:`
+      ? `Hola ${info.paciente_nombre}, tu cita en ${info.empresa_nombre} cambió ${cambio}. Estos son los nuevos datos:`
       : `Hola ${info.paciente_nombre}, te confirmamos los datos de tu cita en ${info.empresa_nombre}:`,
     '',
     `Fecha: ${formatearFechaLarga(info.fecha)}`,
@@ -76,7 +80,8 @@ async function enviarCorreoConfirmacionCita(info, antes = null) {
       ? `Visita a domicilio: el doctor va a donde estás.${info.enlace_visita ? ` Confirma el lugar y mira ese día por dónde viene, con tu fecha de nacimiento: ${web}/m/${info.enlace_visita}` : ''}`
       : `Sucursal: ${info.sucursal_nombre}${info.sucursal_direccion ? ' - ' + info.sucursal_direccion : ''}`,
   ];
-  if (antes) lineas.push(`Antes era: ${formatearFechaLarga(antes.fecha)}, ${formatoAmPm(antes.hora_inicio)} (esa hora ya no es válida)`);
+  if (otraHora) lineas.push(`Antes era: ${formatearFechaLarga(antes.fecha)}, ${formatoAmPm(antes.hora_inicio)} (esa hora ya no es válida)`);
+  if (otroDoctor) lineas.push(`Antes era con: ${otroDoctor}`);
   if (info.sucursal_telefono) {
     lineas.push(`Telefono: ${info.sucursal_telefono}${info.sucursal_acepta_whatsapp ? ' (WhatsApp)' : ''}`);
   }
@@ -86,7 +91,7 @@ async function enviarCorreoConfirmacionCita(info, antes = null) {
   const texto = lineas.join('\n');
   const html = lineas.map((l) => (l ? `<p>${l}</p>` : '')).join('');
 
-  await enviarCorreo({ destinatario: info.paciente_email, asunto: `${antes ? 'Nueva fecha de tu cita' : 'Confirmacion de tu cita'} - ${info.empresa_nombre}`, texto, html });
+  await enviarCorreo({ destinatario: info.paciente_email, asunto: `${!antes ? 'Confirmacion de tu cita' : otraHora ? 'Nueva fecha de tu cita' : 'Cambio de doctor en tu cita'} - ${info.empresa_nombre}`, texto, html });
 }
 
 // GET /api/citas?doctor_id=&paciente_id=&estado=&desde=&hasta=&sucursal_id=&campana_id=
@@ -412,7 +417,7 @@ async function crear(req, res, next) {
 // PUT /api/citas/:id
 async function actualizar(req, res, next) {
   try {
-    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual, visita } = req.body;
+    const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual, visita, doctor_id } = req.body;
 
     const actual = await pool.query('select * from citas where id = $1 and empresa_id = $2', [req.params.id, req.empresaId]);
     if (!actual.rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
@@ -426,6 +431,30 @@ async function actualizar(req, res, next) {
         return res.status(403).json({ mensaje: 'Solo puedes editar tus propias citas.' });
       }
     }
+
+    // Pasar la cita a otro doctor: solo recepcion/administracion, y solo una cita que
+    // todavia no se atiende. Lo que ya se registro en ella (historia, receta,
+    // laboratorio) es del doctor que la tenia.
+    let doctorNuevo = null;
+    if (doctor_id && doctor_id !== cita.doctor_id) {
+      if (req.usuario.rol === 'doctor') {
+        return res.status(403).json({ mensaje: 'Un doctor no puede pasar sus citas a otro doctor.' });
+      }
+      if (!['pendiente', 'reagendar'].includes(cita.estado) || cita.campana_id) {
+        return res.status(409).json({ mensaje: 'Solo se puede pasar a otro doctor una cita pendiente o por reagendar, que no sea de una campaña.' });
+      }
+      const { rowCount: suyo } = await pool.query('select 1 from doctores_empresas where doctor_id = $1 and empresa_id = $2', [doctor_id, req.empresaId]);
+      if (!suyo) return res.status(400).json({ mensaje: 'El doctor indicado no pertenece a esta clinica.' });
+      const { rows: [reg] } = await pool.query(
+        `select exists(select 1 from historias_clinicas where cita_id = $1)
+              or exists(select 1 from recetas where cita_id = $1)
+              or exists(select 1 from ordenes_laboratorio where cita_id = $1) as tiene`, [cita.id]);
+      if (reg.tiene) {
+        return res.status(409).json({ mensaje: 'Esta cita ya tiene historia clínica, receta o laboratorio: no se puede pasar a otro doctor.' });
+      }
+      doctorNuevo = doctor_id;
+    }
+    const doctorEfectivo = doctorNuevo || cita.doctor_id;
 
     const nuevaFecha = fecha || cita.fecha;
     const nuevaHoraInicio = hora_inicio || cita.hora_inicio;
@@ -442,10 +471,10 @@ async function actualizar(req, res, next) {
 
     // El formulario siempre reenvia la hora: corregir una cita ya terminada no
     // debe chocar con la que se agendo despues en ese mismo horario.
-    if ((fecha || hora_inicio || hora_fin) && !CITA_TERMINADA.includes(estado || cita.estado)) {
+    if ((fecha || hora_inicio || hora_fin || doctorNuevo) && !CITA_TERMINADA.includes(estado || cita.estado)) {
       if (!urgenciaEfectiva) {
         const choqueDoctor = await hayChoqueDeHorario({
-          doctorId: cita.doctor_id, fecha: nuevaFecha,
+          doctorId: doctorEfectivo, fecha: nuevaFecha,
           horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin, excluirCitaId: cita.id,
         });
         if (choqueDoctor) {
@@ -453,7 +482,7 @@ async function actualizar(req, res, next) {
         }
 
         const choqueCampana = await hayChoqueCampanaParaCita({
-          doctorId: cita.doctor_id, fecha: nuevaFecha, horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin,
+          doctorId: doctorEfectivo, fecha: nuevaFecha, horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin,
           excluirCampanaId: cita.campana_id,
         });
         if (choqueCampana) {
@@ -499,7 +528,7 @@ async function actualizar(req, res, next) {
     // cambia el estado o el motivo), o ya termino y se corrige el registro, si.
     const terminada = CITA_TERMINADA.includes(nuevoEstado || cita.estado);
     const inicioCambio = fechaCambio || (hora_inicio && hora_inicio.substring(0, 5) !== cita.hora_inicio.substring(0, 5));
-    if (inicioCambio && !terminada
+    if ((inicioCambio || doctorNuevo) && !terminada
       && await yaPaso({
         sucursalId: sucursalId || cita.sucursal_id, fecha: fecha || fechaComoTexto(cita.fecha),
         horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin, urgencia: urgenciaEfectiva,
@@ -507,9 +536,9 @@ async function actualizar(req, res, next) {
       return res.status(400).json({ mensaje: MENSAJE_YA_PASO });
     }
     const sucursalCambio = sucursalId && sucursalId !== cita.sucursal_id;
-    if ((fechaCambio || horaCambio || sucursalCambio) && !terminada && !urgenciaEfectiva && !cita.campana_id
+    if ((fechaCambio || horaCambio || sucursalCambio || doctorNuevo) && !terminada && !urgenciaEfectiva && !cita.campana_id
       && !(await atiendeEnHorario({
-        doctorId: cita.doctor_id, sucursalId: sucursalId || cita.sucursal_id,
+        doctorId: doctorEfectivo, sucursalId: sucursalId || cita.sucursal_id,
         fecha: fecha || fechaComoTexto(cita.fecha), horaInicio: nuevaHoraInicio, horaFin: nuevaHoraFin,
       }))) {
       return res.status(400).json({ mensaje: MENSAJE_FUERA_DE_HORARIO });
@@ -536,6 +565,13 @@ async function actualizar(req, res, next) {
     const lugar = esDomicilio && visita && !CITA_TERMINADA.includes(cita.estado) ? await resolverLugar(cita.paciente_id, visita) : null;
     if (lugar?.error) return res.status(400).json({ mensaje: lugar.error });
 
+    // La especialidad de la cita se pierde si el nuevo doctor no la tiene.
+    let sinEspecialidad = false;
+    if (doctorNuevo && cita.especialidad_id) {
+      const { rowCount } = await pool.query('select 1 from doctor_especialidades where doctor_id = $1 and especialidad_id = $2', [doctorNuevo, cita.especialidad_id]);
+      sinEspecialidad = !rowCount;
+    }
+
     await pool.query(
       `update citas set
          fecha = coalesce($1, fecha),
@@ -547,19 +583,28 @@ async function actualizar(req, res, next) {
          sucursal_id = coalesce($7, sucursal_id),
          es_domicilio = coalesce($8, es_domicilio),
          es_urgencia = coalesce($9, es_urgencia),
-         es_virtual = coalesce($12, es_virtual)
+         es_virtual = coalesce($12, es_virtual),
+         doctor_id = coalesce($13, doctor_id),
+         especialidad_id = case when $14 then null else especialidad_id end
        where id = $10 and empresa_id = $11`,
-      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo]
+      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo, doctorNuevo, sinEspecialidad]
     );
 
     if (esVirtualNuevo) await crearEnlaceVideo(cita.id);
     if (esDomicilioNuevo) await crearVisita(cita.id);
     if (lugar) await guardarLugar(cita.id, lugar);
     if (!esDomicilio && cita.es_domicilio) await quitarVisita(cita.id);
-    if (esDomicilio && (fechaCambio || cita.estado === 'reagendar')) await reiniciarViaje(cita.id);
+    if (esDomicilio && (fechaCambio || doctorNuevo || cita.estado === 'reagendar')) await reiniciarViaje(cita.id);
     if (nuevoEstado && nuevoEstado !== cita.estado) await borrarUbicaciones();
 
     const eventos = [];
+    let doctorAnterior = null;
+    if (doctorNuevo) {
+      const { rows } = await pool.query('select id, nombre, usuario_id from doctores where id = any($1::uuid[])', [[cita.doctor_id, doctorNuevo]]);
+      doctorAnterior = rows.find((r) => r.id === cita.doctor_id);
+      eventos.push({ nota: 'Doctor', anterior: doctorAnterior?.nombre, nuevo: rows.find((r) => r.id === doctorNuevo)?.nombre });
+      if (sinEspecialidad) eventos.push({ nota: 'Especialidad', anterior: 'La del doctor anterior', nuevo: '(sin especialidad)' });
+    }
     if (fechaCambio || horaCambio) {
       eventos.push({
         nota: 'Horario',
@@ -605,16 +650,18 @@ async function actualizar(req, res, next) {
     if (!eventos.length) eventos.push({ nota: 'Cita actualizada' });
     await registrarEventosCita(pool, req.params.id, req.usuario?.nombre, eventos);
 
-    const tipoAviso = tipoPorCambio({ cambioHorario: fechaCambio || horaCambio, estadoAnterior: cita.estado, estadoNuevo: nuevoEstado });
-    if (tipoAviso) notificarCita(tipoAviso, cita.id, req.usuario);
+    const tipoAviso = tipoPorCambio({ cambioHorario: fechaCambio || horaCambio, cambioDoctor: !!doctorNuevo, estadoAnterior: cita.estado, estadoNuevo: nuevoEstado });
+    // Al pasarla a otro doctor, se entera tambien el que la tenia.
+    if (tipoAviso) notificarCita(tipoAviso, cita.id, req.usuario, null, doctorAnterior ? [doctorAnterior.usuario_id] : []);
 
     // Una cita por venir que cambia de dia u hora: correo al paciente, y la respuesta
     // dice si salio (y trae sus datos, para ofrecer tambien el aviso por WhatsApp).
-    if (inicioCambio && ['pendiente', 'confirmada'].includes(nuevoEstado || cita.estado)) {
+    if ((inicioCambio || doctorNuevo) && ['pendiente', 'confirmada'].includes(nuevoEstado || cita.estado)) {
       const { rows: [detalle] } = await pool.query(SELECT_CITA_DETALLE, [cita.id]);
       let avisoCorreo = 'sin_correo';
       if (detalle.paciente_email) {
-        avisoCorreo = await enviarCorreoConfirmacionCita(detalle, cita).then(() => 'enviado', (err) => {
+        const antes = doctorNuevo ? { ...cita, doctor_anterior: doctorAnterior?.nombre, cambio_horario: !!(inicioCambio || horaCambio) } : cita;
+        avisoCorreo = await enviarCorreoConfirmacionCita(detalle, antes).then(() => 'enviado', (err) => {
           console.error('Error enviando correo de cita reprogramada:', err.message);
           return 'fallo';
         });

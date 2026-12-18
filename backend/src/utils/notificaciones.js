@@ -15,7 +15,7 @@ const { videollamadasPorRecordar } = require('./videollamada');
 // Tipos que ademas salen como aviso fijo en pantalla, hasta que el
 // usuario los cierre o los abra: lo que cambia la agenda o espera una accion.
 const TIPOS_AVISO = [
-  'cita_urgente', 'solicitud_nueva', 'videollamada_por_empezar', 'visita_lugar', 'cita_cancelada', 'cita_reprogramada', 'cita_eliminada',
+  'cita_urgente', 'solicitud_nueva', 'videollamada_por_empezar', 'visita_lugar', 'cita_cancelada', 'cita_reprogramada', 'cita_reasignada', 'cita_eliminada',
   'laboratorio_listo', 'campana_por_aprobar', 'campana_invitacion',
 ];
 
@@ -96,6 +96,7 @@ const EVENTOS_CITA = {
   cita_urgente: { alStaff: 'Cita de urgencia', alPaciente: 'Tienes una nueva cita' },
   cita_confirmada: { alStaff: 'Cita confirmada', alPaciente: 'Tu cita fue confirmada' },
   cita_reprogramada: { alStaff: 'Cita reprogramada', alPaciente: 'Tu cita cambió de horario' },
+  cita_reasignada: { alStaff: 'Cita pasada a otro doctor', alPaciente: 'Tu cita cambió de doctor' },
   cita_por_reagendar: { alStaff: 'Cita por reagendar', alPaciente: 'Tu cita necesita una nueva fecha' },
   cita_cancelada: { alStaff: 'Cita cancelada', alPaciente: 'Tu cita fue cancelada' },
   cita_eliminada: { alStaff: 'Cita eliminada', alPaciente: 'Tu cita fue cancelada' },
@@ -104,7 +105,7 @@ const EVENTOS_CITA = {
 // Avisa al doctor de la cita y al paciente (si tiene acceso al portal). Si
 // quien actua es el propio doctor, a recepcion, que es quien lleva la agenda.
 // datos: la cita leida antes, para las que se acaban de borrar.
-async function notificarCita(tipo, citaId, autor, datos) {
+async function notificarCita(tipo, citaId, autor, datos, otrosStaff = []) {
   try {
     const c = datos || (await datosCita(citaId));
     if (!c) return;
@@ -117,6 +118,7 @@ async function notificarCita(tipo, citaId, autor, datos) {
     const staff = autor.id === c.doctor_usuario_id
       ? await usuariosConRol(c.empresa_id, ['recepcionista'])
       : [c.doctor_usuario_id];
+    staff.push(...otrosStaff);
 
     await crear({
       empresaId: c.empresa_id,
@@ -221,9 +223,10 @@ async function notificarVisita(tipo, citaId, autor) {
 
 // Que aviso corresponde a una edicion: uno solo, el mas importante. Los demas
 // cambios (motivo, observaciones, atendida, no asistio) no notifican.
-function tipoPorCambio({ cambioHorario, estadoAnterior, estadoNuevo }) {
+function tipoPorCambio({ cambioHorario, cambioDoctor, estadoAnterior, estadoNuevo }) {
   const cambioEstado = !!estadoNuevo && estadoNuevo !== estadoAnterior;
   if (cambioEstado && estadoNuevo === 'cancelada') return 'cita_cancelada';
+  if (cambioDoctor) return 'cita_reasignada';
   if (cambioHorario) return 'cita_reprogramada';
   if (cambioEstado && estadoNuevo === 'confirmada') return 'cita_confirmada';
   if (cambioEstado && estadoNuevo === 'reagendar') return 'cita_por_reagendar';

@@ -96,6 +96,16 @@
 .cal-dia-columna--activa {
   background: var(--tint-teal-bg);
 }
+/* Arrastrando: el doctor que no tiene donde recibirla se apaga. */
+.cal-dia-columna { transition: opacity 120ms ease-out; }
+.cal-dia-columna--no-recibe { opacity: 0.4; }
+/* Donde caeria la cita en la columna de otro doctor. */
+.cal-dia-destino {
+  position: absolute; left: 4px; right: 4px; z-index: 3; pointer-events: none;
+  display: flex; align-items: flex-start; padding: 4px 8px; border-radius: 8px;
+  border: 2px dashed var(--teal-500); background: color-mix(in srgb, var(--teal-500) 14%, transparent);
+  font-size: 12px; font-weight: 700; color: var(--text-on-tint-teal);
+}
 
 /* Horas libres del doctor (verde palido sobre #73CC80). Debajo de las lineas y
    las citas, y sin capturar el clic. */

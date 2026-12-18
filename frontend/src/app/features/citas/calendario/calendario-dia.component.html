@@ -32,7 +32,8 @@
       @for (col of columnas(); track col.doctor.id) {
         <div
           class="cal-dia-columna"
-          [class.cal-dia-columna--activa]="citaArrastrada()?.doctor_id === col.doctor.id"
+          [class.cal-dia-columna--activa]="citaArrastrada() && columnasDestino().has(col.doctor.id)"
+          [class.cal-dia-columna--no-recibe]="citaArrastrada() && !columnasDestino().has(col.doctor.id)"
           [style.height.px]="alturaTotal()"
           (click)="onCeldaVaciaClick(col.doctor.id, $event)"
           (dragover)="onColumnaDragOver(col.doctor.id, $event)"
@@ -49,6 +50,11 @@
           }
           @if (altoPasado(); as alto) {
             <div class="cal-dia-sombreado cal-dia-pasado" [style.top.px]="topDeMarca(eje().inicioMin)" [style.height.px]="alto" title="Esta hora ya pasó"></div>
+          }
+          @if (destino(); as d) {
+            @if (d.doctorId === col.doctor.id) {
+              <div class="cal-dia-destino" [style.top.px]="d.top" [style.height.px]="d.height">{{ d.texto }}</div>
+            }
           }
           @for (b of col.bloques; track b.cita.id) {
             <button

@@ -204,7 +204,8 @@
             [sucursalFiltro]="filtroCalSucursal()"
             (citaClick)="abrirPopover($event.cita, $event.origen)"
             (celdaClick)="abrirNuevoDesdeCelda($event)"
-            (citaMovida)="moverCita($event)"
+            [puedeCambiarDoctor]="puedeCambiarDoctor()"
+            (citaMovida)="moverEnDia($event)"
           ></app-calendario-dia>
         }
         </div>

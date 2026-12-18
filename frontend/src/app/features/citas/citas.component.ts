@@ -781,30 +781,30 @@ export class CitasComponent implements OnInit {
   // Arrastrar y soltar una cita a otra hora dentro de su misma columna --
   // el backend ya valida choques de horario/paciente al actualizar, igual
   // que el formulario de edicion normal.
-  moverCita({ cita, ...cambio }: { cita: Cita; fecha?: string; hora_inicio: string; hora_fin: string }): void {
+  moverCita({ cita, ...cambio }: { cita: Cita; fecha?: string; hora_inicio: string; hora_fin: string; doctor_id?: string; sucursal_id?: string }): void {
     // Con el estado, una «Por reagendar» vuelve sola a pendiente al darle otra hora.
     this.srv.actualizar(cita.id, { ...cambio, estado: cita.estado }).subscribe({
       // cargar() (no cargarCalendario() directo) para que la vista Lista
       // tambien quede al dia -- ver el comentario en cargar().
-      next: (c) => { this.cargar(); this.avisarNuevaFecha(c); },
+      next: (c) => { this.cargar(); this.avisarNuevaFecha(c, cambio.doctor_id ? `Cita pasada a ${c.doctor_nombre}` : 'Cita reprogramada'); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo reagendar la cita'),
     });
   }
 
   // La cita ya se movio y el correo ya salio (si tiene). WhatsApp solo se puede abrir
   // con un clic, asi que se ofrece aqui con el mensaje escrito.
-  private async avisarNuevaFecha(c: Cita): Promise<void> {
+  private async avisarNuevaFecha(c: Cita, titulo = 'Cita reprogramada'): Promise<void> {
     const porWhatsapp = puedeAvisarPorWhatsapp(c);
     const correo = c.aviso_correo === 'enviado' ? `Ya le enviamos la nueva fecha por correo a ${c.paciente_email}.`
       : c.aviso_correo === 'fallo' ? 'No se pudo enviar el correo con la nueva fecha.'
       : 'El paciente no tiene correo registrado.';
     if (!porWhatsapp) {
-      if (c.aviso_correo === 'enviado') this.toast.exito(`Cita reprogramada. ${correo}`);
-      else this.toast.advertencia(`Cita reprogramada. ${correo} Tampoco tiene WhatsApp: avísale tú de la nueva fecha.`);
+      if (c.aviso_correo === 'enviado') this.toast.exito(`${titulo}. ${correo}`);
+      else this.toast.advertencia(`${titulo}. ${correo} Tampoco tiene WhatsApp: avísale tú de la nueva fecha.`);
       return;
     }
     if (await this.confirm.confirmar({
-      titulo: 'Cita reprogramada',
+      titulo,
       mensaje: `${c.paciente_nombre}: ${this.fechaLarga(c.fecha, c.hora_inicio)}\n\n${correo}`,
       aceptar: 'Avisar por WhatsApp',
       cancelar: 'Cerrar',
@@ -814,6 +814,31 @@ export class CitasComponent implements OnInit {
   private fechaLarga(fecha: string, hora: string): string {
     const [a, m, d] = fecha.substring(0, 10).split('-').map(Number);
     return `${new Date(a, m - 1, d).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatoAmPm(hora)}`;
+  }
+
+  // Pasar una cita a otro doctor: recepcion y administracion, nunca un doctor.
+  puedeCambiarDoctor(): boolean {
+    return this.auth.puede('citas.editar') && this.auth.usuario()?.rol !== 'doctor';
+  }
+
+  // Vista Dia: en la misma columna se mueve sin preguntar (como siempre); en la
+  // de otro doctor se confirma, con lo que cambia ademas de la hora.
+  async moverEnDia(ev: { cita: Cita; hora_inicio: string; hora_fin: string; doctor_id?: string; sucursal_id?: string }): Promise<void> {
+    if (!ev.doctor_id) return this.moverCita(ev);
+    const nuevo = this.doctores().find((d) => d.id === ev.doctor_id);
+    const avisos: string[] = [];
+    if (ev.cita.especialidad_id && nuevo?.especialidades && !nuevo.especialidades.some((e) => e.especialidad_id === ev.cita.especialidad_id)) {
+      avisos.push(`${nuevo.nombre} no tiene ${ev.cita.especialidad_nombre || 'la especialidad de la cita'}: la cita quedará sin especialidad.`);
+    }
+    if (ev.sucursal_id) {
+      const suc = this.sucursales().find((s) => s.id === ev.sucursal_id)?.nombre || 'otra sucursal';
+      avisos.push(`A esa hora ${nuevo?.nombre || 'ese doctor'} atiende en ${suc}: la cita pasa a esa sucursal.`);
+    }
+    if (await this.confirm.confirmar({
+      titulo: `¿Pasar la cita de ${ev.cita.paciente_nombre} a otro doctor?`,
+      mensaje: `Antes: ${ev.cita.doctor_nombre} · ${formatoAmPm(ev.cita.hora_inicio)}\nAhora: ${nuevo?.nombre || 'Otro doctor'} · ${formatoAmPm(ev.hora_inicio)}${avisos.length ? '\n\n' + avisos.join('\n') : ''}\n\nAl paciente se le avisa del cambio.`,
+      aceptar: 'Pasar cita',
+    })) this.moverCita(ev);
   }
 
   // Desde la vista Semana puede cambiar de dia: se confirma antes, porque el paciente

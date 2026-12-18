@@ -83,11 +83,11 @@ export class CalendarioDiaComponent {
 
   @Output() citaClick = new EventEmitter<{ cita: Cita; origen: HTMLElement }>();
   @Output() celdaClick = new EventEmitter<CeldaVaciaClick>();
-  // Arrastrar una cita dentro de la MISMA columna de doctor la reagenda a
-  // la hora soltada (conservando su duracion) -- el backend hoy no acepta
-  // cambiar doctor_id en actualizar(), por eso no se permite soltar en la
-  // columna de otro doctor (ver onColumnaDragOver).
-  @Output() citaMovida = new EventEmitter<{ cita: Cita; hora_inicio: string; hora_fin: string }>();
+  // Arrastrar una cita la reagenda a la hora soltada (conservando su duracion).
+  // En la columna de otro doctor, solo con puedeCambiarDoctor y donde ese doctor
+  // tenga libre: se emite su doctor_id (y la sucursal del bloque, si cambia).
+  @Input() puedeCambiarDoctor = false;
+  @Output() citaMovida = new EventEmitter<{ cita: Cita; hora_inicio: string; hora_fin: string; doctor_id?: string; sucursal_id?: string }>();
 
   // El eje cubre las 24 horas -- sin esto, el dia siempre abriria mostrando
   // la medianoche en vez de la hora actual. Es un setter porque el
@@ -162,6 +162,68 @@ export class CalendarioDiaComponent {
     }
     return mapa;
   });
+
+  // Los mismos rangos libres, con la sucursal de cada uno: al pasar una cita a otro
+  // doctor, toma la sucursal del bloque donde cae.
+  private libresConSucursal = computed(() => {
+    const mapa = new Map<string, (RangoMin & { sucursal_id: string })[] | null>();
+    const sucursalFiltro = this._sucursalFiltro();
+    for (const doctor of this._doctores()) {
+      const disp = this._disponibilidad().get(doctor.id);
+      if (!disp || !disp.tiene_horario_configurado) { mapa.set(doctor.id, disp?.tiene_horario_en_otra_clinica ? [] : null); continue; }
+      mapa.set(doctor.id, disp.sucursales
+        .filter((s) => s.atiende && (!sucursalFiltro || s.sucursal_id === sucursalFiltro))
+        .flatMap((s) => s.libres.map((f) => ({ inicio: minutosDesdeMedianoche(f.hora_inicio), fin: minutosDesdeMedianoche(f.hora_fin), sucursal_id: s.sucursal_id }))));
+    }
+    return mapa;
+  });
+
+  // Lo ya registrado en la cita (historia, receta, laboratorio) es de su doctor,
+  // y la de una campana la fija la campana.
+  private movibleAOtroDoctor(c: Cita): boolean {
+    return this.puedeCambiarDoctor && !c.campana_id && !c.tiene_historia && !c.tiene_receta && !c.tiene_laboratorio;
+  }
+
+  // Columnas donde se puede soltar la cita que se arrastra: la suya siempre, y la
+  // de otro doctor si tiene algun hueco libre (aun por venir) donde quepa entera.
+  columnasDestino = computed(() => {
+    const c = this.citaArrastrada();
+    const set = new Set<string>();
+    if (!c) return set;
+    set.add(c.doctor_id);
+    if (!this.movibleAOtroDoctor(c)) return set;
+    const dur = this.duracion(c);
+    for (const d of this._doctores()) {
+      if (d.id === c.doctor_id) continue;
+      const libres = this.libresConSucursal().get(d.id);
+      if (libres === null || libres?.some((r) => r.fin - r.inicio >= dur && !yaPaso(this.fecha, minutosAHora(r.fin - dur)))) set.add(d.id);
+    }
+    return set;
+  });
+
+  // Donde caeria la cita si se suelta aqui (se dibuja mientras se arrastra).
+  destino = signal<{ doctorId: string; top: number; height: number; texto: string } | null>(null);
+
+  private duracion(c: Cita): number {
+    return minutosDesdeMedianoche(c.hora_fin) - minutosDesdeMedianoche(c.hora_inicio);
+  }
+
+  private minutosEn(event: DragEvent): number {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return this.eje().inicioMin + (event.clientY - rect.top - PADDING_VERTICAL) / PX_POR_MINUTO;
+  }
+
+  // Hora (y sucursal) en la columna de OTRO doctor, o null si ahi no cabe entera.
+  private huecoEnOtroDoctor(c: Cita, doctorId: string, minutos: number): { inicio: number; sucursal_id?: string } | null {
+    const dur = this.duracion(c);
+    const libres = this.libresConSucursal().get(doctorId) ?? null;
+    if (libres === null) return { inicio: Math.round(minutos / PASO_SLOT_MIN) * PASO_SLOT_MIN };
+    const rango = libres.find((r) => minutos >= r.inicio && minutos < r.fin && r.fin - r.inicio >= dur);
+    if (!rango) return null;
+    const inicio = redondearInicioDisponible(minutos, dur, [rango], PASO_SLOT_MIN);
+    if (inicio === null || inicio + dur > rango.fin) return null;
+    return { inicio, sucursal_id: rango.sucursal_id };
+  }
 
   columnas = computed(() => {
     const eje = this.eje();
@@ -278,22 +340,44 @@ export class CalendarioDiaComponent {
   // nunca dispara "drop", solo "dragend".
   onCitaDragEnd(): void {
     this.citaArrastrada.set(null);
+    this.destino.set(null);
   }
 
   // Solo permite el drop (preventDefault) si la columna es la del MISMO
   // doctor de la cita arrastrada -- de lo contrario el navegador muestra el
   // cursor de "no permitido" y drop() nunca llega a dispararse ahi.
   onColumnaDragOver(doctorId: string, event: DragEvent): void {
-    if (this.citaArrastrada()?.doctor_id !== doctorId) return;
+    const c = this.citaArrastrada();
+    if (!c || !this.columnasDestino().has(doctorId)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    if (doctorId === c.doctor_id) { if (this.destino()) this.destino.set(null); return; }
+    const hueco = this.huecoEnOtroDoctor(c, doctorId, this.minutosEn(event));
+    if (!hueco || yaPaso(this.fecha, minutosAHora(hueco.inicio))) { if (this.destino()) this.destino.set(null); return; }
+    const top = (hueco.inicio - this.eje().inicioMin) * PX_POR_MINUTO + PADDING_VERTICAL;
+    if (this.destino()?.doctorId === doctorId && this.destino()?.top === top) return;
+    this.destino.set({ doctorId, top, height: this.duracion(c) * PX_POR_MINUTO,
+      texto: `${formatoAmPm(minutosAHora(hueco.inicio))} - ${formatoAmPm(minutosAHora(hueco.inicio + this.duracion(c)))}` });
   }
 
   onColumnaDrop(doctorId: string, event: DragEvent): void {
     event.preventDefault();
     const cita = this.citaArrastrada();
+    const recibe = this.columnasDestino().has(doctorId);
     this.citaArrastrada.set(null);
-    if (!cita || cita.doctor_id !== doctorId) return;
+    this.destino.set(null);
+    if (!cita || !recibe) return;
+    if (cita.doctor_id !== doctorId) {
+      const minutos = this.minutosEn(event);
+      const hueco = this.huecoEnOtroDoctor(cita, doctorId, minutos);
+      if (!hueco) { setTimeout(() => this.toast.advertencia('Ese doctor no tiene libre a esa hora el tiempo que dura la cita.')); return; }
+      if (yaPaso(this.fecha, minutosAHora(hueco.inicio))) { setTimeout(() => this.toast.advertencia('Esa hora ya pasó: elige una más adelante.')); return; }
+      this.citaMovida.emit({
+        cita, doctor_id: doctorId, hora_inicio: minutosAHora(hueco.inicio), hora_fin: minutosAHora(hueco.inicio + this.duracion(cita)),
+        ...(hueco.sucursal_id && hueco.sucursal_id !== cita.sucursal_id ? { sucursal_id: hueco.sucursal_id } : {}),
+      });
+      return;
+    }
 
     const col = event.currentTarget as HTMLElement;
     const rect = col.getBoundingClientRect();
