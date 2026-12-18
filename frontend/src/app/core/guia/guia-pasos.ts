@@ -68,6 +68,7 @@ const GUIA: SeccionGuia[] = [
         pasos: [
           'Mira las tarjetas: pacientes y doctores activos, citas de hoy y citas pendientes.',
           'Si hay «Citas por reagendar», pulsa la tarjeta para ver cuáles son.',
+          '«Solicitudes de cita» cuenta las que llegaron desde la página pública y esperan respuesta; se pone en amarillo si hay alguna. Púlsala para ir a la lista.',
           'Si la clínica tiene varias sucursales, usa el filtro «Sucursal».',
           'El menú de la izquierda lleva a cada pantalla. «Contraer menu» lo deja solo con iconos.',
         ],

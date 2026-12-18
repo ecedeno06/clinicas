@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -8,6 +8,7 @@ import { PacientesService } from '../../core/services/pacientes.service';
 import { DoctoresService } from '../../core/services/doctores.service';
 import { CitasService } from '../../core/services/citas.service';
 import { SucursalesService } from '../../core/services/sucursales.service';
+import { SolicitudesService } from '../../core/services/solicitudes.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Cita, Doctor, LaboratorioPendiente, Paciente, Sucursal } from '../../core/models/models';
 import { formatoAmPm } from '../../core/utils/hora12.util';
@@ -31,6 +32,9 @@ export class DashboardComponent implements OnInit {
   citas = signal<Cita[]>([]);
   sucursales = signal<Sucursal[]>([]);
   laboratoriosPendientes = signal<LaboratorioPendiente[]>([]);
+  // Solicitudes de cita de la pagina publica que esperan respuesta (null = no se pudo saber).
+  solicitudesPendientes = signal<number | null>(null);
+  private readonly solicitudesSrv = inject(SolicitudesService);
   mostrarPendientesLaboratorio = signal(false);
 
   // Fecha que se esta consultando en "Agenda del dia" (por defecto, hoy).
@@ -102,6 +106,10 @@ export class DashboardComponent implements OnInit {
     private sanitizer: DomSanitizer
   ) {}
 
+  puedeVerSolicitudes(): boolean {
+    return this.auth.puede('solicitudes.ver');
+  }
+
   puedeVerLaboratorio(): boolean {
     return this.auth.puede('historia_clinica.ver');
   }
@@ -118,6 +126,10 @@ export class DashboardComponent implements OnInit {
     });
 
     this.sucursalesSrv.listar().subscribe((data) => this.sucursales.set(data.filter((s) => s.activo)));
+
+    if (this.puedeVerSolicitudes()) {
+      this.solicitudesSrv.listar('pendiente').subscribe({ next: (data) => this.solicitudesPendientes.set(data.length), error: () => this.solicitudesPendientes.set(null) });
+    }
 
     if (this.puedeVerLaboratorio()) {
       this.citasSrv.listarLaboratorioPendientes().subscribe((data) => this.laboratoriosPendientes.set(data));

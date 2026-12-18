@@ -32,3 +32,7 @@
   font-size: 20px;
   margin-top: 2px;
 }
+
+/* Hay solicitudes de cita esperando respuesta. */
+.stat-card-aviso { border-color: var(--text-on-tint-amber); background: var(--tint-amber-bg); }
+.stat-card-aviso .value { color: var(--text-on-tint-amber); }
