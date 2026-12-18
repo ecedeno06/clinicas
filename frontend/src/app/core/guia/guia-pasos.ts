@@ -329,6 +329,7 @@ const GUIA: SeccionGuia[] = [
         consejos: [
           'Si la cédula ya está registrada, se usa esa ficha y no se cambian sus datos. Si la fecha de nacimiento no coincide, llama antes de aceptar.',
           'Si cierras «Nueva cita» sin guardar, la solicitud sigue en «Pendientes».',
+          'En «Aceptadas», «Ver cita» te lleva a la cita que se le dio, aunque luego la hayan movido.',
         ],
         imagenes: [],
         ruta: '/solicitudes', menu: 'Solicitudes',

@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { Coincidencia, EstadoSolicitud, PaginaSolicitud, SolicitudCita, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
@@ -20,7 +20,7 @@ const PESTANAS: { estado: EstadoSolicitud; titulo: string; vacio: string }[] = [
 @Component({
   selector: 'app-solicitudes',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './solicitudes.component.html',
   styleUrl: './solicitudes.component.css',
 })
@@ -82,6 +82,7 @@ export class SolicitudesComponent implements OnInit {
   vacio(): string { return PESTANAS.find((p) => p.estado === this.estado())!.vacio; }
   elegir(s: SolicitudCita, id: string): void { this.elegida.update((e) => ({ ...e, [s.id]: id })); }
   exacta(s: SolicitudCita): Coincidencia | undefined { return s.coincidencias?.find((c) => c.exacta); }
+  puedeVerCitas(): boolean { return this.auth.puede('citas.ver'); }
   puedeAceptar(): boolean { return this.auth.puede('solicitudes.editar') && this.auth.puede('citas.crear'); }
 
   edad(s: SolicitudCita): string {

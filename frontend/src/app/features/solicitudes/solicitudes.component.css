@@ -17,3 +17,7 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .ficha .quien { display: block; margin-top: 4px; color: var(--slate-500); }
 legend { float: left; width: 100%; margin-bottom: 4px; font-weight: 700; }
 .ficha label { display: flex; clear: both; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+
+.ver-cita { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-weight: 600; color: var(--text-on-tint-teal); text-decoration: none; white-space: nowrap; }
+.ver-cita:hover { text-decoration: underline; }
+.ver-cita:focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; border-radius: 4px; }

@@ -96,8 +96,10 @@
       } @else {
         <p class="ficha">
           @if (s.estado === 'aceptada') {
-            @if (s.cita_fecha) { Cita para el <strong>{{ fecha(s.cita_fecha) }}, {{ hora(s.cita_hora!) }}</strong>. } @else { La cita se eliminó después. }
-            Ficha: {{ s.paciente_nombre || 'eliminada' }}.
+            @if (s.cita_fecha) {
+              Cita para el <strong>{{ fecha(s.cita_fecha) }}, {{ hora(s.cita_hora!) }}</strong> &middot; Ficha: {{ s.paciente_nombre || 'eliminada' }}
+              @if (puedeVerCitas()) { <a class="ver-cita" routerLink="/citas" [queryParams]="{ fecha: fecha(s.cita_fecha), paciente: s.paciente_nombre || null }" [attr.aria-label]="'Ver la cita de ' + (s.paciente_nombre || s.nombre)">Ver cita <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a> }
+            } @else { La cita se eliminó después. Ficha: {{ s.paciente_nombre || 'eliminada' }}. }
           } @else { Motivo del rechazo: {{ s.motivo_rechazo }} }
           <span class="quien">{{ s.atendida_por_nombre || 'Usuario eliminado' }}, {{ s.atendida_en | date:'dd/MM/yyyy, h:mm a' }}</span>
         </p>
