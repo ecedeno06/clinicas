@@ -301,13 +301,14 @@ const GUIA: SeccionGuia[] = [
         resumen: 'En tres pasos, y el sistema solo ofrece las horas libres.',
         pasos: [
           'Entra a «Citas» y pulsa «+ Nueva cita».',
-          'Paso 1: elige la fecha en el calendario y busca al paciente.',
+          'Paso 1: elige la fecha en el calendario y busca al paciente. Los días tachados son los que el doctor no atiende en esa sucursal.',
           'Paso 2: elige la sucursal y el doctor. Los que salen en gris no atienden ese día.',
           'Paso 3: elige la hora y escribe el motivo. Tiene que estar dentro del horario del doctor y no haber pasado.',
           'Revisa el resumen y pulsa «Confirmar y guardar cita».',
         ],
         consejos: [
           'Si es una urgencia, marca «Es una urgencia»: así puedes elegir a un doctor fuera de su horario.',
+          'Para reagendar, edita la cita y elígele otra fecha y hora. Si eres el doctor y ya no atiendes en su sucursal, puedes llevarla a otra sucursal donde sí atiendas.',
           'Para atender fuera de la clínica, marca «Visita a domicilio del paciente» y elige dónde es: una dirección del paciente u otro lugar en el mapa. Si no lo sabes, deja que el paciente lo indique desde el enlace que recibe por WhatsApp.',
           'Para atender por video, marca «Cita a distancia, por video». El paciente necesita acceso al portal.',
         ],

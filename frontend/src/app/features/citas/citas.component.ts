@@ -584,10 +584,32 @@ export class CitasComponent implements OnInit {
     // La disponibilidad por doctor solo la usa la vista Dia (sombrear horas
     // y bloquear celdas); en Semana serian 7 llamadas por doctor.
     if (!semana) this.cargarDisponibilidadCalendario();
-    else this.doctoresSrv.horariosDeLaClinica().subscribe({ next: (h) => this.horariosClinica.set(h), error: () => this.horariosClinica.set(null) });
+    else this.cargarHorariosClinica();
   }
 
   horariosClinica = signal<BloqueClinica[] | null>(null);
+
+  // El formulario tambien los usa (dias en que atiende el doctor elegido).
+  private cargarHorariosClinica(): void {
+    this.doctoresSrv.horariosDeLaClinica().subscribe({ next: (h) => this.horariosClinica.set(h), error: () => this.horariosClinica.set(null) });
+  }
+
+  // Dias de la semana en que el doctor del formulario atiende en la sucursal
+  // elegida. null = sin restriccion: urgencia, campana, sin datos, o un doctor
+  // que nunca configuro horario (puede recibir citas cualquier dia).
+  private cacheDiasAtencion: { clave: string; dias: ReadonlySet<number> | null } = { clave: '', dias: null };
+  diasAtencionForm(): ReadonlySet<number> | null {
+    const v = this.form.getRawValue();
+    const horarios = this.horariosClinica();
+    if (!horarios || !v.doctor_id || v.es_urgencia || v.campana_id) return null;
+    const clave = [v.doctor_id, v.sucursal_id, horarios.length].join('|');
+    if (this.cacheDiasAtencion.clave !== clave) {
+      const suyos = horarios.filter((h) => h.doctor_id === v.doctor_id);
+      const dias = suyos.length ? new Set(suyos.filter((h) => h.sucursal_id === v.sucursal_id && h.dia_semana !== null).map((h) => h.dia_semana!)) : null;
+      this.cacheDiasAtencion = { clave, dias };
+    }
+    return this.cacheDiasAtencion.dias;
+  }
 
   // Horas en que atiende alguno de los doctores a la vista. null = sin restriccion:
   // no se pudo cargar, o alguno no tiene horario (puede recibir citas a cualquier hora).
@@ -1621,6 +1643,7 @@ export class CitasComponent implements OnInit {
     this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
     this.panelAbierto.set(true);
+    this.cargarHorariosClinica();
     this.actualizarDisponibilidad();
     this.cargarDoctoresCampana(null);
     this.actualizarBloqueoFecha(null);
@@ -1636,9 +1659,11 @@ export class CitasComponent implements OnInit {
   // el valor precargado se sigue enviando igual.
   private aplicarBloqueoCamposDoctor(): void {
     const bloqueado = this.filtroDoctorBloqueado();
+    // Al reagendar, el doctor si puede llevar la cita a otra sucursal donde atienda.
+    const reagendando = this.editando()?.estado === 'reagendar';
     for (const nombre of ['especialidad_id', 'doctor_id', 'sucursal_id']) {
       const control = this.form.get(nombre);
-      if (bloqueado) control?.disable({ emitEvent: false });
+      if (bloqueado && !(nombre === 'sucursal_id' && reagendando)) control?.disable({ emitEvent: false });
       else control?.enable({ emitEvent: false });
     }
   }
@@ -1668,6 +1693,7 @@ export class CitasComponent implements OnInit {
     this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
     this.panelAbierto.set(true);
+    this.cargarHorariosClinica();
     this.actualizarDisponibilidad();
     this.cargarDoctoresCampana(c.campana_id ?? null);
     this.actualizarBloqueoFecha(c.campana_id ?? null);

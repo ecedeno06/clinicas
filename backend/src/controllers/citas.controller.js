@@ -471,9 +471,11 @@ async function actualizar(req, res, next) {
     }
 
     // Un doctor no puede cambiar la sucursal de su cita (el formulario ya
-    // la deja bloqueada, esto es la validacion real en el servidor).
+    // la deja bloqueada, esto es la validacion real en el servidor), salvo
+    // al reagendarla: si su bloque paso a otra sucursal, es la unica salida.
+    // La regla del horario de abajo comprueba que atienda alli a esa hora.
     let sucursalId = null;
-    if (sucursal_id && req.usuario.rol !== 'doctor') {
+    if (sucursal_id && (req.usuario.rol !== 'doctor' || cita.estado === 'reagendar')) {
       sucursalId = await resolverSucursal(sucursal_id, req.empresaId);
       if (!sucursalId) return res.status(400).json({ mensaje: 'La sucursal indicada no existe o no pertenece a esta clinica.' });
     }

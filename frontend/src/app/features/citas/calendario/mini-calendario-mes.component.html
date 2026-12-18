@@ -21,7 +21,9 @@
         [class.seleccionado]="dia.fecha === fechaSeleccionada"
         [class.con-citas]="tieneCitas(dia.fecha)"
         [class.en-rango]="enRango(dia.fecha)"
-        [disabled]="deshabilitado || dia.fecha < minimo"
+        [class.sin-atencion]="sinAtencion(dia.fecha)"
+        [disabled]="deshabilitado || dia.fecha < minimo || sinAtencion(dia.fecha)"
+        [attr.title]="sinAtencion(dia.fecha) && dia.fecha >= minimo ? 'El doctor no atiende este día en esta sucursal' : null"
         [attr.aria-pressed]="dia.fecha === fechaSeleccionada"
         (click)="elegir(dia.fecha)"
       >

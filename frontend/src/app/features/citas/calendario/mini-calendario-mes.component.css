@@ -95,3 +95,6 @@
 .compacto .mini-cal-dia-semana { padding-bottom: 0; }
 .compacto .mini-cal-celda { aspect-ratio: auto; width: 28px; height: 24px; padding: 0; justify-self: center; }
 @media (max-width: 760px) { .compacto .mini-cal-celda { width: 40px; height: 34px; } }
+
+/* Formulario de cita: dia en que el doctor no atiende en la sucursal elegida. */
+.mini-cal-celda.sin-atencion:not(.seleccionado) { text-decoration: line-through; opacity: 0.45; }

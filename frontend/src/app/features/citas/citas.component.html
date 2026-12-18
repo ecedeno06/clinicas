@@ -476,11 +476,13 @@
                   [fechaSeleccionada]="fechaFormulario()"
                   [compacto]="true"
                   [minimo]="hoyISO()"
+                  [diasAtencion]="diasAtencionForm()"
                   [deshabilitado]="!!form.get('fecha')?.disabled"
                   (fechaElegida)="elegirFecha($event)"
                 ></app-mini-calendario-mes>
                 @let estadoDia = estadoMedicosDia();
-                <div class="cita-calendario-estado" [class]="estadoDia.tono" role="status">{{ estadoDia.texto }}</div>
+                @if (diasAtencionForm()?.size !== 0) { <div class="cita-calendario-estado" [class]="estadoDia.tono" role="status">{{ estadoDia.texto }}</div> }
+                @else { <div class="cita-calendario-estado mal" role="status">El doctor no tiene bloques en esta sucursal. {{ editando()?.estado === 'reagendar' ? 'Elige otra sucursal en el paso 2.' : 'Elige otra sucursal o revisa su horario.' }}</div> }
               </div>
               <div class="cita-paciente">
                 <div class="form-group">
@@ -575,7 +577,7 @@
                 <div class="text-muted text-sm mt-8">Los doctores en gris no se pueden elegir. Prueba otra fecha o sucursal; si es una urgencia, márcala primero en el paso 3.</div>
               }
               @if (filtroDoctorBloqueado()) {
-                <div class="text-muted text-sm mt-8">Especialidad, doctor y sucursal no se pueden cambiar desde tu portal.</div>
+                <div class="text-muted text-sm mt-8">{{ editando()?.estado === 'reagendar' ? 'Especialidad y doctor no se pueden cambiar desde tu portal. Al reagendar sí puedes elegir otra sucursal donde atiendas.' : 'Especialidad, doctor y sucursal no se pueden cambiar desde tu portal.' }}</div>
               }
             </div>
 

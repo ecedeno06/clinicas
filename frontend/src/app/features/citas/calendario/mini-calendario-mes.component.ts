@@ -24,6 +24,9 @@ export class MiniCalendarioMesComponent implements OnChanges {
   @Input() deshabilitado = false;
   // Los dias anteriores a este no se pueden elegir.
   @Input() minimo = '';
+  // Dias de la semana (0 = domingo) en que atiende el doctor elegido; el resto
+  // no se puede elegir. null = sin restriccion.
+  @Input() diasAtencion: ReadonlySet<number> | null = null;
   // Celdas bajas y sin las semanas finales que son enteras del mes siguiente.
   @Input() compacto = false;
   @Output() fechaElegida = new EventEmitter<string>();
@@ -81,6 +84,10 @@ export class MiniCalendarioMesComponent implements OnChanges {
 
   enRango(fecha: string): boolean {
     return !!this.rangoDesde && !!this.rangoHasta && fecha >= this.rangoDesde && fecha <= this.rangoHasta;
+  }
+
+  sinAtencion(fecha: string): boolean {
+    return !!this.diasAtencion && !this.diasAtencion.has(new Date(fecha + 'T12:00:00').getDay());
   }
 
   tieneCitas(fecha: string): boolean {
