@@ -55,6 +55,7 @@ export class MisPacientesComponent {
   buscar = signal('');
   clinica = signal('');
   soloProxima = signal(false);
+  soloReagendar = signal(false);
   edad = signal('');
   sexo = signal('');
   atencion = signal('');
@@ -85,11 +86,13 @@ export class MisPacientesComponent {
       ...p,
       ultima: ultima ? { cuando: ultima.ultima!, clinica: ultima.empresa_nombre } : null,
       proxima: proxima ? { cuando: proxima.proxima!, clinica: proxima.empresa_nombre } : null,
+      reagendar: suyas.reduce((n, c) => n + (c.reagendar ?? 0), 0),
       aqui: p.clinicas.some((c) => c.empresa_id === this.clinicaActiva()),
     }];
   }));
   total = computed(() => this.enClinica().length);
   conProxima = computed(() => this.enClinica().filter((p) => p.proxima).length);
+  porReagendar = computed(() => this.enClinica().filter((p) => p.reagendar).length);
 
   // Grupo de cada paciente en cada grafico.
   edadDe(p: MiPaciente): string { return p.edad === null ? 'sin' : EDADES.find((e) => p.edad! <= e.hasta)!.id; }
@@ -112,6 +115,7 @@ export class MisPacientesComponent {
   private pasa(p: ReturnType<typeof this.enClinica>[number], excepto?: Filtro): boolean {
     const { texto, digitos } = this.filtroTexto();
     return (!this.soloProxima() || !!p.proxima)
+      && (!this.soloReagendar() || p.reagendar > 0)
       && (!texto || sinTildes(p.nombre).includes(texto) || (p.identificacion ?? '').toLowerCase().includes(texto)
         || (digitos.length > 2 && (p.telefono ?? '').replace(/\D/g, '').includes(digitos)))
       && (excepto === 'edad' || !this.edad() || this.edadDe(p) === this.edad())
@@ -144,11 +148,11 @@ export class MisPacientesComponent {
   alternar(s: { (): string; set(v: any): void }, valor: string): void { s.set(s() === valor ? '' : valor); }
   verCumple(p: MiPaciente): void { this.alternar(this.cumple, this.cumpleHoy(p) ? 'hoy' : 'mes'); }
 
-  hayFiltros = computed(() => !!(this.buscar().trim() || this.clinica() || this.soloProxima()
+  hayFiltros = computed(() => !!(this.buscar().trim() || this.clinica() || this.soloProxima() || this.soloReagendar()
     || this.edad() || this.sexo() || this.atencion() || this.cumple()));
 
   limpiar(): void {
-    this.buscar.set(''); this.clinica.set(''); this.soloProxima.set(false);
+    this.buscar.set(''); this.clinica.set(''); this.soloProxima.set(false); this.soloReagendar.set(false);
     this.edad.set(''); this.sexo.set(''); this.atencion.set(''); this.cumple.set('');
   }
 

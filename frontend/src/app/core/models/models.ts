@@ -428,7 +428,7 @@ export interface MiPaciente {
   edad: number | null;
   cumple: string | null; // MM-DD
   sexo: 'M' | 'F' | 'Otro' | null;
-  clinicas: { empresa_id: string; empresa_nombre: string; atendidas: number; ultima: string | null; proxima: string | null }[];
+  clinicas: { empresa_id: string; empresa_nombre: string; atendidas: number; reagendar: number; ultima: string | null; proxima: string | null }[];
 }
 
 // Una consulta del propio doctor, en cualquiera de sus clinicas (solo lectura).

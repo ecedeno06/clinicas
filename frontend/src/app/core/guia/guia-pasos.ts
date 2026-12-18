@@ -238,7 +238,7 @@ const GUIA: SeccionGuia[] = [
           'Busca por nombre, cédula o teléfono, o elige una clínica.',
           'Pulsa una barra de los gráficos (edad, sexo, última atención) para ver solo esos pacientes; púlsala otra vez para quitar el filtro.',
           'En «Cumpleaños», pulsa «Hoy» o el mes para ver quién cumple años. La pastilla con el pastel junto al nombre hace lo mismo.',
-          'Mira cuándo lo atendiste por última vez y cuándo es su próxima cita.',
+          'Mira cuándo lo atendiste por última vez y cuándo es su próxima cita. La pastilla «Por reagendar» (o la tarjeta del mismo nombre) te deja solo a los que tienen citas por reagendar contigo.',
           'Pulsa «Historial» para leer las consultas, recetas y órdenes que tú hiciste, en todas tus clínicas.',
           'Con «Ver citas» pasas a sus citas en la clínica donde has entrado.',
         ],

@@ -12,6 +12,7 @@
   <div class="kpis">
     <button type="button" class="kpi" (click)="limpiar()" title="Ver todos"><span>Pacientes</span><strong>{{ total() }}</strong></button>
     <button type="button" class="kpi" [attr.aria-pressed]="soloProxima()" [disabled]="!conProxima() && !soloProxima()" (click)="soloProxima.set(!soloProxima())" title="Ver solo los que tienen una cita próxima"><span>Con próxima cita</span><strong>{{ conProxima() }}</strong></button>
+    <button type="button" class="kpi" [attr.aria-pressed]="soloReagendar()" [disabled]="!porReagendar() && !soloReagendar()" (click)="soloReagendar.set(!soloReagendar())" title="Ver solo los que tienen citas por reagendar contigo"><span>Por reagendar</span><strong>{{ porReagendar() }}</strong></button>
     <div class="kpi"><span>Clínicas</span><strong>{{ clinicas().length }}</strong></div>
   </div>
   <div class="filtros">
@@ -109,10 +110,11 @@
             <td>@if (p.telefono) { {{ p.telefono }} @if (p.acepta_whatsapp) { <div class="sub"><a [href]="whatsapp(p)" target="_blank" rel="noopener">WhatsApp</a></div> } } @else { - }</td>
             <td><div class="clinicas">@for (c of p.clinicas; track c.empresa_id) { <span class="badge" [class]="c.empresa_id === clinicaActiva() ? 'badge-teal' : 'badge-slate'" [title]="c.atendidas + (c.atendidas === 1 ? ' consulta atendida' : ' consultas atendidas')">{{ c.empresa_nombre }} &middot; {{ c.atendidas }}</span> }</div></td>
             <td>@if (p.ultima; as u) { {{ fecha(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { <span class="sub">Sin consultas aún</span> }</td>
-            <td>@if (p.proxima; as u) { {{ fecha(u.cuando) }}, {{ hora(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else { - }</td>
+            <td>@if (p.proxima; as u) { {{ fecha(u.cuando) }}, {{ hora(u.cuando) }}<div class="sub">{{ u.clinica }}</div> } @else if (!p.reagendar) { - }
+              @if (p.reagendar) { <button type="button" class="pastilla-reagendar" [attr.aria-pressed]="soloReagendar()" [title]="(p.reagendar === 1 ? '1 cita' : p.reagendar + ' citas') + ' por reagendar. Pulsa para ver a todos los que tienen citas por reagendar'" (click)="soloReagendar.set(!soloReagendar())">Por reagendar @if (p.reagendar > 1) { &middot; {{ p.reagendar }} }</button> }</td>
             <td class="table-actions">
               @if (verHistorial()) { <button type="button" class="btn btn-outline btn-sm" [attr.aria-label]="'Historial de ' + p.nombre" (click)="historialDe.set(p)">Historial</button> }
-              @if (p.aqui) { <a class="btn btn-outline btn-sm" routerLink="/citas" [queryParams]="{ paciente: p.nombre }" [attr.aria-label]="'Ver citas de ' + p.nombre">Ver citas</a> }
+              @if (p.aqui) { <a class="btn btn-outline btn-sm" routerLink="/citas" [queryParams]="{ paciente: p.nombre, estado: soloReagendar() && p.reagendar ? 'reagendar' : null }" [attr.aria-label]="'Ver citas de ' + p.nombre">Ver citas</a> }
               @else { <span class="sub" title="Para atenderlo, cierra sesión y entra eligiendo esa clínica">En otra clínica</span> }
             </td>
           </tr>

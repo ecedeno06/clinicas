@@ -652,6 +652,7 @@ async function misPacientes(req, res, next) {
       `with clinicas as (${CLINICAS_DEL_DOCTOR}), por_clinica as (
          select c.paciente_id, k.id as empresa_id, k.nombre as empresa_nombre,
                 count(*) filter (where c.estado = 'atendida')::int as atendidas,
+                count(*) filter (where c.estado = 'reagendar')::int as reagendar,
                 max(c.fecha + c.hora_inicio) filter (where c.estado = 'atendida') as ultima,
                 min(c.fecha + c.hora_inicio) filter (where c.estado in ('pendiente', 'confirmada')
                   and (c.fecha + c.hora_fin) >= (now() at time zone coalesce(s.zona_horaria, 'America/Panama'))) as proxima
@@ -665,7 +666,7 @@ async function misPacientes(req, res, next) {
               date_part('year', age(p.fecha_nacimiento))::int as edad,
               to_char(p.fecha_nacimiento, 'MM-DD') as cumple, p.sexo,
               json_agg(json_build_object(
-                'empresa_id', pc.empresa_id, 'empresa_nombre', pc.empresa_nombre, 'atendidas', pc.atendidas,
+                'empresa_id', pc.empresa_id, 'empresa_nombre', pc.empresa_nombre, 'atendidas', pc.atendidas, 'reagendar', pc.reagendar,
                 'ultima', to_char(pc.ultima, 'YYYY-MM-DD"T"HH24:MI'), 'proxima', to_char(pc.proxima, 'YYYY-MM-DD"T"HH24:MI')
               ) order by pc.empresa_nombre) as clinicas
        from por_clinica pc join pacientes p on p.id = pc.paciente_id
