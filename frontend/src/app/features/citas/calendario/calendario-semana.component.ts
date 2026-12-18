@@ -168,8 +168,22 @@ export class CalendarioSemanaComponent implements OnChanges {
   }
 
   // Hora que se puede agendar y sin citas: se pinta de verde. Sin horario, nada.
+  // Una cita de media hora no apaga toda la hora: sigue libre mientras algun doctor
+  // a la vista tenga ahi media hora sin citas.
   libre(fecha: string, minutos: number): boolean {
-    return !!this.bloques && this.huecoLibre(fecha, minutos) !== null && !this.citasEn(fecha, minutos).length;
+    if (!this.bloques || this.huecoLibre(fecha, minutos) === null) return false;
+    return this.conHorarios() ? this.primerEspacio(fecha, minutos) !== null : !this.citasEn(fecha, minutos).length;
+  }
+
+  private conHorarios(): boolean {
+    return !!this.horarios && this.doctores.length > 0;
+  }
+
+  // Primera media hora de la celda, aun por venir, en que algun doctor a la vista
+  // atiende y no tiene cita.
+  private primerEspacio(fecha: string, minutos: number): number | null {
+    return [0, 30, 15, 45].map((m) => minutos + m).find((i) => !yaPaso(fecha, minutosAHora(i))
+      && this.doctores.some((d) => this.bloquesDoctor(d.id, fecha).some((b) => b.inicio <= i && i + 30 <= b.fin) && !this.ocupado(d.id, fecha, i, i + 30))) ?? null;
   }
 
   // Hora (y doctor) en que la cita arrastrada cabe en esa celda, o null. Sobre la
@@ -300,7 +314,8 @@ export class CalendarioSemanaComponent implements OnChanges {
   }
 
   clicCelda(fecha: string, minutos: number): void {
-    const inicio = this.huecoLibre(fecha, minutos);
+    // Con horarios, la media hora que de verdad queda libre (12:30 si a las 12:00 ya hay cita).
+    const inicio = (this.conHorarios() ? this.primerEspacio(fecha, minutos) : null) ?? this.huecoLibre(fecha, minutos);
     if (!this.puedeCrear || inicio === null) return;
     this.celdaClick.emit({ fecha, hora_inicio: minutosAHora(inicio), hora_fin: minutosAHora(inicio + 30), sucursal_id: this.bloqueDe(fecha, inicio)?.sucursal_id });
   }

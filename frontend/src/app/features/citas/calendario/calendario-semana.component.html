@@ -38,6 +38,9 @@
               <span class="sem-agendar">+ Agendar</span>
             }
           }
+          @if (citasEn(d.fecha, h).length && puedeCrear && !arrastrada() && libre(d.fecha, h)) {
+            <span class="sem-agendar">+ Agendar</span>
+          }
         </div>
       }
     }
