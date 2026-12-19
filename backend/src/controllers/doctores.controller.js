@@ -7,6 +7,7 @@ const { obtenerPolitica, generarPasswordSegunPolitica, validarPassword } = requi
 const { nuevoToken } = require('../utils/tokenEnlace');
 const { registrarListaPorClinica, registrarPacienteEnClinicas } = require('../utils/accesosFicha');
 const { resolverUsuarioPortal, cambiarEmailAcceso } = require('../utils/resolverUsuarioPortal');
+const { leerPrecios, guardarPrecios } = require('../utils/tarifas');
 
 // true si la cuenta vinculada a este doctor (doctores.usuario_id) ya tiene
 // el rol 'doctor' en ESTA clinica puntual -- ver invitar()/desinvitar()
@@ -37,6 +38,9 @@ const SELECT_DOCTOR = `
   select
     d.*,
     de.activo,
+    de.precio_presencial::float8 as precio_presencial,
+    de.precio_virtual::float8 as precio_virtual,
+    de.precio_domicilio::float8 as precio_domicilio,
     ${TIENE_ACCESO_ESTA_CLINICA},
     coalesce((
       select json_agg(json_build_object('especialidad_id', e.id, 'nombre', e.nombre, 'numero_colegiado', de2.numero_colegiado) order by e.nombre)
@@ -160,6 +164,8 @@ async function crear(req, res, next) {
 
     const errorEspecialidades = await validarEspecialidades(client, especialidades);
     if (errorEspecialidades) return res.status(400).json({ mensaje: errorEspecialidades });
+    const { precios, error: errorPrecio } = leerPrecios(req.body);
+    if (errorPrecio) return res.status(400).json({ mensaje: errorPrecio });
 
     await client.query('begin');
 
@@ -195,6 +201,7 @@ async function crear(req, res, next) {
       `insert into doctores_empresas (doctor_id, empresa_id, activo) values ($1, $2, coalesce($3, true))`,
       [doctor.id, req.empresaId, activo]
     );
+    await guardarPrecios(client, doctor.id, req.empresaId, precios);
     await reemplazarEspecialidades(client, doctor.id, especialidades);
 
     await client.query('commit');
@@ -229,6 +236,8 @@ async function actualizar(req, res, next) {
       const errorEspecialidades = await validarEspecialidades(client, especialidades);
       if (errorEspecialidades) return res.status(400).json({ mensaje: errorEspecialidades });
     }
+    const { precios, error: errorPrecio } = leerPrecios(req.body);
+    if (errorPrecio) return res.status(400).json({ mensaje: errorPrecio });
 
     await client.query('begin');
 
@@ -250,6 +259,7 @@ async function actualizar(req, res, next) {
       [nombre, identificacion, telefono, acepta_whatsapp, email, req.params.id, activo, req.empresaId, foto]
     );
 
+    await guardarPrecios(client, req.params.id, req.empresaId, precios);
     if (especialidades !== undefined) await reemplazarEspecialidades(client, req.params.id, especialidades);
 
     await client.query('commit');

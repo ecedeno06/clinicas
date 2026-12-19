@@ -442,9 +442,14 @@ create table if not exists doctores_empresas (
     doctor_id  uuid not null references doctores(id) on delete cascade,
     empresa_id uuid not null references empresas(id) on delete cascade,
     activo     boolean not null default true,
+    -- Tarifas de consulta en esta clinica (migracion 074). null = sin definir.
+    precio_presencial numeric(10,2),
+    precio_virtual    numeric(10,2),
+    precio_domicilio  numeric(10,2),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
-    unique (doctor_id, empresa_id)
+    unique (doctor_id, empresa_id),
+    constraint chk_doctores_empresas_precios check (coalesce(precio_presencial, 0) >= 0 and coalesce(precio_virtual, 0) >= 0 and coalesce(precio_domicilio, 0) >= 0)
 );
 create index if not exists idx_doctores_empresas_empresa on doctores_empresas(empresa_id);
 create index if not exists idx_doctores_empresas_doctor on doctores_empresas(doctor_id);
@@ -627,6 +632,8 @@ create table if not exists citas (
     es_urgencia     boolean not null default false,
     -- A distancia, por video: ver utils/videollamada.js.
     es_virtual      boolean not null default false,
+    -- Tarifa confirmada al paciente (migracion 074); sale de la del doctor.
+    precio          numeric(10,2),
     fecha           date not null,
     hora_inicio     time not null,
     hora_fin        time not null,
@@ -637,7 +644,8 @@ create table if not exists citas (
     created_at      timestamptz not null default now(),
     updated_at      timestamptz not null default now(),
     constraint chk_horario_cita check (hora_fin > hora_inicio),
-    constraint chk_cita_virtual_o_domicilio check (not (es_virtual and es_domicilio))
+    constraint chk_cita_virtual_o_domicilio check (not (es_virtual and es_domicilio)),
+    constraint chk_citas_precio check (coalesce(precio, 0) >= 0)
 );
 
 -- ---------------------------------------------------------
@@ -1214,6 +1222,9 @@ create table if not exists solicitudes_cita (
     motivo              text not null,
     fecha_preferida     date not null,
     jornada             text not null check (jornada in ('manana', 'tarde', 'cualquiera')),
+    -- Por video o a domicilio (migracion 074); a domicilio, con la direccion o zona.
+    modalidad           text not null default 'virtual' constraint chk_solicitudes_cita_modalidad check (modalidad in ('virtual', 'domicilio')),
+    direccion           text,
     -- Codigo que se le manda al correo: solo su huella.
     codigo_hash         text,
     codigo_vence        timestamptz,

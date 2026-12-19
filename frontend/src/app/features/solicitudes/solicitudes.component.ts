@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { Coincidencia, EstadoSolicitud, PaginaSolicitud, SolicitudCita, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
+import { Coincidencia, EstadoSolicitud, PaginaSolicitud, SolicitudCita, SolicitudesService, TEXTO_JORNADA, TEXTO_MODALIDAD } from '../../core/services/solicitudes.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatoAmPm } from '../../core/utils/hora12.util';
 import { formatoFechaCorta, generarPdf } from '../../core/utils/pdf.util';
@@ -14,7 +14,7 @@ const PESTANAS: { estado: EstadoSolicitud; titulo: string; vacio: string }[] = [
   { estado: 'rechazada', titulo: 'Rechazadas', vacio: 'No se ha rechazado ninguna.' },
 ];
 
-// Citas a distancia que piden personas que no son pacientes, desde la pagina
+// Citas por video o a domicilio que piden personas que no son pacientes, desde la pagina
 // publica de la clinica (features/pedir-cita). Aceptar prepara la ficha y sigue
 // en el formulario de Nueva cita, ya lleno.
 @Component({
@@ -33,6 +33,7 @@ export class SolicitudesComponent implements OnInit {
 
   readonly pestanas = PESTANAS;
   readonly jornada = TEXTO_JORNADA;
+  readonly modalidad = TEXTO_MODALIDAD;
   readonly fecha = formatoFechaCorta;
   readonly hora = formatoAmPm;
 
@@ -171,7 +172,7 @@ export class SolicitudesComponent implements OnInit {
       content: [
         ...(e?.empresa_logo ? [{ image: e.empresa_logo, fit: [160, 90] as [number, number], alignment: 'center' as const }] : []),
         { text: e?.empresa_nombre ?? '', fontSize: 24, bold: true, alignment: 'center', margin: [0, 16, 0, 0] },
-        { text: 'Pide tu cita a distancia', fontSize: 34, bold: true, alignment: 'center', margin: [0, 30, 0, 8] },
+        { text: 'Pide tu cita por video o a domicilio', fontSize: 30, bold: true, alignment: 'center', margin: [0, 30, 0, 8] },
         { text: 'Escanea el código con la cámara de tu teléfono', fontSize: 16, alignment: 'center', margin: [0, 0, 0, 30] },
         { qr: this.enlace(), fit: 260, alignment: 'center' },
         { text: this.enlace(), fontSize: 15, alignment: 'center', margin: [0, 30, 0, 30] },

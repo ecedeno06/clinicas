@@ -10,6 +10,15 @@ export const TEXTO_JORNADA: Record<Jornada, string> = {
   cualquiera: 'A cualquier hora',
 };
 
+export type ModalidadSolicitud = 'virtual' | 'domicilio';
+export const TEXTO_MODALIDAD: Record<ModalidadSolicitud, string> = {
+  virtual: 'Por video',
+  domicilio: 'A domicilio',
+};
+
+// Tarifa mas baja de los doctores, en general y por especialidad (null = sin definir).
+export interface TarifaDesde { desde: number | null; por_especialidad: Record<string, number> }
+
 export type EstadoSolicitud = 'pendiente' | 'aceptada' | 'rechazada';
 
 // Ficha que puede ser de la misma persona. exacta: tiene la misma cedula.
@@ -37,6 +46,8 @@ export interface SolicitudCita {
   motivo: string;
   fecha_preferida: string;
   jornada: Jornada;
+  modalidad: ModalidadSolicitud;
+  direccion: string | null;
   estado: EstadoSolicitud;
   verificada_en: string;
   paciente_id: string | null;
@@ -60,6 +71,7 @@ export interface ClinicaPublica {
   // Fechas que se pueden pedir.
   desde: string;
   hasta: string;
+  tarifas: Record<ModalidadSolicitud, TarifaDesde>;
 }
 
 export interface DatosSolicitud {
@@ -74,6 +86,8 @@ export interface DatosSolicitud {
   motivo: string;
   fecha_preferida: string;
   jornada: Jornada;
+  modalidad: ModalidadSolicitud;
+  direccion: string;
   acepta_privacidad: boolean;
   datos_sensibles: boolean;
 }

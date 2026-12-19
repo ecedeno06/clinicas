@@ -1189,3 +1189,6 @@ table.data-table {
 .texto-legal table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 14px; }
 .texto-legal th, .texto-legal td { padding: 8px 10px; border: 1px solid var(--slate-300); text-align: left; }
 .texto-legal th { background: var(--slate-50); }
+
+/* Campos de monto (directiva appMonto): tipo caja registradora. */
+.input-monto { text-align: right; font-variant-numeric: tabular-nums; }

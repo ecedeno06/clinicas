@@ -1,3 +1,4 @@
+import { MontoDirective } from '../../core/directives/monto.directive';
 import { Component, ElementRef, HostListener, OnInit, ViewChild, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,7 +16,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 @Component({
   selector: 'app-doctores',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, TelefonoInputComponent, SelectorFotoComponent],
+  imports: [MontoDirective, CommonModule, ReactiveFormsModule, FormsModule, TelefonoInputComponent, SelectorFotoComponent],
   templateUrl: './doctores.component.html',
   styleUrls: ['./doctores.component.css', './horario-tablero.css'],
 })
@@ -72,6 +73,10 @@ export class DoctoresComponent implements OnInit {
     email: [''],
     foto: [null as string | null],
     activo: [true],
+    // Tarifas en esta clinica (null = sin definir).
+    precio_presencial: [null as number | null, Validators.min(0)],
+    precio_virtual: [null as number | null, Validators.min(0)],
+    precio_domicilio: [null as number | null, Validators.min(0)],
     especialidades: this.fb.array([this.crearEspecialidadGroup()]),
   });
 
@@ -341,7 +346,7 @@ export class DoctoresComponent implements OnInit {
     this.tokenBusquedaIdentificacion++;
     this.editando.set(d);
     this.doctorExistente.set(null);
-    this.form.reset({ nombre: d.nombre, identificacion: d.identificacion, telefono: d.telefono, acepta_whatsapp: d.acepta_whatsapp, email: d.email, foto: d.foto ?? null, activo: d.activo });
+    this.form.reset({ nombre: d.nombre, identificacion: d.identificacion, telefono: d.telefono, acepta_whatsapp: d.acepta_whatsapp, email: d.email, foto: d.foto ?? null, activo: d.activo, precio_presencial: d.precio_presencial ?? null, precio_virtual: d.precio_virtual ?? null, precio_domicilio: d.precio_domicilio ?? null });
     this.habilitarCamposIdentidad();
     this.especialidadesArray.clear();
     (d.especialidades.length ? d.especialidades : [undefined]).forEach((e) => this.especialidadesArray.push(this.crearEspecialidadGroup(e)));

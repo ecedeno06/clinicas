@@ -406,6 +406,10 @@ export interface Doctor {
   // listado de Doctores esta habilitado o muestra "Acceso activo".
   tiene_acceso_esta_clinica?: boolean;
   activo: boolean;
+  // Tarifas en la clinica activa (null = sin definir).
+  precio_presencial?: number | null;
+  precio_virtual?: number | null;
+  precio_domicilio?: number | null;
   created_at?: string;
 }
 
@@ -563,6 +567,8 @@ export interface Cita {
   // A distancia, por video. video_vigente (solo en los listados): todavia se
   // puede entrar a la videollamada, o se podra cuando llegue la hora.
   es_virtual?: boolean;
+  // Tarifa confirmada al paciente; pg la manda como texto ("25.00").
+  precio?: number | string | null;
   video_vigente?: boolean;
   // Enlace del paciente para entrar sin cuenta (/v/<token>).
   enlace_video?: string | null;

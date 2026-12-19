@@ -195,6 +195,24 @@
           <label>Email</label>
           <input class="input" type="email" formControlName="email" />
         </div>
+        <fieldset class="tarifas mt-16">
+          <legend>Tarifas de consulta en esta clínica ($)</legend>
+          <div class="tarifas-campos">
+            <div class="form-group">
+              <label for="doc-precio-presencial">En su turno, en la sucursal</label>
+              <input id="doc-precio-presencial" class="input" appMonto formControlName="precio_presencial" placeholder="Sin definir" />
+            </div>
+            <div class="form-group">
+              <label for="doc-precio-virtual">Por videollamada</label>
+              <input id="doc-precio-virtual" class="input" appMonto formControlName="precio_virtual" placeholder="Sin definir" />
+            </div>
+            <div class="form-group">
+              <label for="doc-precio-domicilio">Visita a domicilio</label>
+              <input id="doc-precio-domicilio" class="input" appMonto formControlName="precio_domicilio" placeholder="Sin definir" />
+            </div>
+          </div>
+          <span class="hint">Se usan al agendar y en la página de solicitudes («desde $...»). Cada clínica tiene las suyas.</span>
+        </fieldset>
         <div class="form-group mt-16">
           <label class="flex items-center gap-8"><input type="checkbox" formControlName="activo" /> Doctor activo</label>
         </div>

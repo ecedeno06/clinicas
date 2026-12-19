@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>Solicitudes de cita</h1>
-    <div class="desc">Personas que pidieron una cita a distancia desde la página de la clínica</div>
+    <div class="desc">Personas que pidieron una cita por video o a domicilio desde la página de la clínica</div>
   </div>
   <button type="button" class="btn btn-outline" [disabled]="cargando()" (click)="cargar()">Actualizar</button>
 </div>
@@ -55,12 +55,14 @@
           <span class="text-sm text-muted">Prefiere</span>
           <strong>{{ fecha(s.fecha_preferida) }}</strong>
           <span class="text-sm">{{ jornada[s.jornada] }}</span>
+          <span class="badge" [class.badge-violet]="s.modalidad !== 'domicilio'" [class.badge-amber]="s.modalidad === 'domicilio'">{{ modalidad[s.modalidad] || modalidad.virtual }}</span>
         </div>
       </header>
 
       <dl>
         <div><dt>Motivo</dt><dd class="motivo">{{ s.motivo }}</dd></div>
         <div><dt>Especialidad</dt><dd>{{ s.especialidad_nombre || 'No está seguro' }}</dd></div>
+        @if (s.modalidad === 'domicilio') { <div><dt>Dirección o zona</dt><dd class="motivo">{{ s.direccion }}</dd></div> }
         <div>
           <dt>Teléfono</dt>
           <dd><a [href]="'tel:+' + s.telefono">+{{ s.telefono }}</a>@if (s.acepta_whatsapp) { &middot; <a [href]="'https://wa.me/' + s.telefono" target="_blank" rel="noopener">WhatsApp</a> }</dd>

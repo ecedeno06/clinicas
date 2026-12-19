@@ -7,13 +7,14 @@ const { MAX_INTENTOS } = require('../utils/tokenEnlace');
 const { notificarSolicitud } = require('../utils/notificaciones');
 const { VIGENCIA_MIN, nuevoCodigo, huella, enviarCodigo } = require('../utils/solicitudesCita');
 
-// Pagina publica para pedir una cita a distancia sin ser paciente. Nunca dice si
+// Pagina publica para pedir una cita por video o a domicilio sin ser paciente. Nunca dice si
 // una cedula o un correo ya estan registrados. Sin 401: no hay sesion que renovar.
 
 const NO_DISPONIBLE = 'Esta clínica no está recibiendo solicitudes de cita por aquí. Comunícate con ella directamente.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:".]{2,}$/;
 const JORNADAS = ['manana', 'tarde', 'cualquiera'];
+const MODALIDADES = ['virtual', 'domicilio'];
 const DIAS_ADELANTE = 90;
 const MAX_POR_CORREO = 5; // al dia
 const MAX_POR_CLINICA = 200; // al dia: tope de correos que puede provocar un abuso
@@ -41,6 +42,22 @@ const especialidadesDe = async (empresaId) => (await pool.query(
   [empresaId]
 )).rows;
 
+// Tarifa mas baja por video y a domicilio entre los doctores activos, en
+// general y por especialidad. La exacta se confirma con la cita.
+async function tarifaDesde(empresaId, campo) {
+  const activos = `de.empresa_id = $1 and de.activo and de.${campo} is not null`;
+  const [{ rows: [general] }, { rows }] = await Promise.all([
+    pool.query(`select min(de.${campo})::float8 as desde from doctores_empresas de where ${activos}`, [empresaId]),
+    pool.query(
+      `select des.especialidad_id, min(de.${campo})::float8 as desde
+       from doctor_especialidades des join doctores_empresas de on de.doctor_id = des.doctor_id
+       where ${activos} group by des.especialidad_id`,
+      [empresaId]
+    ),
+  ]);
+  return { desde: general.desde, por_especialidad: Object.fromEntries(rows.map((r) => [r.especialidad_id, r.desde])) };
+}
+
 const sumarDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f)) && sumarDiasSeguro(f) === f;
 const sumarDiasSeguro = (f) => { try { return sumarDias(f, 0); } catch { return null; } };
@@ -50,7 +67,7 @@ async function ver(req, res, next) {
   try {
     const { nombre, logo, telefono, id } = req.clinica;
     const hoy = ahoraComoTexto().slice(0, 10);
-    res.json({ nombre, logo, telefono, especialidades: await especialidadesDe(id), desde: hoy, hasta: sumarDias(hoy, DIAS_ADELANTE) });
+    res.json({ nombre, logo, telefono, especialidades: await especialidadesDe(id), desde: hoy, hasta: sumarDias(hoy, DIAS_ADELANTE), tarifas: { virtual: await tarifaDesde(id, 'precio_virtual'), domicilio: await tarifaDesde(id, 'precio_domicilio') } });
   } catch (err) { next(err); }
 }
 
@@ -74,6 +91,8 @@ function revisar(b, hoy) {
     motivo: typeof b.motivo === 'string' ? b.motivo.trim().slice(0, 500) : '',
     fecha_preferida: b.fecha_preferida,
     jornada: b.jornada,
+    modalidad: b.modalidad,
+    direccion: texto(b.direccion, 300) || null,
   };
   if (d.nombre.length < 3) return { error: 'Escribe el nombre completo' };
   if (d.identificacion.length < 4) return { error: 'Escribe la cédula o el pasaporte' };
@@ -85,6 +104,9 @@ function revisar(b, hoy) {
   if (d.motivo.length < 3) return { error: 'Cuéntanos el motivo de la consulta' };
   if (!fechaValida(d.fecha_preferida) || d.fecha_preferida < hoy || d.fecha_preferida > sumarDias(hoy, DIAS_ADELANTE)) return { error: 'Elige una fecha desde hoy y dentro de los próximos 3 meses' };
   if (!JORNADAS.includes(d.jornada)) return { error: 'Elige a qué hora prefieres la cita' };
+  if (!MODALIDADES.includes(d.modalidad)) return { error: 'Elige si la consulta es por video o a domicilio' };
+  if (d.modalidad !== 'domicilio') d.direccion = null;
+  else if (!d.direccion || d.direccion.length < 5) return { error: 'Escribe la dirección o la zona donde quieres la visita' };
   if (b.acepta_privacidad !== true || b.datos_sensibles !== true) return { error: 'Para pedir la cita debes aceptar la política de privacidad y el uso de tus datos de salud' };
   return { d };
 }

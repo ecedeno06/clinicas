@@ -757,6 +757,15 @@
             </div>
 
             <div class="form-group">
+              <label for="cita-precio">Tarifa de la consulta ($)</label>
+              <input id="cita-precio" class="input" appMonto formControlName="precio" (input)="precioTocado = true" [placeholder]="campanaSeleccionada() ? 'Sin tarifa' : 'Sin definir'" />
+              <span class="hint">
+                @if (solicitud()) { La persona debe conocerla antes de la cita: va en el correo de confirmación. }
+                @else { Va en el correo de confirmación al paciente. }
+                @if (tarifaDoctor() === null && form.get('doctor_id')?.value) { Este doctor no tiene tarifa para esta modalidad: puedes ponerla en Doctores. }
+              </span>
+            </div>
+            <div class="form-group">
               <label>Motivo de consulta</label>
               <textarea class="input" rows="3" formControlName="motivo"></textarea>
             </div>

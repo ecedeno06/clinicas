@@ -1,3 +1,4 @@
+import { MontoDirective } from '../../core/directives/monto.directive';
 import { Component, HostListener, OnInit, ViewChild, signal, computed, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
@@ -53,7 +54,7 @@ type TipoSigno = 'temperatura' | 'presion' | 'imc' | 'glucosa';
 @Component({
   selector: 'app-citas',
   standalone: true,
-  imports: [
+  imports: [MontoDirective,
     CitasIndicadoresComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -217,6 +218,25 @@ export class CitasComponent implements OnInit {
       next: () => { this.toast.exito('Enlace nuevo listo. Envíaselo al paciente por WhatsApp.'); this.cargar(); },
       error: (err) => this.toast.errorHttp(err, 'No se pudo crear el enlace'),
     });
+  }
+
+  // La tarifa se llena sola con la del doctor para la modalidad elegida, hasta
+  // que alguien la escribe a mano. Las campanas no la toman.
+  precioTocado = false;
+  sugerirPrecio(): void {
+    if (this.precioTocado || this.editando()) return;
+    const v = this.form.getRawValue();
+    const d = this.doctores().find((x) => x.id === v.doctor_id);
+    const p = v.campana_id || !d ? null : v.es_virtual ? d.precio_virtual : v.es_domicilio ? d.precio_domicilio : d.precio_presencial;
+    this.form.patchValue({ precio: p ?? null }, { emitEvent: false });
+  }
+
+  // La tarifa del doctor para lo que esta marcado, para mostrarla junto al campo.
+  tarifaDoctor(): number | null {
+    const v = this.form.getRawValue();
+    const d = this.doctores().find((x) => x.id === v.doctor_id);
+    if (!d) return null;
+    return (v.es_virtual ? d.precio_virtual : v.es_domicilio ? d.precio_domicilio : d.precio_presencial) ?? null;
   }
 
   // Una cita es presencial, a domicilio o a distancia: marcar una desmarca la otra.
@@ -962,6 +982,8 @@ export class CitasComponent implements OnInit {
     es_domicilio: [false],
     es_urgencia: [false],
     es_virtual: [false],
+    // Tarifa que se le confirma al paciente: sale de la del doctor (ver sugerirPrecio()).
+    precio: [null as number | null, Validators.min(0)],
     // Solo controla si al guardar se abre el chat de WhatsApp con el
     // mensaje de confirmacion -- no es un campo de la cita en si, se
     // saca del payload antes de enviarlo al backend (ver guardar()).
@@ -1062,6 +1084,7 @@ export class CitasComponent implements OnInit {
     this.form.get('sucursal_id')!.valueChanges.subscribe(() => this.quitarDoctorSinHorario());
     this.form.get('campana_id')!.valueChanges.subscribe((campanaId) => this.onCambioCampana(campanaId));
     this.form.get('especialidad_id')!.valueChanges.subscribe(() => this.onCambioEspecialidad());
+    for (const c of ['doctor_id', 'es_virtual', 'es_domicilio', 'campana_id']) this.form.get(c)!.valueChanges.subscribe(() => this.sugerirPrecio());
 
     // Llegar aqui desde otra pantalla (ej. "Agenda del dia" o "Laboratorios
     // pendientes" del tablero) puede traer ?fecha=dd/mm/aaaa&paciente=...
@@ -1105,9 +1128,11 @@ export class CitasComponent implements OnInit {
           paciente_id: s.paciente_id,
           fecha: s.fecha_preferida < hoy ? hoy : s.fecha_preferida,
           motivo: s.motivo,
-          es_virtual: true,
+          es_virtual: s.modalidad !== 'domicilio',
+          es_domicilio: s.modalidad === 'domicilio',
           enviar_whatsapp: true,
         }, { emitEvent: false });
+        this.sugerirPrecio();
         if (!this.filtroDoctorBloqueado()) this.form.patchValue({ especialidad_id: s.especialidad_id ?? '' }, { emitEvent: false });
         this.actualizarDisponibilidad();
       },
@@ -1691,7 +1716,9 @@ export class CitasComponent implements OnInit {
     // sola vez, ya con el formulario completo, justo debajo.
     // En el calendario manda la sucursal que se esta mirando.
     const sucursalId = (this.vista() === 'calendario' && this.filtroCalSucursal()) || this.sucursales()[0]?.id || '';
-    this.form.reset({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, es_virtual: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente' }, { emitEvent: false });
+    this.form.reset({ sucursal_id: sucursalId, especialidad_id: especialidadId, doctor_id: doctorId, campana_id: '', es_domicilio: false, es_urgencia: false, es_virtual: false, enviar_whatsapp: false, fecha: hoyISO(), estado: 'pendiente', precio: null }, { emitEvent: false });
+    this.precioTocado = false;
+    this.sugerirPrecio();
     this.aplicarBloqueoCamposDoctor();
     this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
@@ -1741,7 +1768,10 @@ export class CitasComponent implements OnInit {
       motivo: c.motivo ?? '',
       observaciones: c.observaciones ?? '',
       estado: c.estado,
+      precio: c.precio == null ? null : Number(c.precio),
     }, { emitEvent: false });
+    // Al editar no se toca la tarifa ya confirmada.
+    this.precioTocado = true;
     this.aplicarBloqueoCamposDoctor();
     this.aplicarBloqueoModalidad();
     this.errorGuardar.set(null);
@@ -1797,6 +1827,7 @@ export class CitasComponent implements OnInit {
     const { enviar_whatsapp, ...valores } = this.form.getRawValue();
     const { visita, error }: LugarElegido = valores.es_domicilio ? this.lugarVisita : {};
     if (error) return this.errorGuardar.set(error);
+    if (this.solicitud() && valores.precio == null) return this.errorGuardar.set('Escribe la tarifa de la consulta: la persona debe conocerla antes de la cita.');
     const data = { ...valores, visita, solicitud_id: this.solicitud()?.id };
     const req = actual ? this.srv.actualizar(actual.id, data) : this.srv.crear(data);
     req.subscribe({

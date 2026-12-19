@@ -11,7 +11,7 @@ const YA_ATENDIDA = 'Esta solicitud ya fue atendida. Actualiza la lista.';
 // fecha_* como texto: pg las devolveria como Date, corridas por la zona horaria.
 const CAMPOS = `s.id, s.nombre, s.identificacion, to_char(s.fecha_nacimiento, 'YYYY-MM-DD') as fecha_nacimiento, s.responsable, s.telefono,
   s.acepta_whatsapp, s.email, s.especialidad_id, e.nombre as especialidad_nombre, s.motivo, to_char(s.fecha_preferida, 'YYYY-MM-DD') as fecha_preferida,
-  s.jornada, s.estado, s.verificada_en, s.paciente_id, p.nombre as paciente_nombre, s.motivo_rechazo, s.atendida_en, u.nombre as atendida_por_nombre,
+  s.jornada, s.modalidad, s.direccion, s.estado, s.verificada_en, s.paciente_id, p.nombre as paciente_nombre, s.motivo_rechazo, s.atendida_en, u.nombre as atendida_por_nombre,
   to_char(c.fecha, 'YYYY-MM-DD') as cita_fecha, c.hora_inicio as cita_hora`;
 const DESDE = `from solicitudes_cita s
   left join especialidades e on e.id = s.especialidad_id

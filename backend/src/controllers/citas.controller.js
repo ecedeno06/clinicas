@@ -9,6 +9,7 @@ const { atiendeEnHorario } = require('../utils/horarioDoctor');
 const { VIDEO_VIGENTE, ENLACE_VIDEO, crearEnlaceVideo, motivoSinVideo } = require('../utils/videollamada');
 const { DATOS_VISITA, resolverLugar, crearVisita, guardarLugar, quitarVisita, reiniciarViaje, borrarUbicaciones } = require('../utils/visitaDomicilio');
 const { marcarAceptada } = require('../utils/solicitudesCita');
+const { leerPrecio, tarifaDoctor, formatoPrecio } = require('../utils/tarifas');
 const { datosCita, notificarCita, tipoPorCambio } = require('../utils/notificaciones');
 
 // Resuelve el doctor_id vinculado a la cuenta logueada (si es una cuenta de
@@ -74,6 +75,7 @@ async function enviarCorreoConfirmacionCita(info, antes = null) {
     `Fecha: ${formatearFechaLarga(info.fecha)}`,
     `Hora: ${formatoAmPm(info.hora_inicio)} - ${formatoAmPm(info.hora_fin)}`,
     `Doctor: ${info.doctor_nombre}${info.especialidad_nombre ? ' (' + info.especialidad_nombre + ')' : ''}`,
+    ...(info.precio != null ? [`Tarifa de la consulta: ${formatoPrecio(info.precio)}`] : []),
     info.es_virtual
       ? `Consulta a distancia, por video. Entra aquí, ${info.es_urgencia ? 'ya está abierta,' : 'desde 15 minutos antes,'} con tu fecha de nacimiento: ${web}/v/${info.enlace_video}`
       : info.es_domicilio
@@ -298,6 +300,12 @@ async function crear(req, res, next) {
       if (!rows[0]) return res.status(409).json({ mensaje: 'Esta solicitud ya fue atendida, o la cita es para otro paciente.' });
     }
 
+    // Sin tarifa escrita se usa la del doctor para esa modalidad (las campanas no la toman).
+    const { valor: precioPedido, error: errorPrecio } = leerPrecio(req.body.precio);
+    if (errorPrecio) return res.status(400).json({ mensaje: errorPrecio });
+    const precio = precioPedido !== undefined ? precioPedido : campana_id ? null : await tarifaDoctor(req.empresaId, doctor_id, { es_virtual, es_domicilio });
+    if (solicitud_id && precio == null) return res.status(400).json({ mensaje: 'Escribe la tarifa de la consulta: la persona debe conocerla antes de la cita.' });
+
     const lugar = es_domicilio && visita ? await resolverLugar(paciente_id, visita) : null;
     if (lugar?.error) return res.status(400).json({ mensaje: lugar.error });
 
@@ -395,9 +403,9 @@ async function crear(req, res, next) {
 
     const log = primerEventoLog(req.usuario?.nombre, 'Cita creada');
     const { rows } = await pool.query(
-      `insert into citas (empresa_id, sucursal_id, paciente_id, doctor_id, campana_id, especialidad_id, es_domicilio, es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, es_virtual)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, coalesce($14, 'pendiente'), $15::jsonb, $16) returning *`,
-      [req.empresaId, sucursalId, paciente_id, doctor_id, campana_id || null, especialidad_id || null, !!es_domicilio, !!es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, !!es_virtual]
+      `insert into citas (empresa_id, sucursal_id, paciente_id, doctor_id, campana_id, especialidad_id, es_domicilio, es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, es_virtual, precio)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, coalesce($14, 'pendiente'), $15::jsonb, $16, $17) returning *`,
+      [req.empresaId, sucursalId, paciente_id, doctor_id, campana_id || null, especialidad_id || null, !!es_domicilio, !!es_urgencia, fecha, hora_inicio, hora_fin, motivo, observaciones, estado, log, !!es_virtual, precio]
     );
 
     if (es_virtual) await crearEnlaceVideo(rows[0].id);
@@ -418,6 +426,8 @@ async function crear(req, res, next) {
 async function actualizar(req, res, next) {
   try {
     const { fecha, hora_inicio, hora_fin, estado, motivo, observaciones, sucursal_id, es_domicilio, es_urgencia, es_virtual, visita, doctor_id } = req.body;
+    const { valor: precioNuevo, error: errorPrecio } = leerPrecio(req.body.precio);
+    if (errorPrecio) return res.status(400).json({ mensaje: errorPrecio });
 
     const actual = await pool.query('select * from citas where id = $1 and empresa_id = $2', [req.params.id, req.empresaId]);
     if (!actual.rows[0]) return res.status(404).json({ mensaje: 'Cita no encontrada' });
@@ -585,9 +595,10 @@ async function actualizar(req, res, next) {
          es_urgencia = coalesce($9, es_urgencia),
          es_virtual = coalesce($12, es_virtual),
          doctor_id = coalesce($13, doctor_id),
-         especialidad_id = case when $14 then null else especialidad_id end
+         especialidad_id = case when $14 then null else especialidad_id end,
+         precio = case when $15 then $16::numeric else precio end
        where id = $10 and empresa_id = $11`,
-      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo, doctorNuevo, sinEspecialidad]
+      [fecha, hora_inicio, hora_fin, nuevoEstado, motivo, observaciones, sucursalId, esDomicilioNuevo, esUrgenciaNuevo, req.params.id, req.empresaId, esVirtualNuevo, doctorNuevo, sinEspecialidad, precioNuevo !== undefined, precioNuevo ?? null]
     );
 
     if (esVirtualNuevo) await crearEnlaceVideo(cita.id);
@@ -598,6 +609,10 @@ async function actualizar(req, res, next) {
     if (nuevoEstado && nuevoEstado !== cita.estado) await borrarUbicaciones();
 
     const eventos = [];
+    const verPrecio = (p) => (p == null ? '(sin tarifa)' : formatoPrecio(p));
+    if (precioNuevo !== undefined && (cita.precio == null ? null : Number(cita.precio)) !== precioNuevo) {
+      eventos.push({ nota: 'Tarifa', anterior: verPrecio(cita.precio), nuevo: verPrecio(precioNuevo) });
+    }
     let doctorAnterior = null;
     if (doctorNuevo) {
       const { rows } = await pool.query('select id, nombre, usuario_id from doctores where id = any($1::uuid[])', [[cita.doctor_id, doctorNuevo]]);

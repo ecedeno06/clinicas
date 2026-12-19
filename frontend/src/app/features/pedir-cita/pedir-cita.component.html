@@ -9,8 +9,8 @@
       @let c = clinica()!;
       @switch (paso()) {
         @case ('datos') {
-          <h1>Pide tu cita a distancia</h1>
-          <p class="text-muted text-sm">{{ c.nombre }}. La consulta es por video, desde tu teléfono o computadora. No necesitas ser paciente de la clínica.</p>
+          <h1>Pide tu cita</h1>
+          <p class="text-muted text-sm">{{ c.nombre }}. Por video, desde tu teléfono o computadora, o con una visita del doctor a donde estés. No necesitas ser paciente de la clínica.</p>
           <p class="emergencia">
             <strong>¿Es una emergencia?</strong> No uses este formulario: llama al 911 o ve a urgencias.
             @if (c.telefono) { También puedes llamar a la clínica: <a [href]="'tel:' + c.telefono">{{ c.telefono }}</a>. }
@@ -36,7 +36,7 @@
               <div class="form-group">
                 <label for="pc-responsable">Persona responsable del menor</label>
                 <input id="pc-responsable" name="responsable" class="input" required minlength="3" maxlength="120" [(ngModel)]="datos.responsable" />
-                <span class="hint">La madre, el padre o el tutor, que debe estar en la videollamada.</span>
+                <span class="hint">La madre, el padre o el tutor, que debe estar en la consulta.</span>
               </div>
             }
 
@@ -53,6 +53,20 @@
             <label class="casilla"><input type="checkbox" name="whatsapp" [(ngModel)]="datos.acepta_whatsapp" /> <span>Este número tiene WhatsApp</span></label>
 
             <h2>La consulta</h2>
+            <div class="form-group" role="radiogroup" aria-labelledby="pc-modalidad">
+              <label id="pc-modalidad">Cómo quieres la consulta</label>
+              <div class="modalidades">
+                <label class="casilla"><input type="radio" name="modalidad" value="virtual" [(ngModel)]="datos.modalidad" /> <span>Por video</span></label>
+                <label class="casilla"><input type="radio" name="modalidad" value="domicilio" [(ngModel)]="datos.modalidad" /> <span>Visita a domicilio</span></label>
+              </div>
+            </div>
+            @if (datos.modalidad === 'domicilio') {
+              <div class="form-group">
+                <label for="pc-direccion">Dirección o zona de la visita</label>
+                <textarea id="pc-direccion" name="direccion" class="input" rows="2" required minlength="5" maxlength="300" placeholder="Barriada, calle, casa o edificio" [(ngModel)]="datos.direccion"></textarea>
+                <span class="hint">El lugar exacto lo confirmas después, con el enlace que te enviamos.</span>
+              </div>
+            }
             @if (c.especialidades.length) {
               <div class="form-group">
                 <label for="pc-especialidad">Especialidad</label>
@@ -62,6 +76,10 @@
                 </select>
               </div>
             }
+            <p class="tarifa" role="status">
+              @if (tarifaDesde(); as t) { La consulta {{ datos.modalidad === 'domicilio' ? 'a domicilio' : 'por video' }} cuesta desde <strong>{{ precio(t) }}</strong>. }
+              La clínica te confirma la tarifa exacta antes de la cita, junto con el día y la hora.
+            </p>
             <div class="form-group">
               <label for="pc-motivo">Motivo</label>
               <textarea id="pc-motivo" name="motivo" class="input" rows="3" required minlength="3" maxlength="500" placeholder="Cuéntanos brevemente qué te pasa" [(ngModel)]="datos.motivo"></textarea>
@@ -112,7 +130,11 @@
         @case ('listo') {
           <h1>Recibimos tu solicitud</h1>
           <p role="status">{{ c.nombre }} la va a revisar. <strong>Todavía no tienes una cita:</strong> te avisaremos por correo o por teléfono cuando esté confirmada.</p>
-          <p>Con la confirmación recibirás el enlace de la videollamada. Para entrar usarás tu fecha de nacimiento.</p>
+          @if (datos.modalidad === 'domicilio') {
+            <p>Con la confirmación recibirás la tarifa y un enlace para confirmar el lugar exacto de la visita y ver por dónde viene el doctor. Para entrar usarás tu fecha de nacimiento.</p>
+          } @else {
+            <p>Con la confirmación recibirás la tarifa y el enlace de la videollamada. Para entrar usarás tu fecha de nacimiento.</p>
+          }
           <p class="emergencia"><strong>Si te sientes peor mientras esperas,</strong> llama al 911 o ve a urgencias.</p>
         }
       }

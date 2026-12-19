@@ -7,7 +7,7 @@ import { hoyISO } from '../../core/utils/fecha.util';
 
 const ESPERA_REENVIO_S = 60;
 
-// Publica: una persona que no es paciente pide una cita a distancia. Confirma su
+// Publica: una persona que no es paciente pide una cita por video o a domicilio. Confirma su
 // correo con un codigo y la clinica recibe la solicitud para aceptarla o no.
 @Component({
   selector: 'app-pedir-cita',
@@ -32,7 +32,7 @@ export class PedirCitaComponent implements OnInit, OnDestroy {
 
   datos: DatosSolicitud = {
     nombre: '', identificacion: '', fecha_nacimiento: '', responsable: '', telefono: '', acepta_whatsapp: true, email: '',
-    especialidad_id: '', motivo: '', fecha_preferida: '', jornada: 'cualquiera', acepta_privacidad: false, datos_sensibles: false,
+    especialidad_id: '', motivo: '', fecha_preferida: '', jornada: 'cualquiera', modalidad: 'virtual', direccion: '', acepta_privacidad: false, datos_sensibles: false,
   };
   clave = '';
   private id = '';
@@ -49,6 +49,16 @@ export class PedirCitaComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void { clearInterval(this.reloj); }
+
+  // Desde cuanto cuesta la consulta elegida: la tarifa mas baja de los doctores
+  // de la especialidad, o de todos. null si nadie la tiene definida.
+  tarifaDesde(): number | null {
+    const t = this.clinica()?.tarifas?.[this.datos.modalidad];
+    if (!t) return null;
+    return (this.datos.especialidad_id ? t.por_especialidad[this.datos.especialidad_id] : t.desde) ?? null;
+  }
+
+  precio(n: number): string { return `$${n.toFixed(2)}`; }
 
   esMenor(): boolean {
     const n = this.datos.fecha_nacimiento;

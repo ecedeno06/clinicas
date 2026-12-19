@@ -17,3 +17,6 @@ p { margin: 6px 0 12px; }
 .codigo { font-size: 24px; letter-spacing: 8px; text-align: center; }
 .centro { margin-top: 12px; text-align: center; }
 .btn-link { min-height: 32px; }
+.modalidades { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.modalidades .casilla { font-size: 14px; align-items: center; }
+.tarifa { padding: 10px 14px; border-left: 4px solid var(--teal-500); border-radius: 10px; background: var(--slate-50); font-size: 13px; }

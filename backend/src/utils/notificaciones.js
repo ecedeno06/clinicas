@@ -150,7 +150,7 @@ async function notificarCita(tipo, citaId, autor, datos, otrosStaff = []) {
 async function notificarSolicitud(solicitudId) {
   const tipo = 'solicitud_nueva';
   try {
-    const { rows: [s] } = await pool.query('select empresa_id, nombre, fecha_preferida from solicitudes_cita where id = $1', [solicitudId]);
+    const { rows: [s] } = await pool.query('select empresa_id, nombre, fecha_preferida, modalidad from solicitudes_cita where id = $1', [solicitudId]);
     const { rows: roles } = await pool.query("select rol from rol_permisos where modulo = 'solicitudes' and accion = 'editar'");
     await crear({
       empresaId: s.empresa_id,
@@ -159,7 +159,7 @@ async function notificarSolicitud(solicitudId) {
         usuarioId,
         audiencia: 'staff',
         titulo: `Solicitud de cita: ${s.nombre}`,
-        mensaje: `Pide una cita a distancia para el ${fechaCorta(s.fecha_preferida)}`,
+        mensaje: `Pide una cita ${s.modalidad === 'domicilio' ? 'a domicilio' : 'por video'} para el ${fechaCorta(s.fecha_preferida)}`,
         enlace: '/solicitudes',
       })),
     });
