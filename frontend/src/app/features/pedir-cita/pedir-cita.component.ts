@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { TelefonoInputComponent } from '../../core/components/telefono-input/telefono-input.component';
 import { ClinicaPublica, DatosSolicitud, Jornada, SolicitudesService, TEXTO_JORNADA } from '../../core/services/solicitudes.service';
@@ -59,6 +59,18 @@ export class PedirCitaComponent implements OnInit, OnDestroy {
   }
 
   precio(n: number): string { return `$${n.toFixed(2)}`; }
+
+  // Lo que falta para poder continuar, en palabras, en el orden del formulario.
+  faltan(f: NgForm): string {
+    const nombres: Record<string, string> = {
+      nombre: 'el nombre completo', cedula: 'la cédula o el pasaporte', nacimiento: 'la fecha de nacimiento',
+      responsable: 'la persona responsable', correo: 'el correo', telefono: 'el teléfono',
+      direccion: 'la dirección o zona de la visita', motivo: 'el motivo', fecha: 'el día que prefieres',
+    };
+    const lista = Object.keys(nombres).filter((n) => f.controls[n]?.invalid).map((n) => nombres[n]);
+    if (f.controls['privacidad']?.invalid || f.controls['sensibles']?.invalid) lista.push('marcar las dos casillas');
+    return lista.length > 1 ? lista.slice(0, -1).join(', ') + ' y ' + lista.at(-1) : lista[0] ?? '';
+  }
 
   esMenor(): boolean {
     const n = this.datos.fecha_nacimiento;

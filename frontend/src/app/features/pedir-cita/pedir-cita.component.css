@@ -19,4 +19,4 @@ p { margin: 6px 0 12px; }
 .btn-link { min-height: 32px; }
 .modalidades { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .modalidades .casilla { font-size: 14px; align-items: center; }
-.tarifa { padding: 10px 14px; border-left: 4px solid var(--teal-500); border-radius: 10px; background: var(--slate-50); font-size: 13px; }
+.tarifa { padding: 10px 14px; border-left: 4px solid #14b8a6; border-radius: 10px; background: #f0fdfa; color: #134e4a; font-size: 13px; }
